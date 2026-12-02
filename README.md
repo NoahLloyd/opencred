@@ -19,9 +19,20 @@ Inspired by the open agent sites [pequalnp.com](https://pequalnp.com/pnp) and [l
 
 ```
 docs/        how it works, open questions
+web/         website, landing page and API (Next.js + Tailwind)
+extension/   Chrome extension for X and LinkedIn (WXT + React)
 agent/       prompt and setup for volunteer agents (coming)
-web/         website and landing page (coming)
-extension/   Chrome extension for X and LinkedIn (coming)
+```
+
+## Development
+
+Uses [Bun](https://bun.sh) workspaces for `web/` and `extension/`.
+
+```bash
+bun install
+bun run dev:web        # Next.js site
+bun run dev:extension  # Chrome extension (WXT)
+bun run build          # Build both
 ```
 
 ## License
