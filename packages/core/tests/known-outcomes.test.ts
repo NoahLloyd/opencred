@@ -48,23 +48,58 @@ interface QuoteRecheck {
 }
 
 /**
- * Re-runs the quote check for every record whose document text is already on disk, in the archive
- * layout of @opencred/verifier's FileSystemArchiveStore (texts/<first two hex>/<sha256>.txt). Never
- * fetches: a record whose text is absent is skipped.
+ * opencred's own archive of the set's documents, written by
+ * packages/verifier/scripts/archive-known-outcomes.ts: per document, the hash of opencred's archived
+ * text, or why it could not be archived (including formats opencred cannot read yet).
  */
-function recheckQuotes(records: readonly KnownOutcomeRecord[], documents: readonly Document[], archiveRoot: string | undefined): QuoteRecheck {
+interface ArchiveCheck {
+  documents: { document_id: string; url: string; status: "archived" | "unreadable_format" | "not_archived"; opencred_text_sha256?: string; error?: string }[];
+}
+
+const archiveCheckPath = resolve(repoRoot, "data/known-outcomes/archive-check.json");
+const archiveCheck = JSON.parse(readFileSync(archiveCheckPath, "utf8")) as ArchiveCheck;
+
+/** Where archived text with this hash sits under root: the verifier's FileSystemArchiveStore layout, or the contribution API's record store layout. */
+function archivedTextPath(root: string, sha: string): string | null {
+  for (const path of [join(root, "texts", sha.slice(0, 2), sha + ".txt"), join(root, "archive", "texts", sha + ".txt")]) {
+    if (existsSync(path)) return path;
+  }
+  return null;
+}
+
+/**
+ * Re-runs the quote check for every record whose document text is already on disk under archiveRoot,
+ * in the layout of @opencred/verifier's FileSystemArchiveStore (texts/<first two hex>/<sha256>.txt)
+ * or of the contribution API's record store (archive/texts/<sha256>.txt, as under OPENCRED_DATA_DIR).
+ * A document's text is used only when its SHA-256 equals the recorded text_sha256 or the hash of
+ * opencred's own archived copy listed in archive-check.json. Never fetches: a record whose text is
+ * absent is skipped.
+ */
+function recheckQuotes(
+  records: readonly KnownOutcomeRecord[],
+  documents: readonly Document[],
+  archiveRoot: string | undefined,
+  opencredHashes: ReadonlyMap<string, string> = new Map(),
+): QuoteRecheck {
   const result: QuoteRecheck = { checked: 0, skipped: 0, failures: [] };
   const byId = new Map(documents.map((d) => [d.id, d]));
   for (const record of records) {
-    const sha = byId.get(record.claim.document_id)?.text_sha256;
-    const path = archiveRoot && sha ? join(archiveRoot, "texts", sha.slice(0, 2), sha + ".txt") : null;
-    if (!path || !existsSync(path)) {
+    const hashes = [byId.get(record.claim.document_id)?.text_sha256, opencredHashes.get(record.claim.document_id)].filter((h): h is string => !!h);
+    let found: { path: string; sha: string } | null = null;
+    for (const sha of hashes) {
+      const path = archiveRoot ? archivedTextPath(archiveRoot, sha) : null;
+      if (path) {
+        found = { path, sha };
+        break;
+      }
+    }
+    if (!found) {
       result.skipped += 1;
       continue;
     }
     result.checked += 1;
-    const text = readFileSync(path, "utf8");
-    if (createHash("sha256").update(text, "utf8").digest("hex") !== sha) {
+    const text = readFileSync(found.path, "utf8");
+    if (createHash("sha256").update(text, "utf8").digest("hex") !== found.sha) {
       result.failures.push(record.claim.id + ": archived text does not match text_sha256");
       continue;
     }
@@ -125,9 +160,22 @@ describe("known-outcome development set (data/known-outcomes/development.json)",
   });
 
   it("re-runs the quote check on quotes whose document text is available, without fetching", () => {
-    const result = recheckQuotes(devSet.records, devSet.documents, process.env.OPENCRED_ARCHIVE_DIR);
+    const opencredHashes = new Map(
+      archiveCheck.documents.filter((d) => d.opencred_text_sha256).map((d) => [d.document_id, d.opencred_text_sha256!] as const),
+    );
+    const root = process.env.OPENCRED_ARCHIVE_DIR ?? process.env.OPENCRED_DATA_DIR;
+    const result = recheckQuotes(devSet.records, devSet.documents, root, opencredHashes);
     expect(result.failures).toEqual([]);
     expect(result.checked + result.skipped).toBe(devSet.records.length);
+  });
+
+  it("has an archive check covering every document once, with a reason for each document not archived", () => {
+    expect(archiveCheck.documents.map((d) => d.document_id).sort()).toEqual(devSet.documents.map((d) => d.id).sort());
+    for (const d of archiveCheck.documents) {
+      expect(d.url).toBe(devSet.documents.find((doc) => doc.id === d.document_id)!.url);
+      if (d.status === "archived") expect(d.opencred_text_sha256).toMatch(/^[0-9a-f]{64}$/);
+      else expect(d.error).toBeTruthy();
+    }
   });
 });
 
@@ -148,6 +196,21 @@ describe("recheckQuotes", () => {
   function documentFor(sha: string): Document {
     return { ...devSet.documents.find((d) => d.id === record.claim.document_id)!, text_sha256: sha };
   }
+
+  it("uses opencred's archived copy by its own hash, in the record store layout too", () => {
+    const text = "Opencred's copy. " + record.claim.quote + " End.";
+    const sha = createHash("sha256").update(text, "utf8").digest("hex");
+    const root = mkdtempSync(join(tmpdir(), "ko-archive-"));
+    try {
+      mkdirSync(join(root, "archive", "texts"), { recursive: true });
+      writeFileSync(join(root, "archive", "texts", sha + ".txt"), text);
+      const document = documentFor("0".repeat(64));
+      expect(recheckQuotes([record], [document], root)).toEqual({ checked: 0, skipped: 1, failures: [] });
+      expect(recheckQuotes([record], [document], root, new Map([[document.id, sha]]))).toEqual({ checked: 1, skipped: 0, failures: [] });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 
   it("checks a quote against archived text and skips records with no text", () => {
     const text = "Before. " + record.claim.quote + " After.";

@@ -21,15 +21,18 @@ export function apiContextFromEnvironment(env: Record<string, string | undefined
   const archiveStore = new RecordStoreArchiveStore(store);
   const accessKey = env.INTERNET_ARCHIVE_ACCESS_KEY;
   const secretKey = env.INTERNET_ARCHIVE_SECRET_KEY;
+  const fetcher = new PageFetcher({ rateLimiter });
   const archiver = new PageArchiver({
-    fetcher: new PageFetcher({ rateLimiter }),
+    fetcher,
     store: archiveStore,
     snapshots: new WaybackClient({ credentials: accessKey && secretKey ? { accessKey, secretKey } : null }),
   });
+  const bulkArchiver = new PageArchiver({ fetcher, store: archiveStore, snapshots: null });
   return {
     store,
     archiveStore,
     archiver,
+    bulkArchiver,
     seed: loadEtakSeed,
     methodVersion: CURRENT_METHOD_VERSION.version,
     auditorKeys: auditorKeysFromEnvironment(env),
