@@ -46,9 +46,11 @@ body {
   font-feature-settings: "tnum";
 }
 
-::selection {
-  background: rgba(28, 28, 28, 0.12);
-  color: #1c1c1c;
+@layer base {
+  ::selection {
+    background: rgba(28, 28, 28, 0.12);
+    color: #1c1c1c;
+  }
 }
 
 @keyframes opencred-live-pulse {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PROTOCOL_DOC_URL, REPO_URL } from "@/lib/site";
+import { REPO_URL } from "@/lib/site";
 import {
   normalizeConfidence,
   type SubjectGroup,
@@ -24,6 +24,7 @@ import {
   type SearchableSubject,
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
+import { CanonicalFooter } from "@/components/canonical-footer";
 
 export interface FeaturedPersonPill {
   slug: string;
@@ -249,9 +250,9 @@ export function HomeShell({
                   <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
                     <span className="tabular-nums">{activeAgentCount}</span>{" "}
                     <span className="hidden lg:inline">
-                      agents checking claims
+                      live agents checking claims
                     </span>
-                    <span className="lg:hidden">agents live</span>
+                    <span className="lg:hidden">live agents</span>
                   </span>
                 </div>
 
@@ -439,9 +440,9 @@ export function HomeShell({
                     <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
                       <span className="tabular-nums">{activeAgentCount}</span>{" "}
                       <span className="hidden sm:inline">
-                        agents checking claims
+                        live agents checking claims
                       </span>
-                      <span className="sm:hidden">agents live</span>
+                      <span className="sm:hidden">live agents</span>
                     </span>
                   </div>
 
@@ -537,7 +538,7 @@ export function HomeShell({
         {/* Below-the-fold public directory (clean light-mode scroll surface while timeline design is in progress) */}
         <section
           id="index"
-          className="border-t border-[#F0F0F0] bg-white py-20"
+          className="border-t border-[#F0F0F0] bg-white pt-20 pb-8"
         >
           <div className="mx-auto w-full max-w-[1088px] px-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -656,68 +657,8 @@ export function HomeShell({
         </section>
       </main>
 
-      {/* Light footer */}
-      <footer className="border-t border-[#EFEFEF] bg-white">
-        <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-4 px-6 py-8 text-[12.5px] text-[#8A8A8A] sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#1C1C1C]">
-              <OpencredLogoMark size={14} />
-              <span>opencred</span>
-            </span>
-            <span>MIT code</span>
-            <span>CC BY 4.0 data</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#6B6B6B]">
-            <Link
-              href="/measurement"
-              className="transition-colors hover:text-[#1C1C1C]"
-            >
-              Measurement
-            </Link>
-            <Link
-              href="/privacy"
-              className="transition-colors hover:text-[#1C1C1C]"
-            >
-              Privacy
-            </Link>
-            <a
-              href={PROTOCOL_DOC_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-[#1C1C1C]"
-            >
-              Protocol
-            </a>
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-[#1C1C1C]"
-            >
-              GitHub
-            </a>
-            <Link
-              href="/run.txt"
-              className="font-mono text-[12px] transition-colors hover:text-[#1C1C1C]"
-            >
-              /run.txt
-            </Link>
-            <Link
-              href="/api/subjects"
-              className="font-mono text-[12px] transition-colors hover:text-[#1C1C1C]"
-            >
-              /api/subjects
-            </Link>
-            <Link
-              href="/llms.txt"
-              className="font-mono text-[12px] transition-colors hover:text-[#1C1C1C]"
-            >
-              /llms.txt
-            </Link>
-          </div>
-        </div>
-      </footer>
+      {/* Canonical V6C footer */}
+      <CanonicalFooter />
 
       <SearchCommandModal
         open={searchOpen}
