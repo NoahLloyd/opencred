@@ -6,7 +6,17 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { VERDICT_GRADES, countWords, validateRecord, type RecordSchemaName } from "../src/index.js";
+import {
+  VERDICT_GRADES,
+  countWords,
+  scoreRanges,
+  validateRecord,
+  type CheckedClaim,
+  type ClaimType,
+  type RecordSchemaName,
+  type ScoreRange,
+  type VerdictGrade,
+} from "../src/index.js";
 
 const thisDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(thisDir, "../../..");
@@ -65,6 +75,11 @@ interface SiteSubject {
   linkedin_slug: string | null;
   bluesky_handle?: string | null;
   score: number;
+  interval_80: [number, number];
+  confidence: string;
+  n_resolved: number;
+  sub_scores: Record<string, { score: number; interval_80: [number, number]; n_resolved: number; confidence: string }>;
+  score_ranges: Record<string, { midpoint: number; range: [number, number]; confidence: string; inputs: ScoreRange["inputs"] }>;
   n_total_claims: number;
   claims: { id: string; quote: string; proposition: string; outcome: string; judges_disagree: boolean | null }[];
 }
@@ -315,10 +330,39 @@ describe("Committed Etak records (data/etak)", () => {
     const site = JSON.parse(readFileSync(committedSite, "utf8")) as SiteSubject[];
     const claims = new Map(records(files, "claims.json.gz").map((c) => [c.id, c]));
     const verdicts = new Map(records(files, "verdicts.json.gz").map((v) => [v.claim_id as string, v]));
-    const etakPersons = new Map(records(files, "etak-persons.json.gz").map((p) => [p.id, p]));
+    const checked = new Map<string, CheckedClaim[]>();
+    for (const verdict of verdicts.values()) {
+      const claim = claims.get(verdict.claim_id as string)!;
+      const list = checked.get(claim.person_id as string) ?? [];
+      list.push({ claim_type: claim.claim_type as ClaimType, grade: verdict.grade as VerdictGrade, verdicts: 1, model_families: [null], spot_checks_passed: 0 });
+      checked.set(claim.person_id as string, list);
+    }
     for (const subject of site) {
-      const scores = etakPersons.get(subject.id)?.scores as Record<string, { score: number }>;
-      expect(scores.overall?.score).toBe(subject.score);
+      // Site scores are opencred's score ranges over the committed imported verdicts: one verdict each, no spot checks.
+      const ranges = scoreRanges(checked.get(subject.id) ?? []);
+      const expected: SiteSubject["score_ranges"] = {};
+      for (const [key, range] of [["overall", ranges.overall], ...Object.entries(ranges.by_type)] as [string, ScoreRange][]) {
+        if (range.status === "scored") expected[key] = { midpoint: range.midpoint, range: range.range, confidence: range.confidence, inputs: range.inputs };
+      }
+      expect(subject.score_ranges).toEqual(expected);
+      const overall = subject.score_ranges.overall!;
+      expect([subject.score, subject.interval_80, subject.confidence, subject.n_resolved]).toEqual([
+        overall.midpoint,
+        overall.range,
+        overall.confidence,
+        overall.inputs.n_resolved,
+      ]);
+      expect(Object.keys(subject.sub_scores).sort()).toEqual(Object.keys(expected).filter((key) => key !== "overall").sort());
+      for (const [type, sub] of Object.entries(subject.sub_scores)) {
+        const range = subject.score_ranges[type]!;
+        expect(sub).toEqual({ score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.confidence });
+      }
+      for (const range of Object.values(subject.score_ranges)) {
+        expect(range.inputs.verdicts_per_claim).toEqual({ min: 1, median: 1, max: 1 });
+        expect(range.inputs.model_families).toEqual({ distinct: [], per_claim: { min: 0, median: 0, max: 0 } });
+        expect(range.inputs.spot_checks_passed).toBe(0);
+        expect(range.confidence).toBe("low");
+      }
       for (const shown of subject.claims) {
         const claim = claims.get(shown.id);
         expect(claim?.person_id).toBe(subject.id);

@@ -66,6 +66,28 @@ export interface SubScore {
   confidence: string;
 }
 
+export interface CountSummary {
+  min: number;
+  median: number;
+  max: number;
+}
+
+/** A score as a range: midpoint, 80% range, confidence level and what it rests on (scoreRanges in @opencred/core). */
+export interface ScoreRange {
+  midpoint: number;
+  range: [number, number];
+  confidence: ConfidenceLevel;
+  inputs: {
+    n_resolved: number;
+    weighted_claims: number;
+    verdicts_per_claim: CountSummary | null;
+    model_families: { distinct: string[]; per_claim: CountSummary | null };
+    spot_checks_passed: number;
+  };
+}
+
+export type ScoreRanges = { overall: ScoreRange } & Partial<Record<SubScoreKey, ScoreRange>>;
+
 export interface Subject {
   id: string;
   slug: string;
@@ -84,6 +106,7 @@ export interface Subject {
   n_resolved: number;
   n_total_claims: number;
   sub_scores: Partial<Record<SubScoreKey, SubScore>>;
+  score_ranges: ScoreRanges;
   report_id: string;
   generated_at: string;
   etak_url: string;
@@ -104,9 +127,10 @@ export interface SlimSubject {
   confidence: string;
   n_resolved: number;
   sub_scores: Partial<Record<SubScoreKey, SubScore>>;
+  score_ranges: ScoreRanges;
 }
 
-const subjects = (rawSubjects as Subject[])
+const subjects = (rawSubjects as unknown as Subject[])
   .slice()
   .sort((a, b) => b.score - a.score);
 
@@ -145,6 +169,7 @@ export function getSlimSubjects(): SlimSubject[] {
     confidence: s.confidence,
     n_resolved: s.n_resolved,
     sub_scores: s.sub_scores,
+    score_ranges: s.score_ranges,
   }));
 }
 

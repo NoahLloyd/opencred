@@ -2,8 +2,10 @@
  * Converts Etak Labs' reliability dataset on Hugging Face (alexcsaky/reliability-dataset) into
  * @opencred/core records under data/etak/, and refreshes the claims picked for the site in
  * web/src/data/subjects.json, and the extension's smaller copy in extension/src/data/subjects.json,
- * from the same dataset revision. Deterministic: the same input always
- * produces the same file contents. Every record is validated against packages/core/schemas.
+ * from the same dataset revision. The site's scores are opencred's score ranges (scoreRanges in
+ * @opencred/core) over the converted verdicts; Etak's own scores stay in etak-persons.json.gz.
+ * Deterministic: the same input always produces the same file contents. Every record is validated
+ * against packages/core/schemas.
  *
  * Run from the repo root:
  *   bun packages/core/scripts/convert-etak.ts                      reconvert the revision pinned in data/etak/manifest.json
@@ -41,6 +43,7 @@ import {
   assertValidRecord,
   validateRecord,
 } from "../src/validate.js";
+import { type CheckedClaim, type ScoreRange, scoreRanges } from "../src/score-ranges.js";
 
 interface EtakSource {
   url: string;
@@ -122,6 +125,13 @@ interface SiteSubScore {
   confidence: string;
 }
 
+interface SiteScoreRange {
+  midpoint: number;
+  range: [number, number];
+  confidence: string;
+  inputs: ScoreRange["inputs"];
+}
+
 interface SiteClaim {
   id: string;
   type: string;
@@ -157,6 +167,7 @@ interface SiteSubject {
   n_resolved: number;
   n_total_claims: number;
   sub_scores: Record<string, SiteSubScore>;
+  score_ranges: Record<string, SiteScoreRange>;
   report_id: string;
   generated_at: string;
   etak_url: string;
@@ -198,7 +209,6 @@ const ETAK_OUTCOMES_WITHOUT_GRADE: ReadonlySet<string> = new Set([
 const VERDICT_GRADE_SET: ReadonlySet<string> = new Set(VERDICT_GRADES);
 const SITE_CLAIM_TYPES: ReadonlySet<string> = new Set(["factual", "prediction", "promise"]);
 const SITE_OUTCOMES: ReadonlySet<string> = new Set(["true", "mostly_true", "mixed", "mostly_false", "false"]);
-const SITE_CONFIDENCE: ReadonlySet<string> = new Set(["high", "medium", "low"]);
 const GRADE_KEYS = ["true", "mostly_true", "mixed", "mostly_false", "false"] as const;
 const GRADE_LABEL_RE =
   /(?:^|(?<=[.!?;)"\u201d\u2019]\s))(true|mostly true|mixed|mostly false|false)(?=\s*:\s| if\b| when\b| \()/gi;
@@ -337,7 +347,7 @@ function pythonJson(value: unknown, floatKeys: ReadonlySet<string>, indent = "",
   return "{\n" + items.join(",\n") + "\n" + indent + "}";
 }
 
-const SITE_FLOAT_KEYS: ReadonlySet<string> = new Set(["score", "interval_80"]);
+const SITE_FLOAT_KEYS: ReadonlySet<string> = new Set(["score", "interval_80", "midpoint", "range", "weighted_claims"]);
 const SITE_SUB_SCORE_ORDER = ["factual", "prediction", "promise", "guidance"];
 
 function siteTypeRank(type: string): number {
@@ -345,10 +355,31 @@ function siteTypeRank(type: string): number {
   return rank === -1 ? SITE_SUB_SCORE_ORDER.length : rank;
 }
 
+function siteScoreRange(range: ScoreRange & { status: "scored" }): SiteScoreRange {
+  return { midpoint: range.midpoint, range: range.range, confidence: range.confidence, inputs: range.inputs };
+}
+
+/**
+ * Score ranges from the converted claims and their imported verdicts. Each imported claim has one
+ * verdict, no recorded model and no spot check, so every claim counts at the single-verdict weight.
+ */
+function importedScoreRanges(claims: readonly Claim[], verdicts: readonly Verdict[]) {
+  const claimsById = new Map(claims.map((claim) => [claim.id, claim]));
+  const byPerson = new Map<string, CheckedClaim[]>();
+  for (const verdict of verdicts) {
+    const claim = claimsById.get(verdict.claim_id);
+    if (!claim) throw new Error("Verdict " + verdict.id + " has no claim");
+    const list = byPerson.get(claim.person_id) ?? [];
+    list.push({ claim_type: claim.claim_type, grade: verdict.grade, verdicts: 1, model_families: [null], spot_checks_passed: 0 });
+    byPerson.set(claim.person_id, list);
+  }
+  return new Map([...byPerson].map(([person, list]) => [person, scoreRanges(list)]));
+}
+
 function refreshSite(
   site: SiteSubject[],
   subjects: Map<string, EtakSubjectRow>,
-  scores: Map<string, Map<string, EtakScoreRow>>,
+  ranges: Map<string, ReturnType<typeof scoreRanges>>,
   claims: Map<string, EtakClaimRow>,
   claimCounts: Map<string, number>
 ) {
@@ -361,26 +392,17 @@ function refreshSite(
       droppedSubjects.push({ id: shown.id, reason: "subject not in the dataset" });
       continue;
     }
-    const subjectScores = scores.get(shown.id) ?? new Map<string, EtakScoreRow>();
-    const overall = subjectScores.get("overall");
-    if (!overall || overall.score === null || overall.interval_80_low === null || overall.interval_80_high === null) {
-      throw new Error("Subject " + shown.id + " has no overall score in the dataset");
-    }
-    if (!SITE_CONFIDENCE.has(overall.confidence)) {
-      throw new Error("Subject " + shown.id + " has confidence " + overall.confidence + ", which the site cannot show");
+    const subjectRanges = ranges.get(shown.id);
+    const overall = subjectRanges?.overall;
+    if (!overall || overall.status !== "scored") {
+      throw new Error("Subject " + shown.id + " has fewer than five resolved claims, so no overall score");
     }
     const subScores: [string, SiteSubScore][] = [];
-    for (const [type, row] of subjectScores) {
-      if (type === "overall" || row.score === null || row.interval_80_low === null || row.interval_80_high === null) continue;
-      subScores.push([
-        type,
-        {
-          score: row.score,
-          interval_80: [row.interval_80_low, row.interval_80_high],
-          n_resolved: row.n_resolved,
-          confidence: row.confidence,
-        },
-      ]);
+    const siteRanges: [string, SiteScoreRange][] = [["overall", siteScoreRange(overall)]];
+    for (const [type, range] of Object.entries(subjectRanges.by_type)) {
+      if (range.status !== "scored") continue;
+      subScores.push([type, { score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.confidence }]);
+      siteRanges.push([type, siteScoreRange(range)]);
     }
     const shownClaims: SiteClaim[] = [];
     for (const pick of shown.claims) {
@@ -422,12 +444,13 @@ function refreshSite(
       x_handle: shown.x_handle,
       linkedin_slug: shown.linkedin_slug,
       bluesky_handle: shown.bluesky_handle ?? null,
-      score: overall.score,
-      interval_80: [overall.interval_80_low, overall.interval_80_high],
+      score: overall.midpoint,
+      interval_80: overall.range,
       confidence: overall.confidence,
-      n_resolved: overall.n_resolved,
+      n_resolved: overall.inputs.n_resolved,
       n_total_claims: claimCounts.get(shown.id) ?? 0,
       sub_scores: Object.fromEntries(subScores.sort(([a], [b]) => siteTypeRank(a) - siteTypeRank(b) || compareIds(a, b))),
+      score_ranges: Object.fromEntries(siteRanges.sort(([a], [b]) => (a === "overall" ? -1 : b === "overall" ? 1 : siteTypeRank(a) - siteTypeRank(b)))),
       report_id: subject.report_id,
       generated_at: subject.report_generated_at,
       etak_url: reportUrl(subject.report_id),
@@ -726,7 +749,8 @@ function convertEtak(dataset: PinnedDataset, rows: EtakRow[], site: SiteSubject[
   addFile(ETAK_PERSONS_FILE, etakPersons);
   addFile(ETAK_CLAIMS_FILE, etakClaimRecords);
 
-  const { site: refreshedSite, dropped, summary: siteSummary } = refreshSite(site, subjects, scores, etakClaims, claimCounts);
+  const ranges = importedScoreRanges(records.claim, records.verdict);
+  const { site: refreshedSite, dropped, summary: siteSummary } = refreshSite(site, subjects, ranges, etakClaims, claimCounts);
   const allClaims = [...etakClaims.values()];
   const manifest = {
     source: "etak",

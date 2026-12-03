@@ -5,6 +5,7 @@ export * from "./validate.js";
 export * from "./coverage.js";
 export * from "./method-version.js";
 export * from "./scoring.js";
+export * from "./score-ranges.js";
 export * from "./quote-check.js";
 export * from "./sampling.js";
 export * from "./publication.js";

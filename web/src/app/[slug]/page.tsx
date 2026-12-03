@@ -200,7 +200,7 @@ export default async function SubjectPage({
             <span className="text-[13px] text-[#7C828D] tabular-nums">
               {subject.n_resolved}{" "}
               {subject.n_resolved === 1 ? "claim" : "claims"} · {rangeText}{" "}
-              range
+              range · midpoint {formatScore(subject.score)}
             </span>
           </div>
         ) : (
@@ -230,8 +230,7 @@ export default async function SubjectPage({
             <span className="text-[12.5px] text-[#7C828D] tabular-nums">
               {subject.n_resolved}{" "}
               {subject.n_resolved === 1 ? "claim" : "claims"} ·{" "}
-              {formatConfidenceLabel(confidence)}
-              {confidence === "medium" ? ` · ${rangeText} range` : ""}
+              {formatConfidenceLabel(confidence)} · {rangeText} range
             </span>
           </div>
         )}
@@ -281,7 +280,8 @@ export default async function SubjectPage({
                         Low confidence
                       </span>
                       <span className="text-[12px] text-[#525760] tabular-nums">
-                        {formatRange(item.data.interval_80)}
+                        {formatRange(item.data.interval_80)} · midpoint{" "}
+                        {formatScore(item.data.score)}
                       </span>
                     </div>
                   ) : (
@@ -305,6 +305,12 @@ export default async function SubjectPage({
                         confidence={subConfidence}
                         size="md"
                       />
+                    </div>
+                  )}
+                  {subConfidence !== "low" && (
+                    <div className="mt-2 text-[12px] text-[#525760] tabular-nums">
+                      {formatRange(item.data.interval_80)} range ·{" "}
+                      {formatConfidenceLabel(subConfidence)}
                     </div>
                   )}
                 </div>
