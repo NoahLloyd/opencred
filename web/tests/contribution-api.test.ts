@@ -72,6 +72,7 @@ function makeContext(seed: SeedRecords = SEED): ApiContext {
     archiveStore,
     archiver: new PageArchiver({ fetcher, store: archiveStore, snapshots: null, clock }),
     seed: async () => seed,
+    methodVersion: META.method_version,
     auditorKeys: new Map([["etak-labs", "auditor-secret"]]),
     clock,
     randomHex: (bytes) => (counter++).toString(16).padStart(bytes * 2, "0"),
@@ -218,13 +219,58 @@ describe("single-claim rule", () => {
     expect(queue.items[0]).toMatchObject({ document_id: "d_keynote", full_extractors: ["bob"], extractions_needed: 1 });
     expect((await scores()).incomplete_extraction_claim_ids).toEqual([claim.id]);
 
-    const third = await submit(context, extraction("carol", "document_extraction", [PROMISE]));
+    const third = await submit(context, extraction("carol", "document_extraction", [PROMISE, "we will open 14 new markets"]));
     expect(third.body.records.claims).toEqual([]);
     queue = (await work(context)).documents_needing_extraction;
     expect(queue.items.find((d: { document_id: string }) => d.document_id === "d_keynote")).toBeUndefined();
     const after = await scores();
     expect(after.incomplete_extraction_claim_ids).toEqual([]);
     expect(after.sample.sampled.map((c) => c.id)).toEqual([claim.id]);
+  });
+});
+
+describe("extraction comparison", () => {
+  it("keeps a document open for a third extraction while two full extractions do not broadly match", async () => {
+    const context = makeContext();
+    await submit(context, extraction("bob", "document_extraction", [PROMISE, "we will open 14 new markets"]));
+    await submit(context, extraction("carol", "document_extraction", [PROMISE]));
+    const document = async () => (await Bun.file(join(dir, "documents", "d_keynote.json")).json()) as Document;
+    expect((await document()).extraction_complete).toBe(false);
+    let queue = (await work(context)).documents_needing_extraction;
+    expect(queue.items[0]).toMatchObject({
+      document_id: "d_keynote",
+      full_extractors: ["bob", "carol"],
+      extractions_needed: 1,
+      extractions_disagree: true,
+    });
+
+    await submit(context, extraction("dan", "document_extraction", ["we will open 14 new markets"]));
+    expect((await document()).extraction_complete).toBe(false);
+
+    await submit(context, extraction("erin", "document_extraction", [PROMISE, "open 14 new markets"]));
+    expect((await document()).extraction_complete).toBe(true);
+    queue = (await work(context)).documents_needing_extraction;
+    expect(queue.items.find((d: { document_id: string }) => d.document_id === "d_keynote")).toBeUndefined();
+  });
+});
+
+describe("method version", () => {
+  it("refuses a contribution declaring another method version, storing and fetching nothing", async () => {
+    const context = makeContext();
+    const stale = await submit(context, { ...extraction("alice", "single_submission", [PROMISE]), method_version: "mv_ffffffffffffffff" });
+    expect(stale.status).toBe(409);
+    expect(stale.body.method_version).toBe(META.method_version);
+    expect(stale.body.error).toContain("mv_ffffffffffffffff");
+    expect((await contributions(context)).total).toBe(0);
+    expect(fetched).toEqual([]);
+    expect((await work(context)).method_version).toBe(META.method_version);
+  });
+
+  it("stores the server's method version on every contribution and on criteria built from them", async () => {
+    const context = makeContext();
+    const result = await submit(context, extraction("alice", "single_submission", [PROMISE]));
+    expect(result.status).toBe(201);
+    expect(result.body.contribution.method_version).toBe(context.methodVersion);
   });
 });
 
@@ -441,11 +487,14 @@ describe("record stores and seed", () => {
     await expect(store.read("../escape.json")).rejects.toThrow("invalid record key");
   });
 
-  it("refuses writes with 503 on Vercel when no Blob token is set", async () => {
-    const context = { ...makeContext(), store: storeFromEnvironment({ VERCEL: "1" }) };
+  it("refuses writes with 503 on Railway when no volume is attached", async () => {
+    const context = { ...makeContext(), store: storeFromEnvironment({ RAILWAY_ENVIRONMENT: "production" }) };
     const response = await post(context, { ...META, ...extraction("alice", "single_submission", [PROMISE]) });
     expect(response.status).toBe(503);
-    expect(((await response.json()) as any).error).toContain("BLOB_READ_WRITE_TOKEN");
+    expect(((await response.json()) as any).error).toContain("Railway volume");
+    const onVolume = storeFromEnvironment({ RAILWAY_ENVIRONMENT: "production", RAILWAY_VOLUME_MOUNT_PATH: "/data" });
+    expect(onVolume).toBeInstanceOf(FileSystemRecordStore);
+    expect((onVolume as FileSystemRecordStore).root).toBe("/data");
     expect(storeFromEnvironment({ BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_x" }).constructor.name).toBe("VercelBlobRecordStore");
   });
 
