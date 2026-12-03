@@ -19,7 +19,6 @@ import {
 } from "@/components/opencred-icons";
 import {
   SearchCommandModal,
-  type SearchableClaim,
   type SearchableSubject,
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
@@ -53,7 +52,6 @@ interface HomeShellProps {
   featuredPeople: TimelinePerson[];
   activityRows: AgentActivityRow[];
   subjects: DirectorySubject[];
-  searchableClaims: SearchableClaim[];
   activeAgentCount: number;
 }
 
@@ -121,7 +119,6 @@ export function HomeShell({
   featuredPeople,
   activityRows,
   subjects,
-  searchableClaims,
   activeAgentCount,
 }: HomeShellProps) {
   const router = useRouter();
@@ -1286,7 +1283,6 @@ export function HomeShell({
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         subjects={subjects}
-        claims={searchableClaims}
       />
 
       <ConnectAgentModal
