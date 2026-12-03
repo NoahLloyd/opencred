@@ -495,10 +495,16 @@ export function HomeShell({
           data-morph-progress={morphProgress.toFixed(3)}
           className="relative hidden min-[1088px]:block"
           style={{
-            height: `calc(min(100svh - 52px, 740px) + ${MORPH_RUNWAY_PX}px)`,
+            height: `calc(max(620px, 100svh - 52px) + ${MORPH_RUNWAY_PX}px)`,
           }}
         >
-          <div className="sticky top-[52px] flex h-[min(calc(100svh-52px),740px)] w-full items-center overflow-hidden">
+          <div
+            className="sticky top-[52px] flex w-full items-center overflow-hidden"
+            style={{
+              height: "max(620px, calc(100svh - 52px))",
+              paddingBottom: "clamp(0px, calc((100svh - 800px) * 0.12), 48px)",
+            }}
+          >
             <div className="mx-auto w-full max-w-[1088px] px-6">
               <div
                 className="relative w-full"
