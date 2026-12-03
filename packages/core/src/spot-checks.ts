@@ -6,7 +6,7 @@ import type {
   VerdictGrade,
 } from "./generated/types.js";
 import type { PublicationDecision } from "./publication.js";
-import { normalizeCandidateQuote } from "./quote-check.js";
+import { pairExtractionQuotes, verifiedExtractionQuotes } from "./extraction-comparison.js";
 import { GRADED_VERDICTS, isGradedVerdict } from "./validate.js";
 
 /** Contribution kinds that spot checks re-run. */
@@ -242,34 +242,17 @@ function quotesByCheck(contribution: ExtractionContribution, verified: boolean):
 }
 
 /**
- * Pairs verified claims one to one by normalised quote (the quote check's normalisation): identical
- * quotes first, then quotes where one contains the other, since two agents often quote different
- * spans of the same statement. check_results.quote_checks[i] belongs to payload.claims[i], as the
- * verifier writes them; a missing check counts as unverified.
+ * Pairs verified claims one to one by normalised quote with pairExtractionQuotes (identical quotes
+ * first, then containment), the same pairing the extraction completeness rule uses.
+ * check_results.quote_checks[i] belongs to payload.claims[i], as the verifier writes them; a missing
+ * check counts as unverified.
  */
 function compareExtractions(original: ExtractionContribution, rerun: ExtractionContribution): ExtractionSpotCheck {
-  const originalQuotes = quotesByCheck(original, true);
-  const rerunQuotes = quotesByCheck(rerun, true);
-  const a = originalQuotes.map(normalizeCandidateQuote);
-  const b = rerunQuotes.map(normalizeCandidateQuote);
-  const usedA = a.map(() => false);
-  const usedB = b.map(() => false);
-  let matched = 0;
-  for (const exact of [true, false]) {
-    for (let i = 0; i < a.length; i++) {
-      const quote = a[i]!;
-      if (usedA[i] || quote === "") continue;
-      const j = b.findIndex((other, k) => !usedB[k] && other !== "" && (exact ? other === quote : other.includes(quote) || quote.includes(other)));
-      if (j === -1) continue;
-      usedA[i] = true;
-      usedB[j] = true;
-      matched += 1;
-    }
-  }
+  const pairing = pairExtractionQuotes(verifiedExtractionQuotes(original), verifiedExtractionQuotes(rerun));
   return {
-    matched,
-    missed_by_original: rerunQuotes.filter((_, j) => !usedB[j]),
-    missed_by_auditor: originalQuotes.filter((_, i) => !usedA[i]),
+    matched: pairing.matched,
+    missed_by_original: pairing.only_in_b,
+    missed_by_auditor: pairing.only_in_a,
     failed_checks: quotesByCheck(original, false),
   };
 }
