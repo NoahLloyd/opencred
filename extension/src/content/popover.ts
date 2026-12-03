@@ -1,36 +1,20 @@
 import {
   createStageMarkSvg,
   formatClaimCount,
-  formatClaimSource,
   formatScore,
   orderedSubScores,
-  outcomeMeta,
   scoreColor,
-  shortenText,
   type SurfaceTheme,
 } from '../lib/score';
 import type { Subject } from '../lib/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const POPOVER_WIDTH = 312;
+const POPOVER_WIDTH = 272;
 const VIEWPORT_MARGIN = 12;
-const TRIGGER_GAP = 8;
+const TRIGGER_GAP = 6;
 const BRIDGE_OVERLAP = 8;
 const ENTER_DELAY_MS = 120;
 const LEAVE_DELAY_MS = 160;
-
-function safeHref(url: string | undefined): string {
-  if (!url) return '';
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.href;
-    }
-  } catch {
-    // Invalid URL.
-  }
-  return '';
-}
 
 function createChevronSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -147,25 +131,26 @@ const POPOVER_STYLES = `
 }
 
 .oc-top {
-  padding: 14px 16px 14px;
+  padding: 14px 16px;
 }
 
 .oc-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 .oc-identity {
   min-width: 0;
   flex: 1;
+  padding-top: 1px;
 }
 
 .oc-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   letter-spacing: -0.015em;
   color: var(--oc-ink-primary);
   white-space: nowrap;
@@ -175,9 +160,9 @@ const POPOVER_STYLES = `
 
 .oc-role {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 400;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--oc-ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -194,11 +179,11 @@ const POPOVER_STYLES = `
 .oc-score-inline {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .oc-score-value {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.025em;
@@ -207,10 +192,10 @@ const POPOVER_STYLES = `
 }
 
 .oc-claims-count {
-  margin-top: 4px;
+  margin-top: 3px;
   font-size: 11px;
   font-weight: 450;
-  line-height: 1.2;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   color: var(--oc-ink-muted);
 }
@@ -219,12 +204,12 @@ const POPOVER_STYLES = `
   margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 9px;
 }
 
 .oc-bar-row {
   display: grid;
-  grid-template-columns: 74px 1fr 34px;
+  grid-template-columns: 76px 1fr 36px;
   align-items: center;
   gap: 10px;
 }
@@ -234,6 +219,7 @@ const POPOVER_STYLES = `
   font-weight: 450;
   line-height: 1.2;
   color: var(--oc-ink-secondary);
+  white-space: nowrap;
 }
 
 .oc-bar-track {
@@ -257,84 +243,13 @@ const POPOVER_STYLES = `
   font-variant-numeric: tabular-nums;
 }
 
-.oc-bottom {
-  border-top: 1px solid var(--oc-divider);
-  padding: 12px 16px 10px;
-}
-
-.oc-claim {
-  margin-bottom: 10px;
-}
-
-.oc-proposition {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 400;
-  line-height: 1.45;
-  color: var(--oc-ink-body);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.oc-claim-meta {
-  margin-top: 7px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.oc-claim-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.2;
-  flex-shrink: 0;
-}
-
-.oc-claim-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-
-.oc-claim-source {
-  font-size: 11.5px;
-  font-weight: 400;
-  line-height: 1.2;
-  color: var(--oc-ink-muted);
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  border-radius: 3px;
-  transition: color 120ms ease;
-}
-
-a.oc-claim-source:hover,
-a.oc-claim-source:focus-visible {
-  color: var(--oc-ink-primary);
-  outline: none;
-}
-
-a.oc-claim-source:focus-visible {
-  box-shadow: 0 0 0 2px var(--oc-focus-ring);
-}
-
 .oc-footer-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 -8px;
-  padding: 6px 8px;
-  border-radius: 6px;
+  width: 100%;
+  padding: 10px 16px;
+  border-top: 1px solid var(--oc-divider);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
@@ -351,7 +266,7 @@ a.oc-claim-source:focus-visible {
 }
 
 .oc-footer-link:focus-visible {
-  box-shadow: 0 0 0 2px var(--oc-focus-ring);
+  box-shadow: inset 0 0 0 2px var(--oc-focus-ring);
 }
 
 .oc-chevron {
@@ -458,59 +373,6 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
 
   card.appendChild(top);
 
-  // Single quiet hairline separating top block from featured claim + View record footer.
-  const bottom = document.createElement('div');
-  bottom.className = 'oc-bottom';
-
-  const claim = subject.claims?.[0];
-  const claimBodyText = claim ? (claim.proposition?.trim() || claim.quote?.trim() || '') : '';
-  if (claim && claimBodyText) {
-    const claimWrap = document.createElement('div');
-    claimWrap.className = 'oc-claim';
-
-    const propositionEl = document.createElement('p');
-    propositionEl.className = 'oc-proposition';
-    propositionEl.textContent = shortenText(claimBodyText, 165);
-    claimWrap.appendChild(propositionEl);
-
-    const metaRow = document.createElement('div');
-    metaRow.className = 'oc-claim-meta';
-
-    const meta = outcomeMeta(claim.outcome, surface);
-    const status = document.createElement('span');
-    status.className = 'oc-claim-status';
-    status.style.color = meta.textColor;
-
-    const dot = document.createElement('span');
-    dot.className = 'oc-claim-dot';
-    dot.style.backgroundColor = meta.dotColor;
-    status.appendChild(dot);
-    status.appendChild(document.createTextNode(meta.label));
-    metaRow.appendChild(status);
-
-    const sourceText = formatClaimSource(claim);
-    if (sourceText) {
-      const href = safeHref(claim.source_url);
-      if (href) {
-        const sourceLink = document.createElement('a');
-        sourceLink.className = 'oc-claim-source';
-        sourceLink.href = href;
-        sourceLink.target = '_blank';
-        sourceLink.rel = 'noopener noreferrer';
-        sourceLink.textContent = sourceText;
-        metaRow.appendChild(sourceLink);
-      } else {
-        const sourceSpan = document.createElement('span');
-        sourceSpan.className = 'oc-claim-source';
-        sourceSpan.textContent = sourceText;
-        metaRow.appendChild(sourceSpan);
-      }
-    }
-
-    claimWrap.appendChild(metaRow);
-    bottom.appendChild(claimWrap);
-  }
-
   const recordLink = document.createElement('a');
   recordLink.className = 'oc-footer-link';
   recordLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
@@ -522,8 +384,7 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
   recordLink.appendChild(recordLabel);
   recordLink.appendChild(createChevronSvg());
 
-  bottom.appendChild(recordLink);
-  card.appendChild(bottom);
+  card.appendChild(recordLink);
 }
 
 export class PopoverController {
@@ -851,9 +712,9 @@ export class PopoverController {
   private positionPopover(triggerRect: DOMRect): void {
     if (!this.popover || !this.card) return;
     const cardWidth = this.card.offsetWidth || POPOVER_WIDTH;
-    const cardHeight = this.card.offsetHeight || 220;
+    const cardHeight = this.card.offsetHeight || 168;
 
-    let left = triggerRect.left - 14;
+    let left = triggerRect.left - 16;
     const maxLeft = window.innerWidth - cardWidth - VIEWPORT_MARGIN;
     left = Math.max(VIEWPORT_MARGIN, Math.min(left, maxLeft));
 

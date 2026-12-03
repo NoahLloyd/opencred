@@ -47,16 +47,16 @@ export function SiteHeader() {
             <Link href="/#index" className="transition-colors hover:text-[#F4F4F6]">
               Index
             </Link>
-            <Link href="/#agents" className="transition-colors hover:text-[#F4F4F6]">
-              Agents
+            <Link href="/#extension" className="transition-colors hover:text-[#F4F4F6]">
+              Extension
             </Link>
           </nav>
 
           <Link
-            href="/#extension"
+            href="/#connect"
             className="hidden h-8 items-center rounded-[7px] bg-[#F4F4F6] px-3 text-[12.5px] font-medium text-[#0A0A0C] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 sm:inline-flex"
           >
-            Get extension
+            Connect agent
           </Link>
         </div>
       </div>

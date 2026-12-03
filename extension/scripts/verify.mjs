@@ -990,26 +990,33 @@ async function run() {
       assert(state.theme === 'dark', `Expected dark popover on X, got ${state.theme}`);
       assert(state.cardBg === 'rgb(17, 18, 21)', `Expected #111215 dark card background, got ${state.cardBg}`);
       assert(state.segmentsCount === 0, `Expected 0 redundant 10-tick segments in popover, got ${state.segmentsCount}`);
+      assert(
+        state.cardBox && state.cardBox.width >= 264 && state.cardBox.width <= 276,
+        `Expected compact popover width (264-276px), got ${state.cardBox?.width}`,
+      );
       assert(state.text.includes('Dario Amodei'), 'Dario popover missing name');
       assert(state.text.includes('CEO, Anthropic'), 'Dario popover missing role');
       assert(state.text.includes('72.0'), 'Dario popover missing 72.0 score');
       assert(state.text.includes('93 claims'), 'Dario popover missing 93 claims count');
       assert(state.text.includes('Factual'), 'Dario popover missing Factual sub-score');
       assert(state.text.includes('Predictions'), 'Dario popover missing Predictions sub-score');
-      assert(state.text.includes('exponential trend'), 'Dario popover missing proposition text');
-      assert(state.text.includes('Mostly false'), 'Dario popover missing Mostly false outcome');
+      assert(!state.text.includes('exponential trend'), 'Dario popover must not include unrelated claim text');
+      assert(!state.text.includes('Mostly false'), 'Dario popover must not include claim outcome row');
+      assert(!state.text.includes('x.com, 2026'), 'Dario popover must not include claim source metadata');
       assert(
-        state.links.some((l) => l.href === 'https://opencred.ai/dario-amodei' && l.text === 'View record'),
-        'Dario popover missing View record link',
+        state.links.length === 1 &&
+          state.links[0].href === 'https://opencred.ai/dario-amodei' &&
+          state.links[0].text === 'View record',
+        `Expected single View record link in Dario popover, got ${JSON.stringify(state.links)}`,
       );
 
       await page.screenshot({ path: path.join(VERIFY_DIR, 'ext-x.png') });
 
-      // Verify transparent hover bridge: move diagonally across the 8px gap onto bridge, then into card
+      // Verify transparent hover bridge: move diagonally across the 6px gap onto bridge, then into card
       assert(state.cardBox && state.bridgeBox, 'Missing cardBox or bridgeBox for hover bridge check');
       await page.mouse.move(
         darioBox.x + darioBox.width / 2 + 24,
-        darioBox.y + darioBox.height + 4,
+        darioBox.y + darioBox.height + 3,
         { steps: 4 },
       );
       await page.waitForTimeout(180);
@@ -1197,13 +1204,22 @@ async function run() {
 
       assert(state.theme === 'light', `Expected light popover on LinkedIn, got ${state.theme}`);
       assert(state.cardBg === 'rgb(255, 255, 255)', `Expected #FFFFFF light card background, got ${state.cardBg}`);
+      assert(
+        state.cardBox && state.cardBox.width >= 264 && state.cardBox.width <= 276,
+        `Expected compact LinkedIn popover width (264-276px), got ${state.cardBox?.width}`,
+      );
       assert(state.text.includes('Gary Marcus'), 'Gary popover missing name');
       assert(state.text.includes('79.3'), 'Gary popover missing 79.3 score');
       assert(state.text.includes('102 claims'), 'Gary popover missing 102 claims count');
-      assert(state.text.includes('afflict generative AI in 2025'), 'Gary popover missing clean proposition');
+      assert(state.text.includes('Factual'), 'Gary popover missing Factual sub-score');
+      assert(state.text.includes('Predictions'), 'Gary popover missing Predictions sub-score');
+      assert(!state.text.includes('afflict generative AI in 2025'), 'Gary popover must not include unrelated claim text');
+      assert(!state.text.includes('garymarcus.substack.com'), 'Gary popover must not include claim source metadata');
       assert(
-        state.links.some((l) => l.href === 'https://opencred.ai/gary-marcus' && l.text === 'View record'),
-        'Gary popover missing View record link',
+        state.links.length === 1 &&
+          state.links[0].href === 'https://opencred.ai/gary-marcus' &&
+          state.links[0].text === 'View record',
+        `Expected single View record link in Gary popover, got ${JSON.stringify(state.links)}`,
       );
 
       await page.screenshot({ path: path.join(VERIFY_DIR, 'ext-linkedin.png') });
@@ -1293,6 +1309,10 @@ async function run() {
           row ? row.querySelectorAll('.oc-segment[data-filled="true"]').length : -1;
         const activeSwitch = document.querySelector('.popup-toggle[aria-checked="true"] .popup-switch');
         const switchBg = activeSwitch ? window.getComputedStyle(activeSwitch).backgroundColor : null;
+        const firstRow = rows[0];
+        const firstRowHeight = firstRow ? firstRow.getBoundingClientRect().height : 0;
+        const firstRowRight = firstRow?.querySelector('.popup-row-right');
+        const rowRightGap = firstRowRight ? window.getComputedStyle(firstRowRight).columnGap : null;
         return {
           rowCount: rows.length,
           rowSvgs,
@@ -1302,6 +1322,8 @@ async function run() {
           bezosFilled: filledCountFor(bezosRow),
           cowenFilled: filledCountFor(cowenRow),
           switchBg,
+          firstRowHeight,
+          rowRightGap,
         };
       });
 
@@ -1313,6 +1335,8 @@ async function run() {
       assert(popupAudit.bezosFilled === 8, `Expected Jeff Bezos (83.8) to have 8 filled pills, got ${popupAudit.bezosFilled}`);
       assert(popupAudit.cowenFilled === 8, `Expected Tyler Cowen (79.9) to have 8 filled pills, got ${popupAudit.cowenFilled}`);
       assert(popupAudit.switchBg === 'rgb(82, 82, 91)', `Expected neutral #52525B active switch track, got ${popupAudit.switchBg}`);
+      assert(popupAudit.firstRowHeight === 48, `Expected 48px popup row height, got ${popupAudit.firstRowHeight}`);
+      assert(popupAudit.rowRightGap === '12px', `Expected 12px gap between segments and score, got ${popupAudit.rowRightGap}`);
 
       // Toggle X switch OFF and verify OFF colors, then back ON
       const xToggle = page.locator('.popup-toggle').first();

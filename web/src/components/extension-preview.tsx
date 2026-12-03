@@ -3,13 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  type Claim,
-  type ClaimOutcome,
   formatScore,
-  formatSourceDomain,
-  formatYear,
   getOrderedSubScores,
-  getOutcomeTone,
   getScoreTone,
   type Subject,
   TONE_HEX,
@@ -21,7 +16,6 @@ export interface PreviewEntry {
   subject: Subject;
   postText: string;
   dateLabel: string;
-  popoverClaim: Claim;
 }
 
 export interface SecondaryFeedPost {
@@ -35,30 +29,6 @@ interface ExtensionPreviewProps {
   secondaryPost: SecondaryFeedPost | null;
 }
 
-function formatPopoverOutcomeLabel(outcome: ClaimOutcome): string {
-  switch (outcome) {
-    case "true":
-      return "True";
-    case "mostly_true":
-      return "Mostly true";
-    case "mixed":
-      return "Mixed";
-    case "mostly_false":
-      return "Mostly false";
-    case "false":
-      return "False";
-  }
-}
-
-function formatClaimSource(claim: Claim): string {
-  const host = formatSourceDomain(claim.source_url);
-  const year = formatYear(claim.said_on);
-  if (host && year) return `${host}, ${year}`;
-  if (host) return host;
-  if (year) return year;
-  return "";
-}
-
 function VerifiedBadge() {
   return (
     <svg
@@ -66,7 +36,7 @@ function VerifiedBadge() {
       height="17"
       viewBox="0 0 22 22"
       aria-hidden="true"
-      className="shrink-0 text-[#1D9BF0]"
+      className="ml-[3px] shrink-0 text-[#1D9BF0]"
     >
       <path
         fill="currentColor"
@@ -141,12 +111,8 @@ export function ExtensionPreview({
   const active = entries[selectedIdx] ?? entries[0];
   if (!active) return null;
 
-  const { subject, postText, dateLabel, popoverClaim } = active;
+  const { subject, postText, dateLabel } = active;
   const subScores = getOrderedSubScores(subject.sub_scores);
-  const outcomeTone = getOutcomeTone(popoverClaim.outcome);
-  const outcomeColorHex =
-    outcomeTone === "mid" ? "#A1A1AF" : TONE_HEX[outcomeTone];
-  const sourceLabel = formatClaimSource(popoverClaim);
 
   return (
     <section id="extension" className="mt-16 scroll-mt-20 sm:mt-20">
@@ -179,8 +145,8 @@ export function ExtensionPreview({
         </div>
       </div>
 
-      {/* Realistic max-w-[560px] X feed column + 1:1 extension popover side-by-side */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,560px)_312px] md:justify-between md:gap-6">
+      {/* Realistic max-w-[560px] X feed column + 1:1 handle-only extension popover */}
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,560px)_280px] md:justify-between md:gap-6">
         <div className="w-full max-w-[560px] overflow-hidden rounded-[12px] border border-[#2F3336] bg-[#000000]">
           {/* Primary post with interactive opencred StageMark */}
           <article className="px-4 py-4 sm:px-5">
@@ -193,7 +159,7 @@ export function ExtensionPreview({
               />
 
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[15px] leading-[20px]">
+                <div className="flex flex-wrap items-center gap-y-0.5 text-[15px] leading-[20px]">
                   <span className="font-bold text-[#E7E9EA]">
                     {subject.name}
                   </span>
@@ -205,7 +171,7 @@ export function ExtensionPreview({
                     onClick={() => setPopoverOpen((open) => !open)}
                     aria-label={`Toggle opencred record for ${subject.name}`}
                     aria-expanded={popoverOpen}
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 cursor-pointer ${
+                    className={`ml-1 mr-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 cursor-pointer ${
                       popoverOpen
                         ? "bg-white/[0.12] ring-1 ring-white/[0.22]"
                         : "hover:bg-white/[0.12]"
@@ -246,12 +212,12 @@ export function ExtensionPreview({
                 />
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[15px] leading-[20px]">
+                  <div className="flex flex-wrap items-center gap-y-0.5 text-[15px] leading-[20px]">
                     <span className="font-bold text-[#E7E9EA]">
                       {secondaryPost.subject.name}
                     </span>
                     <VerifiedBadge />
-                    <span className="inline-flex h-5 w-5 items-center justify-center">
+                    <span className="ml-1 mr-0.5 inline-flex h-5 w-5 items-center justify-center">
                       <StageMark
                         variant="score"
                         score={secondaryPost.subject.score}
@@ -277,55 +243,56 @@ export function ExtensionPreview({
           )}
         </div>
 
-        {/* 1:1 mirror of extension/src/content/popover.ts */}
-        <div className="w-full md:w-[312px]">
+        {/* 1:1 mirror of handle-only extension popover (~272px wide) */}
+        <div className="w-full md:flex md:justify-end">
           {popoverOpen ? (
             <div
               role="dialog"
               aria-label={`${subject.name} opencred record`}
-              className="w-full overflow-hidden rounded-[10px] border border-white/[0.10] bg-[#111215] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_rgba(0,0,0,0.56),0_4px_14px_rgba(0,0,0,0.36)]"
+              className="w-full overflow-hidden rounded-[10px] border border-white/[0.10] bg-[#111215] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_rgba(0,0,0,0.56),0_4px_14px_rgba(0,0,0,0.36)] md:w-[272px]"
             >
-              {/* Top block: identity on left, StageMark + overall score + claims count on right, horizontal sub-score bars beneath */}
-              <div className="px-4 py-3.5">
-                <div className="flex items-start justify-between gap-3.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-semibold leading-[1.3] tracking-[-0.015em] text-[#F4F4F6]">
+              {/* Top section: identity left, StageMark + overall score + claims count right, sub-score bars beneath */}
+              <div className="px-4 py-[14px]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 pt-[1px]">
+                    <div className="truncate text-[13.5px] font-semibold leading-[1.25] tracking-[-0.015em] text-[#F4F4F6]">
                       {subject.name}
                     </div>
-                    <div className="mt-[2px] truncate text-[12px] leading-[1.35] text-[#858594]">
+                    <div className="mt-[2px] truncate text-[11.5px] leading-[1.3] text-[#858594]">
                       {subject.role}
                     </div>
                   </div>
 
                   <div className="flex shrink-0 flex-col items-end">
-                    <div className="inline-flex items-center gap-[6px]">
+                    <div className="inline-flex items-center gap-[5px]">
                       <StageMark
                         variant="score"
                         score={subject.score}
                         size={15}
                       />
-                      <span className="text-[19px] font-semibold leading-none tracking-[-0.025em] text-[#F4F4F6] tabular-nums">
+                      <span className="text-[18px] font-semibold leading-none tracking-[-0.025em] text-[#F4F4F6] tabular-nums">
                         {formatScore(subject.score)}
                       </span>
                     </div>
-                    <div className="mt-[4px] text-[11px] leading-[1.2] text-[#858594] tabular-nums">
+                    <div className="mt-[3px] text-[11px] leading-[1.25] text-[#858594] tabular-nums">
                       {subject.n_resolved}{" "}
                       {subject.n_resolved === 1 ? "claim" : "claims"}
                     </div>
                   </div>
                 </div>
 
+                {/* Sub-score breakdown: no hairline above, shared 76px label column */}
                 {subScores.length > 0 && (
-                  <div className="mt-3.5 flex flex-col gap-[7px]">
+                  <div className="mt-[14px] flex flex-col gap-[9px]">
                     {subScores.map((item) => {
                       const pct = Math.max(0, Math.min(100, item.data.score));
                       const barColor = TONE_HEX[getScoreTone(item.data.score)];
                       return (
                         <div
                           key={item.key}
-                          className="grid grid-cols-[74px_1fr_34px] items-center gap-[10px]"
+                          className="grid grid-cols-[76px_1fr_36px] items-center gap-[10px]"
                         >
-                          <span className="text-[12px] leading-[1.2] text-[#A1A1AF]">
+                          <span className="whitespace-nowrap text-[12px] leading-[1.2] text-[#A1A1AF]">
                             {item.label}
                           </span>
                           <div className="h-[4px] overflow-hidden rounded-full bg-white/[0.085]">
@@ -347,48 +314,11 @@ export function ExtensionPreview({
                 )}
               </div>
 
-              {/* Single quiet hairline separating featured proposition + View record */}
-              <div className="border-t border-white/[0.075] px-4 pt-3 pb-2.5">
-                <div className="mb-2.5">
-                  <p className="line-clamp-3 text-[12.5px] leading-[1.45] text-[#DCDCE4]">
-                    {popoverClaim.proposition}
-                  </p>
-                  <div className="mt-[7px] flex items-center justify-between gap-2.5">
-                    <span
-                      className="inline-flex shrink-0 items-center gap-[5px] text-[11.5px] font-medium leading-[1.2]"
-                      style={{ color: outcomeColorHex }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-[6px] w-[6px] shrink-0 rounded-full"
-                        style={{ backgroundColor: outcomeColorHex }}
-                      />
-                      <span>
-                        {formatPopoverOutcomeLabel(popoverClaim.outcome)}
-                      </span>
-                    </span>
-
-                    {sourceLabel &&
-                      (popoverClaim.source_url ? (
-                        <a
-                          href={popoverClaim.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="min-w-0 truncate text-[11.5px] leading-[1.2] text-[#858594] tabular-nums transition-colors hover:text-[#F4F4F6]"
-                        >
-                          {sourceLabel}
-                        </a>
-                      ) : (
-                        <span className="min-w-0 truncate text-[11.5px] leading-[1.2] text-[#858594] tabular-nums">
-                          {sourceLabel}
-                        </span>
-                      ))}
-                  </div>
-                </div>
-
+              {/* Footer: single hairline + full-row hoverable View record link */}
+              <div className="border-t border-white/[0.075]">
                 <Link
                   href={`/${subject.slug}`}
-                  className="group -mx-2 flex items-center justify-between rounded-[6px] px-2 py-1.5 text-[12px] font-medium leading-[1.2] text-[#A1A1AF] transition-colors hover:bg-white/[0.05] hover:text-[#F4F4F6]"
+                  className="group flex items-center justify-between px-4 py-[10px] text-[12px] font-medium leading-[1.2] text-[#A1A1AF] transition-colors hover:bg-white/[0.05] hover:text-[#F4F4F6] focus-visible:bg-white/[0.05] focus-visible:text-[#F4F4F6] focus-visible:outline-none"
                 >
                   <span>View record</span>
                   <svg
@@ -411,7 +341,7 @@ export function ExtensionPreview({
               </div>
             </div>
           ) : (
-            <div className="rounded-[10px] border border-dashed border-white/[0.1] bg-[#101014]/60 px-4 py-5 text-[12.5px] leading-[1.5] text-[#858594]">
+            <div className="w-full rounded-[10px] border border-dashed border-white/[0.1] bg-[#101014]/60 px-4 py-4 text-[12.5px] leading-[1.5] text-[#858594] md:w-[272px]">
               Click the opencred mark next to {subject.name} to open the record
               card.
             </div>

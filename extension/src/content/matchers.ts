@@ -322,12 +322,12 @@ function mountLinkedInMarkOutsideAnchor(
         (parent as HTMLElement).style.position = 'relative';
       }
       const parentRect = parent.getBoundingClientRect();
-      const left = Math.round(edge.right - parentRect.left) + 4;
+      const left = Math.round(edge.right - parentRect.left) + 5;
       const top = Math.round(edge.top - parentRect.top + (edge.height - 14) / 2);
       mark.style.position = 'absolute';
       mark.style.left = `${left}px`;
       mark.style.top = `${top}px`;
-      mark.style.marginLeft = '0';
+      mark.style.margin = '0';
     };
 
     positionMark();
@@ -369,7 +369,7 @@ export function scanX(
     if (!resolved) continue;
 
     const { subject, anchor } = resolved;
-    const mark = createInlineMark(subject, surface, popover);
+    const mark = createInlineMark(subject, surface, popover, 'x');
 
     if (anchor && anchor.parentElement && container.contains(anchor.parentElement)) {
       // Walk up past React Native Web flex-column wrappers to the direct child of a flex-row.
@@ -429,7 +429,7 @@ export function scanLinkedIn(
       clearMounted(actorScope);
     }
 
-    const mark = createInlineMark(subject, surface, popover);
+    const mark = createInlineMark(subject, surface, popover, 'linkedin');
     const mounted = mountLinkedInMarkOutsideAnchor(anchor, actorScope, mark);
     if (!mounted) continue;
 
@@ -470,7 +470,7 @@ export function scanLinkedIn(
     }
     if (hasInnerMounted) continue;
 
-    const mark = createInlineMark(pageSubject, surface, popover);
+    const mark = createInlineMark(pageSubject, surface, popover, 'linkedin');
     if (wrappingAnchor) {
       const scope = wrappingAnchor.parentElement ?? document.body;
       if (!mountLinkedInMarkOutsideAnchor(wrappingAnchor, scope, mark)) {

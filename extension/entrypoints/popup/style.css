@@ -41,7 +41,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px 10px;
+  padding: 13px 14px 10px;
   flex-shrink: 0;
 }
 
@@ -78,7 +78,7 @@ html, body {
 }
 
 .popup-search-wrap {
-  padding: 0 14px 10px;
+  padding: 0 14px 12px;
   flex-shrink: 0;
 }
 
@@ -190,8 +190,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  height: 44px;
+  gap: 12px;
+  height: 48px;
   padding: 0 14px;
   text-decoration: none;
   color: inherit;
@@ -213,7 +213,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
@@ -242,7 +242,7 @@ html, body {
 .popup-row-right {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
@@ -282,7 +282,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 11px 14px;
   background: #101014;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);

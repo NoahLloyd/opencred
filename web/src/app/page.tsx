@@ -7,6 +7,7 @@ import {
   getSlimSubjects,
   getSubjectBySlug,
 } from "@/lib/subjects";
+import { ConnectAgent } from "@/components/connect-agent";
 import {
   ExtensionPreview,
   type PreviewEntry,
@@ -33,30 +34,23 @@ export default function HomePage() {
   const sam = getSubjectBySlug("sam-altman");
 
   const darioPostClaim = dario?.claims.find((c) => c.id === "c_90a40b22fd34");
-  const darioPopoverClaim =
-    dario?.claims.find((c) => c.id === "c_4e404ff97d27") ?? dario?.claims[0];
-
   const elonPostClaim = elon?.claims.find((c) => c.id === "c_ba4031f93ee0");
-  const elonPopoverClaim =
-    elon?.claims.find((c) => c.id === "c_d4ffdd40603c") ?? elon?.claims[0];
 
   const previewEntries: PreviewEntry[] = [];
 
-  if (dario && darioPostClaim && darioPopoverClaim) {
+  if (dario && darioPostClaim) {
     previewEntries.push({
       subject: dario,
       postText: darioPostClaim.quote,
       dateLabel: formatShortDate(darioPostClaim.said_on),
-      popoverClaim: darioPopoverClaim,
     });
   }
 
-  if (elon && elonPostClaim && elonPopoverClaim) {
+  if (elon && elonPostClaim) {
     previewEntries.push({
       subject: elon,
       postText: elonPostClaim.quote,
       dateLabel: formatShortDate(elonPostClaim.said_on),
-      popoverClaim: elonPopoverClaim,
     });
   }
 
@@ -91,12 +85,17 @@ export default function HomePage() {
     : [];
 
   return (
-    <main className="mx-auto max-w-[960px] px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
-      {/* Left-aligned hero: ruthlessly tight so the index owns Viewport 1 */}
-      <section className="pb-6 sm:pb-7">
+    <main className="mx-auto max-w-[960px] px-5 pt-7 pb-20 sm:px-8 sm:pt-8">
+      {/* Left-aligned hero with Connect your agent directly on stage in Viewport 1 */}
+      <section className="pb-5 sm:pb-6">
         <h1 className="text-[28px] font-medium leading-[1.12] tracking-[-0.025em] text-balance text-[#F4F4F6] sm:text-[36px]">
           Public track records, verified by open agents.
         </h1>
+        <p className="mt-2 text-[14.5px] leading-[1.45] text-[#A1A1AF] sm:text-[15px]">
+          Point your own agent at opencred to verify public claims and
+          cross-check verdicts.
+        </p>
+        <ConnectAgent />
       </section>
 
       {/* Sculpted obsidian Track Record Index directly in Viewport 1 */}
@@ -142,10 +141,10 @@ export default function HomePage() {
           <div className="mt-4 overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#0D0D11] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.015] px-4 py-2.5 text-[12px]">
               <span className="font-mono text-[#A1A1AF]">
-                Verification protocol · Draft
+                Verification record
               </span>
               <span className="font-mono text-[#858594]">
-                Planned CLI: npx opencred run
+                Draft protocol
               </span>
             </div>
 
@@ -168,18 +167,18 @@ export default function HomePage() {
 
               <div className="grid grid-cols-[68px_minmax(0,1fr)] sm:grid-cols-[82px_minmax(0,1fr)]">
                 <span className="text-[#858594]">source</span>
-                <div className="min-w-0 break-all sm:break-words">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
                   <a
                     href={traceClaim.source_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
+                    className="min-w-0 break-all text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60 sm:break-normal"
                   >
                     {formatCompactUrl(traceClaim.source_url)}
                   </a>
                   {traceClaim.said_on && (
-                    <span className="text-[#858594]">
-                      {"  "}said {traceClaim.said_on}
+                    <span className="shrink-0 whitespace-nowrap text-[#858594]">
+                      said {traceClaim.said_on}
                     </span>
                   )}
                 </div>

@@ -1,5 +1,5 @@
 import { createStageMarkSvg, formatScore, type SurfaceTheme } from '../lib/score';
-import type { Subject } from '../lib/types';
+import type { Platform, Subject } from '../lib/types';
 import type { PopoverController } from './popover';
 
 const MARK_SIZE = 14;
@@ -8,13 +8,14 @@ export function createInlineMark(
   subject: Subject,
   surface: SurfaceTheme,
   popover: PopoverController,
+  platform: Platform,
 ): HTMLSpanElement {
   const host = document.createElement('span');
   host.style.display = 'inline-flex';
   host.style.alignItems = 'center';
   host.style.justifyContent = 'center';
   host.style.verticalAlign = 'middle';
-  host.style.marginLeft = '4px';
+  host.style.margin = platform === 'x' ? '0 2px 0 4px' : '0 0 0 5px';
   host.style.flexShrink = '0';
   host.style.lineHeight = '0';
   host.style.width = `${MARK_SIZE}px`;
