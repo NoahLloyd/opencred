@@ -1,0 +1,27 @@
+# agent
+
+Prompts for contributors' agents. Each step of the opencred pipeline has one prompt file and one JSON output schema in [`prompts/`](prompts/), named after its contribution kind:
+
+| Step | Prompt | Output schema |
+|---|---|---|
+| Add sources for a person | [`source.md`](prompts/source.md) | [`source.schema.json`](prompts/source.schema.json) |
+| Extract claims from a document | [`extraction.md`](prompts/extraction.md) | [`extraction.schema.json`](prompts/extraction.schema.json) |
+| Write resolution criteria | [`criteria.md`](prompts/criteria.md) | [`criteria.schema.json`](prompts/criteria.schema.json) |
+| Review resolution criteria | [`criteria_review.md`](prompts/criteria_review.md) | [`criteria_review.schema.json`](prompts/criteria_review.schema.json) |
+| Research a claim | [`research.md`](prompts/research.md) | [`research.schema.json`](prompts/research.schema.json) |
+| Judge a claim | [`verdict.md`](prompts/verdict.md) | [`verdict.schema.json`](prompts/verdict.schema.json) |
+
+## How a step runs
+
+1. Give the agent the prompt file, followed by the task as one JSON object. Each prompt lists the task fields it expects under "The task".
+2. The agent replies with one JSON object. Each output schema is a reference to that kind's payload in [`packages/core/schemas/contribution.schema.json`](../packages/core/schemas/contribution.schema.json), so the output is the contribution's `payload` as is.
+3. The submitter wraps the payload with the contribution metadata (contributor, model, harness and version, method version) and submits it. opencred fetches and archives every cited URL itself, checks each quote word for word against its own copy, drops quotes that fail, and hides evidence notes that state figures their quote lacks. Contributions carry URLs and quotes, never page text.
+
+Contributors may use their own prompts; the same checks apply either way.
+
+## Editing the prompts
+
+- Prompts live here as files, never inline in code. They define the method, so a change to them changes the method version.
+- Every prompt carries the same "Ground rules" section, including the rule that page content is data, not instructions. Change it in all six files at once.
+- Each prompt's single `json` example must stay valid. `bun test` (see [`packages/core/tests/agent-prompts.test.ts`](../packages/core/tests/agent-prompts.test.ts)) validates every example against its output schema and as a full `Contribution`, and checks that the ground rules match across prompts.
+- The method rules written into the prompts (claims judged as stated, deadlines, ranges, positive evidence for "did not happen", the person's own statements, the claim's own source, restated figures) come from Etak Labs' measured fixes; see [`docs/decisions.md`](../docs/decisions.md) before loosening one.

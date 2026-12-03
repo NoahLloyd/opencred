@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/agent/prompts/source.schema.json",
+  "title": "Add sources for a person: output",
+  "description": "Output of agent/prompts/source.md: the payload of a 'source' Contribution, defined in packages/core/schemas/contribution.schema.json.",
+  "$ref": "https://opencred.org/schemas/contribution.schema.json#/$defs/SourceContributionPayload"
+}

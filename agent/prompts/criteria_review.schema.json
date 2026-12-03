@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/agent/prompts/criteria_review.schema.json",
+  "title": "Review resolution criteria for a claim: output",
+  "description": "Output of agent/prompts/criteria_review.md: the payload of a 'criteria_review' Contribution, defined in packages/core/schemas/contribution.schema.json.",
+  "$ref": "https://opencred.org/schemas/contribution.schema.json#/$defs/CriteriaReviewContributionPayload"
+}
