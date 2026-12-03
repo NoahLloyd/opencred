@@ -1,0 +1,695 @@
+[
+  {
+    "id": "s_04e2fcd6fd5e",
+    "slug": "balaji-srinivasan",
+    "name": "Balaji Srinivasan",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "balajis",
+      "linkedin_slug": "balajisrinivasan"
+    },
+    "role": "Investor & Author",
+    "group": "tech",
+    "description": "Balaji S. Srinivasan is a technology entrepreneur, investor and author who was formerly CTO of Coinbase and a general partner at Andreessen Horowitz, and who founded Network School.",
+    "avatar": "/avatars/balaji-srinivasan.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_04e2fcd6fd5e",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T211757Z_balaji-srinivasan/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_0eac185cbfdb",
+    "slug": "sam-altman",
+    "name": "Sam Altman",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "sama",
+      "linkedin_slug": "sam-altman-02685360"
+    },
+    "role": "CEO, OpenAI",
+    "group": "ai",
+    "description": "Sam Altman co-founded OpenAI and serves as its chief executive officer, according to OpenAI's own announcement and Crunchbase.",
+    "avatar": "/avatars/sam-altman.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_0eac185cbfdb",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T201833Z_sam-altman/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_0ead3f3cdc47",
+    "slug": "peter-thiel",
+    "name": "Peter Thiel",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "peterthiel",
+      "linkedin_slug": null
+    },
+    "role": "Co-founder, Founders Fund",
+    "group": "tech",
+    "description": "Peter Thiel is an entrepreneur and venture capitalist who co-founded PayPal and Palantir Technologies and founded Founders Fund.",
+    "avatar": "/avatars/peter-thiel.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_0ead3f3cdc47",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261030T001847Z_peter-thiel/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_18131a9b225c",
+    "slug": "nassim-taleb",
+    "name": "Nassim Taleb",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "nntaleb",
+      "linkedin_slug": null
+    },
+    "role": "Author & Risk Analyst",
+    "group": "commentators",
+    "description": "Nassim Nicholas Taleb is an author and risk researcher, known for the five-volume Incerto series, which includes Fooled by Randomness.",
+    "avatar": "/avatars/nassim-taleb.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_18131a9b225c",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261105T221113Z_nassim-taleb/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_20590849a76e",
+    "slug": "eliezer-yudkowsky",
+    "name": "Eliezer Yudkowsky",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "ESYudkowsky",
+      "linkedin_slug": null
+    },
+    "role": "Co-founder, MIRI",
+    "group": "ai",
+    "description": "Eliezer Yudkowsky founded the Machine Intelligence Research Institute (MIRI) and LessWrong, co-authored the best-selling book 'If Anyone Builds It, Everyone Dies' (Little, Brown, 2025), and was named to the TIME100 AI 2023 list.",
+    "avatar": "/avatars/eliezer-yudkowsky.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_20590849a76e",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T223321Z_eliezer-yudkowsky/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_2e4e97e0a99e",
+    "slug": "demis-hassabis",
+    "name": "Demis Hassabis",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "demishassabis",
+      "linkedin_slug": "demis-hassabis"
+    },
+    "role": "CEO, Google DeepMind",
+    "group": "ai",
+    "description": "Sir Demis Hassabis founded DeepMind, leads Isomorphic Labs, shared the 2024 Nobel Prize in Chemistry, and was knighted for services to AI; he was DeepMind's CEO until August 2026, after which he was reported as chairman of Google DeepMind and chief scientist of Alphabet.",
+    "avatar": "/avatars/demis-hassabis.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_2e4e97e0a99e",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T202847Z_demis-hassabis/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_2fa85e2cb5cd",
+    "slug": "satya-nadella",
+    "name": "Satya Nadella",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "satyanadella",
+      "linkedin_slug": "satyanadella"
+    },
+    "role": "CEO, Microsoft",
+    "group": "ai",
+    "description": "Satya Nadella is the Chairman and Chief Executive Officer of Microsoft, which he has led as CEO since February 2014.",
+    "avatar": "/avatars/satya-nadella.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_2fa85e2cb5cd",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261105T221632Z_satya-nadella/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_30f7b5238473",
+    "slug": "gary-marcus",
+    "name": "Gary Marcus",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "GaryMarcus",
+      "linkedin_slug": "gary-marcus-11357717"
+    },
+    "role": "Cognitive Scientist & Author",
+    "group": "ai",
+    "description": "Gary Marcus is an author and AI entrepreneur and professor emeritus at NYU; he has written six books, including Rebooting AI and Taming Silicon Valley, founded Geometric Intelligence (bought by Uber), testified at the May 2023 US Senate AI hearing, and writes a newsletter with over 121,000 subscribers.",
+    "avatar": "/avatars/gary-marcus.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_30f7b5238473",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T204204Z_gary-marcus/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_373152c0dbf8",
+    "slug": "ray-kurzweil",
+    "name": "Ray Kurzweil",
+    "kind": "person",
+    "public_links": {
+      "x_handle": null,
+      "linkedin_slug": null
+    },
+    "role": "Author & Futurist",
+    "group": "ai",
+    "description": "Ray Kurzweil is an author of books on artificial intelligence and the technological singularity, including The Singularity Is Near, The Singularity Is Nearer, The Age of Spiritual Machines and How to Create a Mind; he received the 1999 National Medal of Technology and Innovation, became Director of Engineering at Google and co-founded Singularity University.",
+    "avatar": "/avatars/ray-kurzweil.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_373152c0dbf8",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261105T221810Z_ray-kurzweil/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_388ce7df2c3c",
+    "slug": "orsted",
+    "name": "Ørsted",
+    "kind": "organisation",
+    "public_links": {
+      "x_handle": "Orsted",
+      "linkedin_slug": "company/orsted"
+    },
+    "role": "Renewable Energy",
+    "group": "orgs",
+    "description": "Ørsted is a Danish energy company, formerly DONG Energy, that develops, builds and operates offshore wind farms and other renewable energy assets.",
+    "avatar": "/avatars/orsted.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_388ce7df2c3c",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261010T035849Z_rsted/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_38c49bf8f7a9",
+    "slug": "yann-lecun",
+    "name": "Yann LeCun",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "ylecun",
+      "linkedin_slug": "yann-lecun"
+    },
+    "role": "AI Researcher, NYU",
+    "group": "ai",
+    "description": "Yann LeCun is a computer scientist who shared the 2018 ACM Turing Award, is a Jacob T. Schwartz Professor at NYU's Courant Institute, was Meta's Chief AI Scientist and founding director of FAIR, and is Executive Chairman of AMI Labs.",
+    "avatar": "/avatars/yann-lecun.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_38c49bf8f7a9",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T204204Z_yann-lecun/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_39768a8c16b2",
+    "slug": "rodney-brooks",
+    "name": "Rodney Brooks",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "rodneyabrooks",
+      "linkedin_slug": "rodney-brooks-38a627"
+    },
+    "role": "Roboticist, MIT Emeritus",
+    "group": "ai",
+    "description": "Rodney Brooks is a roboticist, MIT professor emeritus, and co-founder of iRobot, Rethink Robotics and Robust.AI.",
+    "avatar": "/avatars/rodney-brooks.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_39768a8c16b2",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T211757Z_rodney-brooks_c1/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_3da87e1aa73b",
+    "slug": "nate-silver",
+    "name": "Nate Silver",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "NateSilver538",
+      "linkedin_slug": null
+    },
+    "role": "Statistician, Silver Bulletin",
+    "group": "commentators",
+    "description": "Nate Silver is an election forecaster and writer who founded FiveThirtyEight and now publishes the Silver Bulletin newsletter.",
+    "avatar": "/avatars/nate-silver.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_3da87e1aa73b",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261110T011400Z_nate-silver/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_3ea8cb344be1",
+    "slug": "scott-alexander",
+    "name": "Scott Alexander",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "slatestarcodex",
+      "linkedin_slug": null
+    },
+    "role": "Writer, Astral Codex Ten",
+    "group": "commentators",
+    "description": "Scott Alexander is a writer known for his blogs Astral Codex Ten and Slate Star Codex and for fiction including Unsong.",
+    "avatar": "/avatars/scott-alexander.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_3ea8cb344be1",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T203408Z_scott-alexander/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_4a5a40990932",
+    "slug": "givewell",
+    "name": "GiveWell",
+    "kind": "organisation",
+    "public_links": {
+      "x_handle": "GiveWell",
+      "linkedin_slug": "company/givewell"
+    },
+    "role": "Charity Evaluator",
+    "group": "orgs",
+    "description": "GiveWell is a US-based nonprofit charity evaluator that researches and recommends high-impact giving opportunities, mainly in global health and poverty reduction.",
+    "avatar": "/avatars/givewell.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_4a5a40990932",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261010T041153Z_givewell/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_518025070c64",
+    "slug": "daniela-amodei",
+    "name": "Daniela Amodei",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "DanielaAmodei",
+      "linkedin_slug": "daniela-amodei-049b9537"
+    },
+    "role": "President, Anthropic",
+    "group": "ai",
+    "description": "Daniela Amodei is listed as co-founder and President of Anthropic on the company's leadership page and in her Wikipedia article.",
+    "avatar": "/avatars/daniela-amodei.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_518025070c64",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261110T011706Z_daniela-amodei/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_522ea0247b1a",
+    "slug": "bill-ackman",
+    "name": "Bill Ackman",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "BillAckman",
+      "linkedin_slug": null
+    },
+    "role": "CEO, Pershing Square",
+    "group": "finance",
+    "description": "Bill Ackman is a hedge fund manager and the founder and CEO of Pershing Square Capital Management, which has a fund listed on Euronext Amsterdam.",
+    "avatar": "/avatars/bill-ackman.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_522ea0247b1a",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T231029Z_bill-ackman/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_5bd21b75c9f7",
+    "slug": "marc-andreessen",
+    "name": "Marc Andreessen",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "pmarca",
+      "linkedin_slug": "pmarca"
+    },
+    "role": "Co-founder, a16z",
+    "group": "tech",
+    "description": "Marc Andreessen co-created the Mosaic browser, cofounded Netscape, and is cofounder and general partner of the venture capital firm Andreessen Horowitz.",
+    "avatar": "/avatars/marc-andreessen.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_5bd21b75c9f7",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T205500Z_marc-andreessen/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_6e4aa5b869ed",
+    "slug": "mark-zuckerberg",
+    "name": "Mark Zuckerberg",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "finkd",
+      "linkedin_slug": null
+    },
+    "role": "CEO, Meta",
+    "group": "ai",
+    "description": "Mark Zuckerberg is a technology entrepreneur who co-founded Facebook and serves as founder, chairman and chief executive officer of Meta Platforms.",
+    "avatar": "/avatars/mark-zuckerberg.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_6e4aa5b869ed",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261029T194310Z_mark-zuckerberg_c3/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_81c7a622055e",
+    "slug": "nouriel-roubini",
+    "name": "Nouriel Roubini",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "Nouriel",
+      "linkedin_slug": "nourielroubini"
+    },
+    "role": "Economist, NYU",
+    "group": "finance",
+    "description": "Nouriel Roubini is an author and Project Syndicate columnist who is Chairman and CEO of Roubini Macro Associates and Professor Emeritus at NYU Stern, widely known as 'Dr. Doom'.",
+    "avatar": "/avatars/nouriel-roubini.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_81c7a622055e",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T214521Z_nouriel-roubini/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_82e4693f2bb1",
+    "slug": "elon-musk",
+    "name": "Elon Musk",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "elonmusk",
+      "linkedin_slug": null
+    },
+    "role": "CEO, xAI & Tesla",
+    "group": "ai",
+    "description": "Elon Musk is a business executive who is CEO of Tesla and CEO and Chief Engineer of SpaceX, and who owns X.",
+    "avatar": "/avatars/elon-musk.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_82e4693f2bb1",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T203632Z_elon-musk/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_8614bc0c3a52",
+    "slug": "michael-burry",
+    "name": "Michael Burry",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "michaeljburry",
+      "linkedin_slug": null
+    },
+    "role": "Founder, Scion Asset Mgmt",
+    "group": "finance",
+    "description": "Michael Burry is a widely known investor who founded Scion Capital/Scion Asset Management and writes a paid Substack newsletter, reported by Yahoo Finance to have passed 300,000 subscribers.",
+    "avatar": "/avatars/michael-burry.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_8614bc0c3a52",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T212802Z_michael-burry_c2/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_87a640a3f68c",
+    "slug": "warren-buffett",
+    "name": "Warren Buffett",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "WarrenBuffett",
+      "linkedin_slug": null
+    },
+    "role": "Chair, Berkshire Hathaway",
+    "group": "finance",
+    "description": "Warren Buffett led Berkshire Hathaway as chairman from 1970 and as CEO until January 1, 2026, and now serves as chairman emeritus and a board member.",
+    "avatar": "/avatars/warren-buffett.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_87a640a3f68c",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261105T220427Z_warren-buffett/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_929d91d332a2",
+    "slug": "jeff-bezos",
+    "name": "Jeff Bezos",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "JeffBezos",
+      "linkedin_slug": null
+    },
+    "role": "Executive Chair, Amazon",
+    "group": "tech",
+    "description": "Jeff Bezos is an entrepreneur who founded Amazon, serves as its executive chairman, owns Blue Origin and The Washington Post, and is co-CEO of Project Prometheus.",
+    "avatar": "/avatars/jeff-bezos.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_929d91d332a2",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T230120Z_jeff-bezos/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_9441f4ed2e2a",
+    "slug": "jim-cramer",
+    "name": "Jim Cramer",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "jimcramer",
+      "linkedin_slug": null
+    },
+    "role": "Host, Mad Money",
+    "group": "finance",
+    "description": "Jim Cramer is a financial television host and commentator who has hosted CNBC's \"Mad Money\" since 2005, co-anchors \"Squawk on the Street,\" founded TheStreet and has written several published books.",
+    "avatar": "/avatars/jim-cramer.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_9441f4ed2e2a",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T212136Z_jim-cramer/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_9d40b783884f",
+    "slug": "dario-amodei",
+    "name": "Dario Amodei",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "DarioAmodei",
+      "linkedin_slug": "dario-amodei-3934934"
+    },
+    "role": "CEO, Anthropic",
+    "group": "ai",
+    "description": "Dario Amodei is co-founder and CEO of Anthropic and a former VP of Research at OpenAI, where he led work on GPT-2 and GPT-3.",
+    "avatar": "/avatars/dario-amodei.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_9d40b783884f",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T201833Z_dario-amodei/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_a97f01afa2c0",
+    "slug": "tyler-cowen",
+    "name": "Tyler Cowen",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "tylercowen",
+      "linkedin_slug": null
+    },
+    "role": "Economist, Marginal Revolution",
+    "group": "commentators",
+    "description": "Tyler Cowen is an economist, author and commentator who holds the Holbert L. Harris Chair of Economics at George Mason University and co-founded the Marginal Revolution blog.",
+    "avatar": "/avatars/tyler-cowen.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_a97f01afa2c0",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T222126Z_tyler-cowen/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_b0dbb808b887",
+    "slug": "jensen-huang",
+    "name": "Jensen Huang",
+    "kind": "person",
+    "public_links": {
+      "x_handle": null,
+      "linkedin_slug": "jenhsunhuang"
+    },
+    "role": "CEO, NVIDIA",
+    "group": "ai",
+    "description": "Jensen Huang is the co-founder, president and chief executive officer of NVIDIA, and a member of its board of directors.",
+    "avatar": "/avatars/jensen-huang.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_b0dbb808b887",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261029T170110Z_jensen-huang_c1/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_ccfc8e81c06f",
+    "slug": "ray-dalio",
+    "name": "Ray Dalio",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "RayDalio",
+      "linkedin_slug": "raydalio"
+    },
+    "role": "Founder, Bridgewater",
+    "group": "finance",
+    "description": "Ray Dalio founded Bridgewater Associates in 1975 and was its CEO until 2017, and is the author of several books including Principles: Life and Work.",
+    "avatar": "/avatars/ray-dalio.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_ccfc8e81c06f",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T213030Z_ray-dalio/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_d4131c94e1f4",
+    "slug": "bill-gates",
+    "name": "Bill Gates",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "BillGates",
+      "linkedin_slug": "williamhgates"
+    },
+    "role": "Co-founder, Microsoft",
+    "group": "tech",
+    "description": "Bill Gates is a co-founder of Microsoft, chair of the Gates Foundation, and author of the Gates Notes blog.",
+    "avatar": "/avatars/bill-gates.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_d4131c94e1f4",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T215023Z_bill-gates_c1/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_e6a0360ddf0b",
+    "slug": "steven-pinker",
+    "name": "Steven Pinker",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "sapinker",
+      "linkedin_slug": null
+    },
+    "role": "Psychologist, Harvard",
+    "group": "commentators",
+    "description": "Steven Pinker is listed by Harvard as the Johnstone Family Professor of Psychology, and he is the author of widely read books including The Language Instinct, The Better Angels of Our Nature and Enlightenment Now.",
+    "avatar": "/avatars/steven-pinker.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_e6a0360ddf0b",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261105T221414Z_steven-pinker/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_fed0baaff72c",
+    "slug": "vinod-khosla",
+    "name": "Vinod Khosla",
+    "kind": "person",
+    "public_links": {
+      "x_handle": "vkhosla",
+      "linkedin_slug": "vinodkhosla"
+    },
+    "role": "Founder, Khosla Ventures",
+    "group": "tech",
+    "description": "Vinod Khosla is a venture capitalist and founder of Khosla Ventures, and a co-founder of Sun Microsystems.",
+    "avatar": "/avatars/vinod-khosla.jpg",
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_fed0baaff72c",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261104T230120Z_vinod-khosla/html",
+      "imported_at": null
+    }
+  },
+  {
+    "id": "s_ff4b9ff6218b",
+    "slug": "jeremy-grantham",
+    "name": "Jeremy Grantham",
+    "kind": "person",
+    "public_links": {
+      "x_handle": null,
+      "linkedin_slug": null
+    },
+    "role": "Co-founder, GMO",
+    "group": "finance",
+    "description": "Jeremy Grantham is an investor who co-founded the asset managers GMO and Batterymarch, is listed by GMO as its long-term investment strategist, and co-authored 'The Making of a Permabear'.",
+    "avatar": null,
+    "added_by": "etak",
+    "origin": {
+      "source": "etak",
+      "source_id": "s_ff4b9ff6218b",
+      "source_url": "https://etaklabs.com/v1/reports/rep_20261105T220706Z_jeremy-grantham/html",
+      "imported_at": null
+    }
+  }
+]
