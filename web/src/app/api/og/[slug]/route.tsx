@@ -14,6 +14,7 @@ import {
   resolveSubjectParam,
   TONE_HEX,
 } from "@/lib/subjects";
+import { resolveLiveSubjectParam } from "@/lib/live-subjects";
 
 interface LoadedFonts {
   regular: ArrayBuffer;
@@ -107,7 +108,8 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const resolved = resolveSubjectParam(slug);
+  // People added by contributors exist only in the contribution store.
+  const resolved = resolveSubjectParam(slug) ?? (await resolveLiveSubjectParam(slug).catch(() => null));
 
   if (!resolved) {
     return new Response("Not found", { status: 404 });

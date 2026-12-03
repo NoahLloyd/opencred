@@ -759,4 +759,10 @@ D
 - **Why:** Alex chose this on 3 Dec 2026. Weighting the midpoint pulled every score towards 50, because each imported claim has one verdict and counted 0.1: the site's midpoints fell by about nine points and sat between 56 and 75, which read as a downgrade of everyone although no record had changed. The uncertainty belongs in the range.
 - **Limits:** A person with a few single-verdict claims gets a midpoint that reflects them fully, tempered only by a wide range.
 - **Alternatives rejected:** Raising the single-verdict weight (still compresses scores, and narrows ranges that should stay wide); keeping the weighted midpoint.
+
+## People added by contributors get a server-rendered page, link preview and a place on the index
+
+- **What:** A person who exists only in the contribution store (added through a source contribution, not in the Etak import) is now rendered on the server at request time: `/{slug}` reads the store, renders the record into the HTML and sets the title, description and preview image from it; `/api/og/{slug}` and `/sitemap.xml` include them. Pages of imported people are unchanged (prerendered, then kept current from the subjects API). The home page directory renders the import first and then follows `/api/subjects`, so it lists contributed people and scores recomputed from published contributions. Unknown addresses still show "Record not found".
+- **Why:** Alex expects contributors to add new people soon (3 Dec 2026). Before this, such a person had an empty page until the browser fetched the record, and a generic link preview. The earlier limit ("the page bundle cannot read the record files") was a path problem: in page bundles the bundled Etak files resolve to their served asset path, which `seedFilePath` now maps to the file in the build output.
+- **Limits:** The extension's bundled data still comes from the import alone. The home page's search list of claims and its featured people are built from the import.
 - **Date:** 2026-12-03

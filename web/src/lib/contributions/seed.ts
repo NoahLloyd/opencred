@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 import type { Claim, Criteria, Document, Person } from "@opencred/core";
@@ -25,8 +27,21 @@ const ETAK_FILES = {
   criteria: new URL("../../../../data/etak/criteria.json.gz", import.meta.url),
 };
 
+/**
+ * The file path of a bundled record file. In API routes the URL is a file: URL. In page bundles the
+ * bundler emits the file as a static asset and the URL is its served path ("/_next/static/media/…"),
+ * which lives under the build output directory next to the running server.
+ */
+export function seedFilePath(url: URL): string {
+  const href = String(url.href ?? url);
+  if (href.startsWith("file:")) return fileURLToPath(href);
+  const served = href.replace(/^[a-z]+:\/\/[^/]+/i, "");
+  if (served.startsWith("/_next/")) return join(process.cwd(), ".next", decodeURIComponent(served.slice("/_next/".length)));
+  throw new Error("Cannot locate bundled record file: " + href);
+}
+
 async function readGzipJson<T>(url: URL): Promise<T[]> {
-  return JSON.parse((await gunzipAsync(await readFile(url))).toString("utf8")) as T[];
+  return JSON.parse((await gunzipAsync(await readFile(seedFilePath(url)))).toString("utf8")) as T[];
 }
 
 let etakSeed: Promise<SeedRecords> | null = null;
