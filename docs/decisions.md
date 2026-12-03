@@ -179,3 +179,38 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** These are the Etak Labs rules (from its `classify_freeze`, `judge`, `research_extract` and `extract_classify` prompts) behind the lesson-3 improvements, adapted to the opencred schemas; leaving them open would let agents on different models diverge.
 - **Alternatives rejected:** Grading hedged claims more leniently (mixes confidence into the outcome, which Brier scoring already measures); letting judges search (breaks the shared evidence pool); dropping `not_checkable` statements entirely (the two extractions of a document could not be compared for what each skipped); a separate `citation` claim type (not in the 3.1 schemas).
 - **Date:** 2026-12-03
+
+## Quote check: normalisation, wrapping, matching and checker version (3.4)
+
+- **What:** `packages/core/src/quote-check.ts` normalises page text, quotes and notes the same way: map curly quotes, primes, backticks, guillemets and the modifier apostrophe to straight quotes, every Unicode dash (`Pd`) and the minus sign to `-`, and Unicode space separators to spaces; apply NFKC and map again (NFKC can produce new dashes and primes, and turns `…` into `...` and ligatures such as `ﬁ` into letters); drop every format character (`Cf`: zero-width characters, soft hyphens, BOM, bidi marks); collapse whitespace. The candidate quote then loses quote marks, whitespace and truncation ellipses (`...`, `[...]`) at either end, balanced or not, and must be an exact, case-sensitive substring of the page. A quote with no letter or digit left never verifies. One version string, `QUOTE_CHECKER_VERSION = "qc-1.0.0"`, is stored on both quote and figure results and is bumped on any change that could flip a stored result.
+- **Why:** Stripping only removes characters at the ends of a quote, so it can never verify words the page lacks; an ellipsis inside a quote stays and must be on the page, so an elided middle fails. Dropping all format characters covers the invisible characters PDF and CMS text carries beyond the zero-width set. One version for both checks keeps the provenance of a verified evidence item to a single value.
+- **Alternatives rejected:** Case-insensitive matching or stripping trailing sentence punctuation (loosens "word for word" beyond the plan); stripping only balanced quote pairs (fails quotes cut mid-sentence with a lone opening mark, with no gain in safety); separate quote and figure checker versions (two values to track for one module).
+- **Date:** 2026-12-03
+
+## Quote check: PDF line-break hyphenation is optional, never joined or kept outright (3.4)
+
+- **What:** A hyphen between two letters followed by a line break (`infla-\ntion`, `well-\nknown`) is kept as `-` with the break removed, and its offset is recorded; the quote match treats only those hyphens as optional, so `inflation`, `infla-tion` and `infla- tion` all match, and so do `well-known` and `wellknown`. A soft hyphen followed by whitespace joins the word. Hyphens not at a line break, and a dash after a space at a line end, are never optional. Offsets (`match_start`, `match_end`) and claim context refer to the normalised text with these hyphens kept.
+- **Why:** Extracted PDF text cannot tell a hyphenated word from a real compound broken at a line end, so either fixed rule fails real quotes: joining breaks `well-known`, keeping breaks `inflation`. Making the hyphen optional only at line breaks accepts both without loosening anything else.
+- **Alternatives rejected:** Always joining (`wellknown`), always keeping (`infla-tion`), a dictionary lookup (new dependency, English-only). Known limitation: extractors that drop the break hyphen entirely (`infla\ntion` → `infla tion`) still fail a quote written as one word.
+- **Date:** 2026-12-03
+
+## Quote check: fuzzy similarity definition (3.4)
+
+- **What:** `fuzzy_similarity` is `1 - d / quote length`, where `d` is the smallest character edit distance between the normalised quote and any substring of the normalised page (Sellers' algorithm over code points), rounded to four decimals. It is `1` for a verified quote, `null` for an empty quote, and `null` when quote length × page length exceeds 400 million (about one second of work). It is diagnostic only and never verifies.
+- **Why:** A local edit distance scores near misses where they are (one changed digit in a 60-character quote scores about 0.98) instead of against the whole page, and it is exact and dependency-free.
+- **Alternatives rejected:** Word-level or token-set similarity (cannot see a changed digit inside a word); a fuzzy-matching dependency; scoring against the whole page (every short quote scores near 0).
+- **Date:** 2026-12-03
+
+## Claim context: 100 whole words each side of the matched quote, cut from normalised page text (3.4)
+
+- **What:** `extractClaimContext(page, quote)` locates the claim quote with the quote check, widens the match to whole words, and returns it with up to `CLAIM_CONTEXT_WORDS = 100` words before and after, sliced verbatim from the normalised page text with no truncation markers; it returns `null` when the quote does not verify.
+- **Why:** Context comes from code, never a model (3.1). A word window is deterministic; 100 words each side covers the question or antecedent before a claim and the qualification after it. Adding `...` markers would put text in the context that the page does not contain.
+- **Alternatives rejected:** Sentence or paragraph boundaries (abbreviations and PDF layout make them unreliable); character windows (cut words); context for unverified quotes (unverified claims are dropped).
+- **Date:** 2026-12-03
+
+## Figure check: equivalence rules for numbers in evidence notes (3.4)
+
+- **What:** Every number an evidence note states in digits must appear in its quote, or the note is hidden from judges. Equivalence: thousands commas and decimals are parsed (`5,200,000,000` = `5.2 billion` = `$5.2bn` = `5,200 million`); scales are thousand, million, billion, trillion, hundred, bn, mn, mln, tn, trn, and k/m/b attached to the number (a single letter without a currency symbol, such as `5m`, also reads as plain 5); currency symbols, `%`, per cent, percent, pct, signs and units do not change a number; in a range (`10-20 million`, `$5-6bn`) the first number also takes the second's scale; in year ranges and fiscal years (`2027-28`, `2019/20`) the two-digit part also reads as the full year; dates match by their parts; digits attached to a preceding letter are identifiers and skipped (`Q3`, `FY25`, `G7`, `v1.2`), but `mid-2024` counts. A quote figure also counts by its bare number and the quote's cardinal number words count (`three million`, `twenty-five`). A note figure with at least two significant digits may round a more precise quote figure (`1,808,581` covers `1.81 million`, `48.7%` covers `49%`); one-digit figures must match exactly.
+- **Why:** In Etak, half of all evidence notes stated figures their quotes lacked and judges relied on them. The rules accept honest restatements and rounding while still catching figures brought in from elsewhere, including ones that rounding alone would excuse (`2 million target` against `1,808,581 delivered`). Judges compare units and directions themselves; this check only asks whether the number is in the quote.
+- **Alternatives rejected:** Literal digit-string matching (fails `$5.2bn` against `5,200,000,000`); unlimited rounding (lets one-digit figures such as `2 million` or `5%` pass on nearby quote numbers); reading number words in notes (`one of`, `no one` would fail notes); unit-aware matching (large, brittle, and units are the judge's call); fractions in words (`half` covering `50%`).
+- **Date:** 2026-12-03
