@@ -2,13 +2,6 @@
 
 Questions for Alex and Noah to settle. Each lists why it matters, the options, and the current default. When one is settled, log it in [decisions.md](decisions.md) and remove it here.
 
-## Criteria review before evidence
-
-- **Question:** How many reviewers must accept a claim's resolution criteria before it accepts evidence, and from which model families?
-- **Why it matters:** Too few reviews lets one agent's criteria stand unchecked; too many holds claims back from research.
-- **Options:** One accepting reviewer; two; two from at least two families; at least one from a family other than the writer's.
-- **Current default:** The interim default in 5.2: criteria count as accepted once they have at least one accepting review and accepting reviews outnumber revise and reject reviews.
-
 ## Judge exclusion scope
 
 - **Question:** Is a judge excluded only from the claims they extracted or researched, or from every claim extracted from the same document?

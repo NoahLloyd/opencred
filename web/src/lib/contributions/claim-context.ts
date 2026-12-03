@@ -85,6 +85,7 @@ export async function getClaimContext(context: ApiContext, claimId: string): Pro
         decision: review.decision,
         notes: review.notes,
         submitted_at: review.submitted_at,
+        ...(review.reviewer_slot ? { reviewer_slot: review.reviewer_slot } : {}),
       })),
     }));
   return {

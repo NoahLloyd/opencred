@@ -1,4 +1,6 @@
 import {
+  criteriaReviewerSlotFor,
+  criteriaSlotDecisions,
   decidePublication,
   isCriteriaAcceptedAt,
   isSpotCheckAuditor,
@@ -62,10 +64,29 @@ export function claimIdFor(contributionId: string, index: number): string {
 /**
  * True when a contribution adds to the record: its checks did not fail and it is not an auditor's
  * spot-check re-run, which is compared with the originals but never enters the evidence pool,
- * judging panels, criteria or scores.
+ * judging panels, criteria or scores. The one auditor contribution that does count is a reviewer
+ * slot's criteria review (reviewerSlotOf), which loadState reads separately.
  */
 export function entersRecord(stored: StoredContribution): boolean {
   return stored.contribution.check_results.status !== "failed" && !isSpotCheckAuditor(stored.contribution);
+}
+
+/**
+ * The reviewer slot a stored contribution fills, or null: a criteria review whose checks did not
+ * fail, from the auditor account that holds a slot (CRITERIA_REVIEWER_SLOTS). Auditor accounts are
+ * identified by their server-configured key, so the account name can be relied on.
+ */
+export function reviewerSlotOf(stored: StoredContribution): string | null {
+  const { contribution } = stored;
+  if (contribution.kind !== "criteria_review" || contribution.check_results.status === "failed" || !isSpotCheckAuditor(contribution)) return null;
+  return criteriaReviewerSlotFor(contribution.contributor)?.id ?? null;
+}
+
+/** Required reviewer slots that have not yet reviewed the criteria, by slot id. */
+export function awaitingReviewers(criteria: Criteria, at: string): string[] {
+  return criteriaSlotDecisions(criteria, at)
+    .filter(({ slot, decision }) => slot.required && decision === null)
+    .map(({ slot }) => slot.id);
 }
 
 async function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
@@ -95,7 +116,8 @@ export async function loadState(store: RecordStore, seed: SeedRecords): Promise<
   const criteriaAuthors = new Map<string, string>(seed.criteria.map((record) => [record.id, record.origin?.source ?? "opencred"]));
   for (const stored of contributions) {
     const contribution = stored.contribution;
-    if (!entersRecord(stored)) continue;
+    const slot = reviewerSlotOf(stored);
+    if (!entersRecord(stored) && slot === null) continue;
     if (contribution.kind === "criteria") {
       const id = criteriaIdFor(contribution.id);
       const record: Criteria = {
@@ -120,6 +142,7 @@ export async function loadState(store: RecordStore, seed: SeedRecords): Promise<
         notes: contribution.payload.notes,
         submitted_at: contribution.submitted_at,
         contribution_id: contribution.id,
+        ...(slot !== null ? { reviewer_slot: slot } : {}),
       };
       criteria.get(contribution.payload.criteria_id)?.reviews.push(review);
     }

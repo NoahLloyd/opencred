@@ -3,6 +3,9 @@ import {
   checkCriteriaBeforeEvidence,
   checkJudgeIndependence,
   isCriteriaAcceptedAt,
+  criteriaSlotDecisions,
+  criteriaReviewerSlotFor,
+  CRITERIA_REVIEWER_SLOTS,
   validateClaim,
   validateContribution,
   validateCriteria,
@@ -21,7 +24,13 @@ const base = {
   check_results: { status: "skipped" as const },
 };
 
-function review(id: string, decision: CriteriaReview["decision"], at: string, reviewer = "reviewer-1"): CriteriaReview {
+/** A review from the required reviewer slot. */
+function review(id: string, decision: CriteriaReview["decision"], at: string): CriteriaReview {
+  return { id, reviewer: "etak-labs", reviewer_slot: "etak-labs", decision, notes: "", submitted_at: at };
+}
+
+/** A review from another contributor, which is recorded but does not decide acceptance. */
+function peerReview(id: string, decision: CriteriaReview["decision"], at: string, reviewer = "reviewer-1"): CriteriaReview {
   return { id, reviewer, decision, notes: "", submitted_at: at };
 }
 
@@ -129,19 +138,29 @@ describe("isCriteriaAcceptedAt", () => {
     expect(isCriteriaAcceptedAt(criteria("cr_x", "2026-12-01T00:00:00Z", []), "2026-12-02T00:00:00Z")).toBe(false);
   });
 
-  it("needs accepting reviews to outnumber revise and reject reviews, and honours a higher minimum", () => {
-    const split = criteria("cr_x", "2026-12-01T00:00:00Z", [
-      review("rv_1", "accept", "2026-12-01T01:00:00Z"),
-      review("rv_2", "reject", "2026-12-01T02:00:00Z"),
-    ]);
-    expect(isCriteriaAcceptedAt(split, "2026-12-02T00:00:00Z")).toBe(false);
-    const two = criteria("cr_x", "2026-12-01T00:00:00Z", [
-      review("rv_1", "accept", "2026-12-01T01:00:00Z"),
-      review("rv_2", "accept", "2026-12-01T02:00:00Z"),
-      review("rv_3", "revise", "2026-12-01T03:00:00Z"),
-    ]);
-    expect(isCriteriaAcceptedAt(two, "2026-12-02T00:00:00Z")).toBe(true);
-    expect(isCriteriaAcceptedAt(two, "2026-12-02T00:00:00Z", 3)).toBe(false);
+  it("is decided by the required reviewer slot's latest review; other contributors' reviews do not decide it", () => {
+    const peerOnly = criteria("cr_x", "2026-12-01T00:00:00Z", [peerReview("rv_1", "accept", "2026-12-01T01:00:00Z"), peerReview("rv_2", "accept", "2026-12-01T02:00:00Z")]);
+    expect(isCriteriaAcceptedAt(peerOnly, "2026-12-02T00:00:00Z")).toBe(false);
+    const peerObjects = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "accept", "2026-12-01T01:00:00Z"), peerReview("rv_2", "reject", "2026-12-01T02:00:00Z")]);
+    expect(isCriteriaAcceptedAt(peerObjects, "2026-12-02T00:00:00Z")).toBe(true);
+    const turnedBack = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "reject", "2026-12-01T01:00:00Z")]);
+    expect(isCriteriaAcceptedAt(turnedBack, "2026-12-02T00:00:00Z")).toBe(false);
+    const rereviewed = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "reject", "2026-12-01T01:00:00Z"), review("rv_2", "accept", "2026-12-01T03:00:00Z")]);
+    expect(isCriteriaAcceptedAt(rereviewed, "2026-12-01T02:00:00Z")).toBe(false);
+    expect(isCriteriaAcceptedAt(rereviewed, "2026-12-02T00:00:00Z")).toBe(true);
+    expect(criteriaSlotDecisions(rereviewed, "2026-12-02T00:00:00Z").map((d) => [d.slot.id, d.decision])).toEqual([["etak-labs", "accept"]]);
+  });
+
+  it("takes any list of reviewer slots, so a reviewer can be added without changing the rule", () => {
+    const second = { id: "second-auditor", label: "Second auditor", kind: "automated" as const, prompt: "agent/prompts/criteria_rubric_review.md", required: true };
+    const both = [...CRITERIA_REVIEWER_SLOTS, second];
+    const one = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "accept", "2026-12-01T01:00:00Z")]);
+    expect(isCriteriaAcceptedAt(one, "2026-12-02T00:00:00Z", both)).toBe(false);
+    const two = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "accept", "2026-12-01T01:00:00Z"), { ...review("rv_2", "accept", "2026-12-01T02:00:00Z"), reviewer: "second-auditor", reviewer_slot: "second-auditor" }]);
+    expect(isCriteriaAcceptedAt(two, "2026-12-02T00:00:00Z", both)).toBe(true);
+    expect(isCriteriaAcceptedAt(two, "2026-12-02T00:00:00Z", [{ ...second, required: false }])).toBe(false);
+    expect(criteriaReviewerSlotFor("Etak-Labs")?.id).toBe("etak-labs");
+    expect(criteriaReviewerSlotFor("alice")).toBeNull();
   });
 
   it("compares instants, not strings, across time zone offsets", () => {

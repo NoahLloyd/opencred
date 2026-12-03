@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/agent/prompts/criteria_rubric_review.schema.json",
+  "title": "Automated rubric review of resolution criteria: output",
+  "description": "Output of agent/prompts/criteria_rubric_review.md, the prompt and rubric of an automated reviewer slot: the payload of a 'criteria_review' Contribution, defined in packages/core/schemas/contribution.schema.json.",
+  "$ref": "https://opencred.org/schemas/contribution.schema.json#/$defs/CriteriaReviewContributionPayload"
+}

@@ -48,6 +48,7 @@ export async function shippedMethodVersion(root: string = methodAssetRoot()): Pr
   return (await computeMethodVersion(await walk(root, ""))).version;
 }
 
-export async function readStepPrompt(kind: StepKind, root: string = methodAssetRoot()): Promise<string> {
-  return readFile(join(root, "agent", "prompts", kind + ".md"), "utf8");
+/** A step's prompt, or a reviewer slot's when `promptPath` (repo-relative, from CRITERIA_REVIEWER_SLOTS) is given. */
+export async function readStepPrompt(kind: StepKind, root: string = methodAssetRoot(), promptPath?: string): Promise<string> {
+  return readFile(promptPath ? join(root, ...promptPath.split("/")) : join(root, "agent", "prompts", kind + ".md"), "utf8");
 }

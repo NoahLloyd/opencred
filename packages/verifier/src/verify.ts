@@ -3,7 +3,7 @@ import {
   checkFigures,
   checkJudgeIndependence,
   checkQuote,
-  CRITERIA_MIN_ACCEPTED_REVIEWS,
+  CRITERIA_REVIEWER_SLOTS,
   prepareQuoteCheckPage,
   QUOTE_CHECKER_VERSION,
   validateContribution,
@@ -11,6 +11,7 @@ import {
   type Contribution,
   type ContributionCheckResults,
   type Criteria,
+  type CriteriaReviewerSlot,
   type Document,
   type FigureCheckResult,
   type QuoteCheckPage,
@@ -88,7 +89,8 @@ export interface ContributionVerifierOptions {
   store: ArchiveStore;
   records: VerifierRecords;
   clock?: VerifierClock;
-  minAcceptedCriteriaReviews?: number;
+  /** The reviewer slots criteria must pass; defaults to the method's (CRITERIA_REVIEWER_SLOTS). */
+  criteriaReviewerSlots?: readonly CriteriaReviewerSlot[];
 }
 
 type PageText =
@@ -129,14 +131,14 @@ export class ContributionVerifier {
   private readonly store: ArchiveStore;
   private readonly records: VerifierRecords;
   private readonly clock: VerifierClock;
-  private readonly minAcceptedCriteriaReviews: number;
+  private readonly criteriaReviewerSlots: readonly CriteriaReviewerSlot[];
 
   constructor(options: ContributionVerifierOptions) {
     this.archiver = options.archiver;
     this.store = options.store;
     this.records = options.records;
     this.clock = options.clock ?? systemClock;
-    this.minAcceptedCriteriaReviews = options.minAcceptedCriteriaReviews ?? CRITERIA_MIN_ACCEPTED_REVIEWS;
+    this.criteriaReviewerSlots = options.criteriaReviewerSlots ?? CRITERIA_REVIEWER_SLOTS;
   }
 
   async verify(input: unknown): Promise<ContributionVerification> {
@@ -196,7 +198,7 @@ export class ContributionVerifier {
         if (!figures.passed) errors.push(`payload.evidence[${i}].note: states figures its quote lacks (${figures.unquoted_figures.join(", ")}); note hidden from judges`);
       });
       const criteria = await this.records.listCriteriaForClaim(contribution.payload.claim_id);
-      const rule = checkCriteriaBeforeEvidence(contribution, criteria, this.minAcceptedCriteriaReviews);
+      const rule = checkCriteriaBeforeEvidence(contribution, criteria, this.criteriaReviewerSlots);
       results.criteria_before_evidence = rule.passed;
       if (!rule.passed) {
         ruleFailed = true;

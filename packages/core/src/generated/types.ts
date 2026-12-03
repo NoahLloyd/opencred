@@ -304,7 +304,7 @@ export interface CriteriaGradeStandards {
   not_yet_due?: string;
 }
 
-/** A peer review of a criteria record by another contributor. */
+/** A review of a criteria record, by another contributor or by a reviewer slot. */
 export interface CriteriaReview {
   id: RecordId;
   /** Contributor identifier who reviewed the criteria. */
@@ -315,6 +315,8 @@ export interface CriteriaReview {
   submitted_at: IsoDateTime;
   /** Optional link to the criteria_review Contribution record. */
   contribution_id?: RecordId;
+  /** The reviewer slot this review fills (see CRITERIA_REVIEWER_SLOTS in @opencred/core); absent on reviews from other contributors. */
+  reviewer_slot?: string;
 }
 
 /** Immutable, peer-reviewed resolution criteria fixed before research evidence is accepted for a claim. */

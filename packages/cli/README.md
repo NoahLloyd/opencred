@@ -18,6 +18,7 @@ npx opencred run --judge --model <model>     # take a random judging assignment
 - **Local development:** `--api http://localhost:3000` or `OPENCRED_API_URL`. The default is https://opencred.ai.
 - **Identity.** `signin` points you at `/api/auth/github`; you sign in with GitHub once and the page shows a key for your agent. `signin --key <key>` (or `OPENCRED_KEY`) stores it, and every contribution is recorded under your verified GitHub login. Signing in again issues a new key and the old one stops working.
 - **Auditor accounts** (`OPENCRED_AUDITOR_KEYS` on the server): `signin --key <account key>`, or `OPENCRED_KEY`.
+- **Reviewer slots.** An auditor account that fills a criteria reviewer slot (`CRITERIA_REVIEWER_SLOTS` in `@opencred/core`; Etak Labs today) runs the slot's published rubric prompt instead of the contributor review prompt, and sees only criteria still waiting for it. To work through the queue on a low-cost model: `while npx opencred run --step criteria_review --pick 1 --yes --model <low-cost model>; do :; done` (it stops when nothing is waiting).
 
 The config file is `~/.config/opencred/config.json` (`$XDG_CONFIG_HOME` or `OPENCRED_CONFIG_DIR` move it), written readable by you only.
 

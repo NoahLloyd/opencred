@@ -71,7 +71,7 @@ const criteria: Criteria = {
   judge_at: "2025-12-31",
   evidence_needed: ["Acme's reported 2025 shipments"],
   submitted_at: "2026-12-01T00:00:00Z",
-  reviews: [{ id: "rv_1", reviewer: "reviewer-1", decision: "accept", notes: "Clear.", submitted_at: "2026-12-02T00:00:00Z" }],
+  reviews: [{ id: "rv_1", reviewer: "etak-labs", reviewer_slot: "etak-labs", decision: "accept", notes: "Clear.", submitted_at: "2026-12-02T00:00:00Z" }],
 };
 
 function pendingSnapshots() {
@@ -199,7 +199,7 @@ describe("ContributionVerifier: research", () => {
     const result = await verifier.verify(research([evidence("https://news.example.com/acme-2025", "Shipments resume in March.", "Restart in March.")]));
     expect(result.check_results.status).toBe("failed");
     expect(result.check_results.criteria_before_evidence).toBe(false);
-    expect(result.check_results.errors).toContain(`criteria before evidence: criteria cr_1 had not been accepted by review before the research at ${base.submitted_at}`);
+    expect(result.check_results.errors).toContain(`criteria before evidence: criteria cr_1 had not been accepted by the required reviewers before the research at ${base.submitted_at}`);
     expectSchemaValid(result.check_results);
   });
 

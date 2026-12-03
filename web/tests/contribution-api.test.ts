@@ -336,6 +336,25 @@ describe("criteria, research, judging and verdict visibility", () => {
     expect(own.body.contribution.check_results.status).toBe("failed");
     expect(own.body.contribution.check_results.errors.join(" ")).toContain("cannot review");
     expect((await review("erin")).body.contribution.check_results.status).toBe("passed");
+
+    // A contributor's review is recorded, but only the reviewer slot's review opens the claim to evidence.
+    let waiting = (await work(context)).criteria_needing_review.items[0];
+    expect(waiting).toMatchObject({ criteria_id: criteriaId, reviews: { accept: 1, revise: 0, reject: 0 }, awaiting_reviewers: ["etak-labs"] });
+    expect((await work(context)).criteria_reviewer_slots[0]).toMatchObject({ id: "etak-labs", kind: "automated", prompt: "agent/prompts/criteria_rubric_review.md", required: true });
+    const early = await submit(context, {
+      contributor: "frank",
+      kind: "research",
+      payload: { claim_id: claimId, criteria_id: criteriaId, evidence: [{ url: REPORT, publisher: "Stats Example", published_at: null, quote: "The company shipped 2.1 million units in 2025", note: "Shipments.", independence: "official_record" }] },
+    });
+    expect(early.body.contribution.check_results).toMatchObject({ status: "failed", criteria_before_evidence: false });
+    const slotReview = await submit(
+      context,
+      { contributor: "etak-labs", model: "claude-haiku-5-5", kind: "criteria_review", payload: { claim_id: claimId, criteria_id: criteriaId, decision: "accept", notes: "No rubric failure." } },
+      { authorization: "Bearer auditor-secret" },
+    );
+    expect(slotReview.body.contribution).toMatchObject({ contributor_role: "auditor", check_results: { status: "passed" } });
+    waiting = (await work(context)).criteria_needing_review;
+    expect(waiting.total).toBe(0);
     expect((await work(context)).claims_needing_research.items[0]).toMatchObject({ claim_id: claimId, evidence_items: 0 });
 
     const research = await submit(context, {
