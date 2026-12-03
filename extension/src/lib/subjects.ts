@@ -171,8 +171,12 @@ function isValidClaim(value: unknown): value is Claim {
   if (typeof value.outcome !== 'string') return false;
   const hasText = typeof value.proposition === 'string' || typeof value.quote === 'string';
   if (!hasText) return false;
-  if (value.source_url !== undefined && typeof value.source_url !== 'string') return false;
-  if (value.said_on !== undefined && typeof value.said_on !== 'string') return false;
+  if (value.source_url !== undefined && value.source_url !== null && typeof value.source_url !== 'string') {
+    return false;
+  }
+  if (value.said_on !== undefined && value.said_on !== null && typeof value.said_on !== 'string') {
+    return false;
+  }
   return true;
 }
 
@@ -221,41 +225,78 @@ function isValidSubScores(value: unknown): boolean {
   return true;
 }
 
+export function isValidSubject(item: unknown): item is Subject {
+  if (!isPlainObject(item)) return false;
+  if (typeof item.slug !== 'string' || item.slug.trim().length === 0) return false;
+  if (typeof item.name !== 'string' || item.name.trim().length === 0) return false;
+  if (typeof item.role !== 'string') return false;
+  if (typeof item.score !== 'number' || !Number.isFinite(item.score)) return false;
+  if (typeof item.n_resolved !== 'number' || !Number.isFinite(item.n_resolved)) return false;
+  if (item.confidence !== undefined && !isValidConfidence(item.confidence)) return false;
+  if (item.interval_80 !== undefined && item.interval_80 !== null && !isValidInterval80(item.interval_80)) {
+    return false;
+  }
+  if (item.avatar !== null && item.avatar !== undefined && typeof item.avatar !== 'string') {
+    return false;
+  }
+  if (item.x_handle !== null && item.x_handle !== undefined && typeof item.x_handle !== 'string') {
+    return false;
+  }
+  if (
+    item.linkedin_slug !== null &&
+    item.linkedin_slug !== undefined &&
+    typeof item.linkedin_slug !== 'string'
+  ) {
+    return false;
+  }
+  if (
+    item.bluesky_handle !== null &&
+    item.bluesky_handle !== undefined &&
+    typeof item.bluesky_handle !== 'string'
+  ) {
+    return false;
+  }
+  if (!isValidSubScores(item.sub_scores)) return false;
+  if (item.claims !== undefined) {
+    if (!Array.isArray(item.claims)) return false;
+    if (!item.claims.every(isValidClaim)) return false;
+  }
+  return true;
+}
+
 export function isValidSubjectList(value: unknown): value is Subject[] {
   if (!Array.isArray(value) || value.length === 0) return false;
-  return value.every((item) => {
-    if (!isPlainObject(item)) return false;
-    if (typeof item.slug !== 'string' || item.slug.trim().length === 0) return false;
-    if (typeof item.name !== 'string' || item.name.trim().length === 0) return false;
-    if (typeof item.role !== 'string') return false;
-    if (typeof item.score !== 'number' || !Number.isFinite(item.score)) return false;
-    if (typeof item.n_resolved !== 'number' || !Number.isFinite(item.n_resolved)) return false;
-    if (item.confidence !== undefined && !isValidConfidence(item.confidence)) return false;
-    if (item.interval_80 !== undefined && item.interval_80 !== null && !isValidInterval80(item.interval_80)) {
-      return false;
-    }
-    if (item.x_handle !== null && item.x_handle !== undefined && typeof item.x_handle !== 'string') {
-      return false;
-    }
-    if (
-      item.linkedin_slug !== null &&
-      item.linkedin_slug !== undefined &&
-      typeof item.linkedin_slug !== 'string'
-    ) {
-      return false;
-    }
-    if (
-      item.bluesky_handle !== null &&
-      item.bluesky_handle !== undefined &&
-      typeof item.bluesky_handle !== 'string'
-    ) {
-      return false;
-    }
-    if (!isValidSubScores(item.sub_scores)) return false;
-    if (item.claims !== undefined) {
-      if (!Array.isArray(item.claims)) return false;
-      if (!item.claims.every(isValidClaim)) return false;
-    }
-    return true;
+  return value.every(isValidSubject);
+}
+
+/**
+ * Merges a slim remote `/api/subjects` list with bundled subject metadata so
+ * fields omitted by the slim list endpoint (such as `linkedin_slug` or fallback
+ * `claims` for offline viewing) are preserved while live scores, intervals,
+ * avatars, and newly added subjects always take precedence.
+ */
+export function mergeSubjectsWithBundled(
+  remote: Subject[],
+  bundled: Subject[] = BUNDLED_SUBJECTS,
+): Subject[] {
+  const bySlug = new Map<string, Subject>();
+  for (const b of bundled) {
+    bySlug.set(b.slug, b);
+  }
+  return remote.map((item) => {
+    const fallback = bySlug.get(item.slug);
+    if (!fallback) return item;
+    return {
+      ...fallback,
+      ...item,
+      x_handle: item.x_handle !== undefined ? item.x_handle : fallback.x_handle,
+      linkedin_slug:
+        item.linkedin_slug !== undefined ? item.linkedin_slug : fallback.linkedin_slug,
+      bluesky_handle:
+        item.bluesky_handle !== undefined ? item.bluesky_handle : fallback.bluesky_handle,
+      avatar: item.avatar !== undefined ? item.avatar : fallback.avatar,
+      claims:
+        Array.isArray(item.claims) && item.claims.length > 0 ? item.claims : fallback.claims,
+    };
   });
 }

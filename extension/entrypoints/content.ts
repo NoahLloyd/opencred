@@ -1,5 +1,7 @@
+import { DeepViewController } from '../src/content/deep-view';
 import {
   detectPlatform,
+  getMountedSlugs,
   isOwnMarkNode,
   removeAllMarks,
   scanBluesky,
@@ -38,11 +40,15 @@ export default defineContentScript({
     let cachedSurface: SurfaceTheme = detectHostSurface();
     let lastHref = window.location.href;
 
-    const popover = new PopoverController();
+    const deepView = new DeepViewController();
+    deepView.setSurface(cachedSurface);
+
+    const popover = new PopoverController(deepView);
     popover.setSurface(cachedSurface);
 
     let debounceTimer: number | null = null;
     let fullScanPending = false;
+    let remountPending = false;
     const pendingRoots = new Set<Element>();
 
     const isPlatformEnabled = (): boolean => {
@@ -57,14 +63,24 @@ export default defineContentScript({
       if (!isPlatformEnabled()) {
         pendingRoots.clear();
         fullScanPending = false;
+        remountPending = false;
         popover.hideImmediate();
+        deepView.close();
         removeAllMarks();
         return;
       }
 
       if (window.location.href !== lastHref) {
         lastHref = window.location.href;
+        popover.hideImmediate();
         fullScanPending = true;
+      }
+
+      const didRemount = remountPending;
+      if (remountPending) {
+        remountPending = false;
+        fullScanPending = true;
+        removeAllMarks();
       }
 
       const roots = fullScanPending ? undefined : Array.from(pendingRoots);
@@ -79,6 +95,10 @@ export default defineContentScript({
         scanLinkedIn(index, cachedSurface, popover, roots);
       } else {
         scanBluesky(index, cachedSurface, popover, roots);
+      }
+
+      if (didRemount) {
+        popover.syncAfterRemount((slug) => index.bySlug.get(slug));
       }
     };
 
@@ -96,7 +116,8 @@ export default defineContentScript({
       if (next === cachedSurface) return;
       cachedSurface = next;
       popover.setSurface(next);
-      removeAllMarks();
+      deepView.setSurface(next);
+      remountPending = true;
       scheduleScan(true);
     };
 
@@ -104,13 +125,19 @@ export default defineContentScript({
       let hasRelevantChange = false;
 
       for (const mutation of mutations) {
-        if (popover.isOwnNode(mutation.target) || isOwnMarkNode(mutation.target)) {
+        if (
+          popover.isOwnNode(mutation.target) ||
+          deepView.isOwnNode(mutation.target) ||
+          isOwnMarkNode(mutation.target)
+        ) {
           continue;
         }
         if (mutation.addedNodes.length === 0) continue;
 
         for (const node of mutation.addedNodes) {
-          if (popover.isOwnNode(node) || isOwnMarkNode(node)) continue;
+          if (popover.isOwnNode(node) || deepView.isOwnNode(node) || isOwnMarkNode(node)) {
+            continue;
+          }
           if (node.nodeType === Node.ELEMENT_NODE) {
             hasRelevantChange = true;
             if (!fullScanPending) {
@@ -149,6 +176,42 @@ export default defineContentScript({
     const handleColorSchemeChange = () => refreshSurface();
     colorSchemeQuery?.addEventListener?.('change', handleColorSchemeChange);
 
+    // Allow the toolbar popup to ask who is matched on this page and open Deep View directly.
+    const handleRuntimeMessage = (
+      message: unknown,
+      _sender: unknown,
+      sendResponse: (response: unknown) => void,
+    ): boolean | undefined => {
+      if (typeof message !== 'object' || message === null) return undefined;
+      const msg = message as { type?: string; slug?: unknown };
+
+      if (msg.type === 'OPENCRED_GET_PAGE_SUBJECTS') {
+        const slugs = getMountedSlugs();
+        sendResponse({ platform, slugs });
+        return false;
+      }
+
+      if (msg.type === 'OPENCRED_OPEN_DEEP_VIEW' && typeof msg.slug === 'string') {
+        const subject = index.bySlug.get(msg.slug);
+        if (subject) {
+          popover.hideImmediate();
+          deepView.open({ subject, surface: cachedSurface });
+          sendResponse({ ok: true });
+          return false;
+        }
+        sendResponse({ ok: false });
+        return false;
+      }
+
+      return undefined;
+    };
+
+    try {
+      browser.runtime.onMessage.addListener(handleRuntimeMessage);
+    } catch {
+      // Ignore outside extension context.
+    }
+
     const start = async () => {
       const [loadedSettings, loadedSubjects] = await Promise.all([
         loadSettings(),
@@ -158,6 +221,7 @@ export default defineContentScript({
       index = buildSubjectIndex(loadedSubjects);
       cachedSurface = detectHostSurface();
       popover.setSurface(cachedSurface);
+      deepView.setSurface(cachedSurface);
 
       requestSubjectsRefresh();
 
@@ -189,7 +253,7 @@ export default defineContentScript({
       },
       (nextSubjects) => {
         index = buildSubjectIndex(nextSubjects);
-        removeAllMarks();
+        remountPending = true;
         scheduleScan(true);
       },
     );
@@ -200,12 +264,18 @@ export default defineContentScript({
       domObserver.disconnect();
       themeObserver.disconnect();
       colorSchemeQuery?.removeEventListener?.('change', handleColorSchemeChange);
+      try {
+        browser.runtime.onMessage.removeListener(handleRuntimeMessage);
+      } catch {
+        // Ignore outside extension context.
+      }
       unsubscribe();
       if (debounceTimer !== null) {
         window.clearTimeout(debounceTimer);
         debounceTimer = null;
       }
       popover.destroy();
+      deepView.destroy();
     });
   },
 });

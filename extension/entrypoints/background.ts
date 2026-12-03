@@ -7,13 +7,18 @@ import {
   saveSubjectsCache,
   setLastFailedAttemptAt,
 } from '../src/lib/storage';
-import { isValidSubjectList } from '../src/lib/subjects';
+import { isValidSubject, isValidSubjectList } from '../src/lib/subjects';
+import type { Subject } from '../src/lib/types';
 
 const REMOTE_SUBJECTS_URL = 'https://opencred.ai/api/subjects';
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const FAILED_ATTEMPT_COOLDOWN_MS = 5 * 60 * 1000;
+const DETAIL_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHED_DETAILS = 24;
 
 let inFlightRefresh: Promise<boolean> | null = null;
+const detailCache = new Map<string, { subject: Subject; fetchedAt: number }>();
+const inFlightDetails = new Map<string, Promise<{ subject: Subject | null; offline: boolean }>>();
 
 async function performRefresh(): Promise<boolean> {
   const [updatedAt, lastFailedAttemptAt] = await Promise.all([
@@ -74,6 +79,70 @@ function refreshSubjectsIfStale(): Promise<boolean> {
   return inFlightRefresh;
 }
 
+function storeDetailCache(slug: string, subject: Subject): void {
+  if (detailCache.has(slug)) {
+    detailCache.delete(slug);
+  }
+  detailCache.set(slug, { subject, fetchedAt: Date.now() });
+  while (detailCache.size > MAX_CACHED_DETAILS) {
+    const oldest = detailCache.keys().next().value;
+    if (!oldest) break;
+    detailCache.delete(oldest);
+  }
+}
+
+async function fetchSubjectDetailInBackground(
+  rawSlug: string,
+  force = false,
+): Promise<{ subject: Subject | null; offline: boolean }> {
+  const slug = rawSlug.trim().toLowerCase();
+  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+    return { subject: null, offline: false };
+  }
+
+  if (!force) {
+    const cached = detailCache.get(slug);
+    if (cached && Date.now() - cached.fetchedAt < DETAIL_TTL_MS) {
+      return { subject: cached.subject, offline: false };
+    }
+  }
+
+  const existing = inFlightDetails.get(slug);
+  if (existing) return existing;
+
+  const task = (async (): Promise<{ subject: Subject | null; offline: boolean }> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(`${REMOTE_SUBJECTS_URL}/${encodeURIComponent(slug)}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        return { subject: null, offline: response.status >= 500 };
+      }
+
+      const payload: unknown = await response.json();
+      if (isValidSubject(payload)) {
+        storeDetailCache(slug, payload);
+        return { subject: payload, offline: false };
+      }
+      return { subject: null, offline: false };
+    } catch {
+      return { subject: null, offline: true };
+    } finally {
+      clearTimeout(timer);
+    }
+  })().finally(() => {
+    inFlightDetails.delete(slug);
+  });
+
+  inFlightDetails.set(slug, task);
+  return task;
+}
+
 export default defineBackground(() => {
   const init = async () => {
     const current = await loadSettings();
@@ -100,11 +169,13 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
-    if (
-      typeof message === 'object' &&
-      message !== null &&
-      (message as { type?: string }).type === 'OPENCRED_REFRESH_SUBJECTS'
-    ) {
+    if (typeof message !== 'object' || message === null) {
+      return undefined;
+    }
+
+    const msg = message as { type?: string; slug?: unknown; force?: unknown };
+
+    if (msg.type === 'OPENCRED_REFRESH_SUBJECTS') {
       void refreshSubjectsIfStale()
         .then((updated) => {
           sendResponse({ updated });
@@ -114,6 +185,18 @@ export default defineBackground(() => {
         });
       return true;
     }
+
+    if (msg.type === 'OPENCRED_FETCH_SUBJECT_DETAIL' && typeof msg.slug === 'string') {
+      void fetchSubjectDetailInBackground(msg.slug, Boolean(msg.force))
+        .then((result) => {
+          sendResponse(result);
+        })
+        .catch(() => {
+          sendResponse({ subject: null, offline: true });
+        });
+      return true;
+    }
+
     return undefined;
   });
 });

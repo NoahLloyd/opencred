@@ -103,11 +103,14 @@ function findDirectTextContainer(el: Element): Element | null {
   return null;
 }
 
+const mountedSlugsByMark = new Map<HTMLSpanElement, string>();
+
 function clearMounted(container: Element): void {
   const prev = mountedState.get(container);
   if (prev) {
     prev.mark.remove();
     activeMarks.delete(prev.mark);
+    mountedSlugsByMark.delete(prev.mark);
     mountedState.delete(container);
   }
 }
@@ -115,7 +118,25 @@ function clearMounted(container: Element): void {
 function registerMounted(container: Element, slug: string, mark: HTMLSpanElement): void {
   mountedState.set(container, { slug, mark });
   activeMarks.add(mark);
+  mountedSlugsByMark.set(mark, slug);
   ownNodes.add(mark);
+}
+
+export function getMountedSlugs(): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const [mark, slug] of mountedSlugsByMark.entries()) {
+    if (!mark.isConnected) {
+      mountedSlugsByMark.delete(mark);
+      activeMarks.delete(mark);
+      continue;
+    }
+    if (!seen.has(slug)) {
+      seen.add(slug);
+      result.push(slug);
+    }
+  }
+  return result;
 }
 
 function collectMatchingElements<T extends Element>(
@@ -208,17 +229,21 @@ function isFlexColumn(style: CSSStyleDeclaration): boolean {
   );
 }
 
-function findXInlineMountTarget(anchor: HTMLAnchorElement, container: Element): Element {
+function findXInlineMountTarget(
+  anchor: HTMLAnchorElement,
+  container: Element,
+): { target: Element; inFlexRow: boolean } {
   let current: Element = anchor;
   while (current.parentElement && container.contains(current.parentElement)) {
     const parent = current.parentElement;
-    if (isFlexRow(window.getComputedStyle(parent))) {
-      return current;
+    const parentStyle = window.getComputedStyle(parent);
+    if (isFlexRow(parentStyle) && parentStyle.justifyContent !== 'space-between') {
+      return { target: current, inFlexRow: true };
     }
     if (parent === container) break;
     current = parent;
   }
-  return anchor;
+  return { target: anchor, inFlexRow: false };
 }
 
 function findFirstDisplayNameTextParent(container: Element): Element | null {
@@ -237,41 +262,60 @@ function findFirstDisplayNameTextParent(container: Element): Element | null {
   return textNode?.parentElement ?? null;
 }
 
-function findXProfileNameRow(container: Element): Element {
-  const textParent = findFirstDisplayNameTextParent(container);
+function findXProfileNameRow(scope: Element): Element {
+  const textParent = findFirstDisplayNameTextParent(scope);
   if (!textParent) {
-    return container.firstElementChild ?? container;
+    return scope.firstElementChild ?? scope;
   }
 
   let bestFlexRow: Element | null = null;
+  let bestInlineBlock: Element | null = null;
   let current: Element | null = textParent;
-  while (current && current !== container && container.contains(current)) {
+  while (current && scope.contains(current)) {
     const style = window.getComputedStyle(current);
     const text = getVisibleText(current);
-    if (/(?:^|\s)@[A-Za-z0-9_]{1,15}\b/.test(text)) {
+    if (current !== scope && /(?:^|\s)@[A-Za-z0-9_]{1,15}\b/.test(text)) {
       break;
     }
     if (isFlexRow(style) && style.justifyContent !== 'space-between') {
       bestFlexRow = current;
+    } else if (!isFlexColumn(style)) {
+      bestInlineBlock = current;
     }
+    if (current === scope) break;
     current = current.parentElement;
   }
 
-  return bestFlexRow ?? textParent;
+  return bestFlexRow ?? bestInlineBlock ?? textParent;
 }
 
 function findXRightmostBadge(el: Element): Element | null {
-  const svgs = Array.from(el.querySelectorAll('svg')).filter((svg) => {
-    const rect = svg.getBoundingClientRect();
-    return rect.width >= 10 && rect.height >= 10;
-  });
-  let rightmost: SVGSVGElement | null = null;
-  let maxRight = -Infinity;
+  const candidates: Element[] = [];
+  const svgs: Element[] = el.tagName.toLowerCase() === 'svg' ? [el] : [];
+  svgs.push(...Array.from(el.querySelectorAll('svg')));
   for (const svg of svgs) {
-    const right = svg.getBoundingClientRect().right;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width >= 10 && rect.height >= 10) {
+      candidates.push(svg);
+    }
+  }
+  // Include X organization affiliation square badges (OpenAI, Anthropic, Tesla, X, etc.), which are small <img> elements.
+  const imgs: Element[] = el.tagName.toLowerCase() === 'img' ? [el] : [];
+  imgs.push(...Array.from(el.querySelectorAll('img')));
+  for (const img of imgs) {
+    const rect = img.getBoundingClientRect();
+    if (rect.width >= 10 && rect.width <= 26 && rect.height >= 10 && rect.height <= 26) {
+      candidates.push(img);
+    }
+  }
+
+  let rightmost: Element | null = null;
+  let maxRight = -Infinity;
+  for (const badge of candidates) {
+    const right = badge.getBoundingClientRect().right;
     if (right > maxRight) {
       maxRight = right;
-      rightmost = svg;
+      rightmost = badge;
     }
   }
   return rightmost;
@@ -295,17 +339,17 @@ function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): v
     const nextStyle = nextEl ? window.getComputedStyle(nextEl) : null;
     const nextMarginLeft = nextStyle ? parseFloat(nextStyle.marginLeft) || 0 : 0;
 
-    const badgeSvg = prevEl ? findXRightmostBadge(prevEl) : null;
+    const badgeEl = prevEl ? findXRightmostBadge(prevEl) : null;
     let extraPrevTrailing = 0;
     if (prevEl) {
       const prevRect = prevEl.getBoundingClientRect();
       if (prevRect.width > 0) {
-        const visualAnchor = badgeSvg ?? prevEl.querySelector('a[href]');
+        const visualAnchor = badgeEl ?? prevEl.querySelector('a[href]');
         if (visualAnchor) {
           const anchorRect = visualAnchor.getBoundingClientRect();
           if (anchorRect.width > 0) {
             const diff = prevRect.right - anchorRect.right;
-            if (diff > 0 && diff <= 8) {
+            if (diff > 0 && diff <= 10) {
               extraPrevTrailing = diff;
             }
           }
@@ -322,7 +366,7 @@ function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): v
           const childRect = firstChild.getBoundingClientRect();
           if (childRect.width > 0) {
             const diff = childRect.left - nextRect.left;
-            if (diff > 0 && diff <= 8) {
+            if (diff > 0 && diff <= 10) {
               extraNextLeading = diff;
             }
           }
@@ -330,14 +374,15 @@ function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): v
       }
     }
 
-    // Target visual gap: 2.5px box-to-box (3.3px to ring) from verified badge, 3.5px from plain name, 4.2px before @handle (5.0px from ring).
-    const targetLeftGap = badgeSvg ? 2.5 : 3.5;
-    const targetRightGap = 4.2;
+    // Target tight, even optical gaps matching X's own badge cadence:
+    // ~3px after verified/affiliate badge, ~4px after plain text name, ~4px before @handle.
+    const targetLeftGap = badgeEl ? 3 : 4;
+    const targetRightGap = 4;
 
-    const marginLeft = Math.round((targetLeftGap - prevMarginRight - extraPrevTrailing - colGap) * 10) / 10;
-    const marginRight = nextEl
-      ? Math.round((targetRightGap - nextMarginLeft - extraNextLeading - colGap) * 10) / 10
-      : 0;
+    const rawLeft = targetLeftGap - prevMarginRight - extraPrevTrailing - colGap;
+    const rawRight = nextEl ? targetRightGap - nextMarginLeft - extraNextLeading - colGap : 0;
+    const marginLeft = Math.round(Math.max(-4, Math.min(6, rawLeft)) * 10) / 10;
+    const marginRight = nextEl ? Math.round(Math.max(-4, Math.min(6, rawRight)) * 10) / 10 : 0;
 
     mark.style.marginLeft = `${marginLeft}px`;
     mark.style.marginRight = `${marginRight}px`;
@@ -345,8 +390,8 @@ function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): v
     mark.style.marginBottom = '0';
     mark.style.top = '0';
 
-    // Optically match vertical center to the verified badge (or display name anchor).
-    const refEl = badgeSvg ?? prevEl?.querySelector('a[href]') ?? prevEl;
+    // Optically match vertical center to the rightmost badge (or display name anchor).
+    const refEl = badgeEl ?? prevEl?.querySelector('a[href]') ?? prevEl;
     if (refEl) {
       const refRect = refEl.getBoundingClientRect();
       const markRect = mark.getBoundingClientRect();
@@ -514,10 +559,20 @@ export function scanX(
     const mark = createInlineMark(subject, surface, popover, 'x');
 
     if (anchor && anchor.parentElement && container.contains(anchor.parentElement)) {
-      // Walk up past React Native Web flex-column wrappers to the direct child of a flex-row.
-      const mountTarget = findXInlineMountTarget(anchor, container);
-      mountTarget.insertAdjacentElement('afterend', mark);
-      applyXMarkSpacing(mark, mountTarget);
+      // Walk up past React Native Web wrappers to see if the name lives in a horizontal flex-row
+      // (standard feed tweet) vs a stacked flex-column (HoverCard, tweet detail header, etc.).
+      const { target: mountTarget, inFlexRow } = findXInlineMountTarget(anchor, container);
+      if (inFlexRow) {
+        mountTarget.insertAdjacentElement('afterend', mark);
+        applyXMarkSpacing(mark, mountTarget);
+      } else {
+        // Stacked layout (HoverCard, focal tweet header, etc.): append cleanly inside the inner
+        // horizontal name+badges row so the ring NEVER drops onto a new vertical line.
+        const nameRow = findXProfileNameRow(anchor);
+        const lastChild = nameRow.lastElementChild;
+        nameRow.appendChild(mark);
+        applyXMarkSpacing(mark, lastChild);
+      }
     } else {
       const nameRow = findXProfileNameRow(container);
       const lastChild = nameRow.lastElementChild;
@@ -773,6 +828,34 @@ function findBlueskyAnchorDisplayRow(anchor: HTMLAnchorElement): Element {
   return anchor;
 }
 
+function applyBlueskyFlexMarkSpacing(
+  mark: HTMLSpanElement,
+  prevTarget: Element,
+  afterBadge: boolean,
+): void {
+  const parent = mark.parentElement;
+  if (!parent) return;
+
+  const parentStyle = window.getComputedStyle(parent);
+  const colGap = isFlexRow(parentStyle) ? parseFloat(parentStyle.columnGap) || 0 : 0;
+
+  const prevStyle = window.getComputedStyle(prevTarget);
+  const prevMarginRight = parseFloat(prevStyle.marginRight) || 0;
+  const nextEl = mark.nextElementSibling;
+  const nextStyle = nextEl ? window.getComputedStyle(nextEl) : null;
+  const nextMarginLeft = nextStyle ? parseFloat(nextStyle.marginLeft) || 0 : 0;
+
+  const targetLeftGap = afterBadge ? 2.5 : 3.5;
+  const targetRightGap = 4.2;
+
+  const marginLeft = Math.round((targetLeftGap - prevMarginRight - colGap) * 10) / 10;
+  const marginRight = nextEl
+    ? Math.round((targetRightGap - nextMarginLeft - colGap) * 10) / 10
+    : 0;
+
+  mark.style.margin = `0 ${marginRight}px 0 ${marginLeft}px`;
+}
+
 export function scanBluesky(
   index: SubjectIndex,
   surface: SurfaceTheme,
@@ -865,11 +948,17 @@ export function scanBluesky(
     if (flexRow) {
       // Mount outside <a> right after the display-name item and any inline ProfileBadges SVG sibling.
       let insertAfter: Element = flexRow.rowChild;
+      let afterBadge = false;
       while (isBlueskyBadgeSibling(insertAfter.nextElementSibling)) {
         insertAfter = insertAfter.nextElementSibling as Element;
+        afterBadge = true;
       }
       insertAfter.insertAdjacentElement('afterend', mark);
-      mark.style.margin = mark.nextElementSibling ? '0 2px 0 4px' : '0 0 0 4px';
+      applyBlueskyFlexMarkSpacing(
+        mark,
+        insertAfter,
+        afterBadge || findXRightmostBadge(insertAfter) !== null,
+      );
     } else {
       const parent = anchor.parentElement;
       const parentStyle = parent ? window.getComputedStyle(parent) : null;
@@ -902,5 +991,6 @@ export function scanBluesky(
 export function removeAllMarks(): void {
   activeMarks.forEach((mark) => mark.remove());
   activeMarks.clear();
+  mountedSlugsByMark.clear();
   mountedState = new WeakMap<Element, MountedEntry>();
 }

@@ -32,21 +32,24 @@ export function shouldShowInlineMark(subject: Pick<Subject, 'confidence'>): bool
   return normalizeConfidence(subject.confidence) !== 'low';
 }
 
+// Pure neutral + semantic palette matching opencred canonical Paper tokens.
 export const COLORS = {
   goodDark: '#34D399',
-  goodLight: '#10B981',
-  goodLightText: '#047857',
-  neutralDark: '#E4E4E7',
-  neutralLight: '#71717A',
+  goodLight: '#16A34A',
+  goodLightText: '#15803D',
+  neutralDark: '#D4D4D4',
+  neutralLight: '#4A4A4A',
+  unresolvableDark: '#7A7A82',
+  unresolvableLight: '#A3A3A3',
   lowDark: '#F59E0B',
   lowLight: '#D97706',
-  lowLightText: '#B45309',
+  lowLightText: '#D97706',
 } as const;
 
 export const SUB_SCORE_ORDER: Array<{ key: SubScoreKey; label: string }> = [
   { key: 'factual', label: 'Factual' },
-  { key: 'prediction', label: 'Predictions' },
   { key: 'promise', label: 'Promises' },
+  { key: 'prediction', label: 'Predictions' },
   { key: 'guidance', label: 'Guidance' },
 ];
 
@@ -56,6 +59,12 @@ export function scoreColor(score: number, surface: SurfaceTheme = 'dark'): strin
   return surface === 'dark' ? COLORS.lowDark : COLORS.lowLight;
 }
 
+export function scoreTextColor(score: number, surface: SurfaceTheme = 'dark'): string {
+  if (score >= 75) return surface === 'dark' ? COLORS.goodDark : COLORS.goodLightText;
+  if (score >= 65) return surface === 'dark' ? '#F2F2F2' : '#1C1C1C';
+  return surface === 'dark' ? COLORS.lowDark : COLORS.lowLightText;
+}
+
 export function outcomeMeta(
   outcome: string,
   surface: SurfaceTheme = 'dark',
@@ -63,10 +72,11 @@ export function outcomeMeta(
   const isLight = surface === 'light';
   const goodDot = isLight ? COLORS.goodLight : COLORS.goodDark;
   const lowDot = isLight ? COLORS.lowLight : COLORS.lowDark;
-  switch (outcome) {
+  const neutralDot = isLight ? COLORS.unresolvableLight : COLORS.unresolvableDark;
+  switch ((outcome ?? '').toLowerCase()) {
     case 'true':
       return {
-        label: 'True',
+        label: 'Resolved true',
         dotColor: goodDot,
         textColor: isLight ? COLORS.goodLightText : COLORS.goodDark,
       };
@@ -79,8 +89,8 @@ export function outcomeMeta(
     case 'mixed':
       return {
         label: 'Mixed',
-        dotColor: isLight ? COLORS.neutralLight : '#A1A1AF',
-        textColor: isLight ? '#52525B' : '#A1A1AF',
+        dotColor: neutralDot,
+        textColor: isLight ? '#6B6B6B' : '#A0A0A8',
       };
     case 'mostly_false':
       return {
@@ -90,15 +100,21 @@ export function outcomeMeta(
       };
     case 'false':
       return {
-        label: 'False',
+        label: 'Resolved false',
         dotColor: lowDot,
         textColor: isLight ? COLORS.lowLightText : COLORS.lowDark,
+      };
+    case 'unresolvable':
+      return {
+        label: 'Unresolvable',
+        dotColor: neutralDot,
+        textColor: isLight ? '#6B6B6B' : '#8A8A93',
       };
     default:
       return {
         label: 'Mixed',
-        dotColor: isLight ? COLORS.neutralLight : '#A1A1AF',
-        textColor: isLight ? '#52525B' : '#A1A1AF',
+        dotColor: neutralDot,
+        textColor: isLight ? '#6B6B6B' : '#A0A0A8',
       };
   }
 }
@@ -125,8 +141,9 @@ export function createStageMarkSvg(
   size: number,
   surface: SurfaceTheme = 'dark',
   confidence: ConfidenceLevel = 'high',
+  colorOverride?: string,
 ): SVGSVGElement {
-  const color = scoreColor(score, surface);
+  const color = colorOverride ?? scoreColor(score, surface);
   const share = Math.max(0, Math.min(1, score / 100));
   const isMedium = normalizeConfidence(confidence) === 'medium';
 
@@ -185,7 +202,12 @@ export function filledSegmentCount(score: number, total = 10): number {
 
 function normalizeSubScoreEntry(
   raw: SubScoreValue | undefined,
-): { value: number; confidence: ConfidenceLevel; n_resolved?: number; interval_80?: Interval80 | null } | null {
+): {
+  value: number;
+  confidence: ConfidenceLevel;
+  n_resolved?: number;
+  interval_80?: Interval80 | null;
+} | null {
   if (typeof raw === 'number' && Number.isFinite(raw)) {
     return {
       value: raw,
@@ -206,7 +228,10 @@ function normalizeSubScoreEntry(
     return {
       value: raw.score,
       confidence: normalizeConfidence(raw.confidence),
-      n_resolved: typeof raw.n_resolved === 'number' && Number.isFinite(raw.n_resolved) ? raw.n_resolved : undefined,
+      n_resolved:
+        typeof raw.n_resolved === 'number' && Number.isFinite(raw.n_resolved)
+          ? raw.n_resolved
+          : undefined,
       interval_80: interval,
     };
   }
@@ -237,7 +262,7 @@ export function orderedSubScores(
 }
 
 export function formatScore(score: number): string {
-  return score.toFixed(1);
+  return String(Math.round(score));
 }
 
 export function formatClaimCount(count: number): string {
@@ -271,21 +296,37 @@ export function formatClaimSource(claim: Claim): string {
   return '';
 }
 
+function luminanceFromRgbString(bg: string): number | null {
+  const match = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+  if (!match) return null;
+  const alpha = match[4] !== undefined ? parseFloat(match[4]) : 1;
+  if (alpha < 0.05) return null;
+  const r = Number(match[1]);
+  const g = Number(match[2]);
+  const b = Number(match[3]);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
 export function detectHostSurface(): SurfaceTheme {
   try {
-    const candidates = [document.body, document.documentElement];
+    // Check explicit Bluesky / LinkedIn theme classes first if present.
+    const rootClasses = `${document.documentElement?.className ?? ''} ${document.body?.className ?? ''}`;
+    if (/\btheme--(?:dark|dim)\b/.test(rootClasses)) return 'dark';
+    if (/\btheme--light\b/.test(rootClasses)) return 'light';
+
+    const candidates: Array<Element | null> = [
+      document.body,
+      document.documentElement,
+      document.getElementById('react-root'),
+      document.querySelector('main'),
+    ];
     for (const el of candidates) {
       if (!el) continue;
       const bg = window.getComputedStyle(el).backgroundColor;
-      const match = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-      if (!match) continue;
-      const alpha = match[4] !== undefined ? parseFloat(match[4]) : 1;
-      if (alpha === 0) continue;
-      const r = Number(match[1]);
-      const g = Number(match[2]);
-      const b = Number(match[3]);
-      const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-      return luminance < 0.5 ? 'dark' : 'light';
+      const lum = luminanceFromRgbString(bg);
+      if (lum !== null) {
+        return lum < 0.5 ? 'dark' : 'light';
+      }
     }
   } catch {
     // Fallback below.

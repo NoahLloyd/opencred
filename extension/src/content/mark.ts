@@ -16,6 +16,8 @@ export function createInlineMark(
   platform: Platform,
 ): HTMLSpanElement {
   const host = document.createElement('span');
+  host.setAttribute('data-opencred-mark', '1');
+  host.setAttribute('data-opencred-slug', subject.slug);
   host.style.display = 'inline-flex';
   host.style.alignItems = 'center';
   host.style.justifyContent = 'center';
@@ -31,8 +33,8 @@ export function createInlineMark(
   host.style.overflow = 'visible';
 
   const shadow = host.attachShadow({ mode: 'closed', delegatesFocus: true });
-  const hoverRing = surface === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.09)';
-  const focusRing = surface === 'dark' ? 'rgba(255, 255, 255, 0.36)' : 'rgba(15, 23, 42, 0.32)';
+  const hoverRing = surface === 'dark' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(28, 28, 28, 0.09)';
+  const focusRing = surface === 'dark' ? 'rgba(255, 255, 255, 0.36)' : 'rgba(28, 28, 28, 0.32)';
 
   const style = document.createElement('style');
   style.textContent = `
@@ -49,6 +51,7 @@ export function createInlineMark(
     }
     button {
       all: unset;
+      box-sizing: border-box;
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -64,11 +67,11 @@ export function createInlineMark(
     button::after {
       content: '';
       position: absolute;
-      inset: -3px;
+      inset: -4px;
       border-radius: 999px;
     }
     button:hover {
-      transform: scale(1.08);
+      transform: scale(1.06);
       box-shadow: 0 0 0 3px ${hoverRing};
     }
     button:focus-visible {
@@ -107,17 +110,29 @@ export function createInlineMark(
   });
 
   button.addEventListener('focus', () => {
-    popover.onTriggerFocus(host, subject, surface);
+    // Only reveal the Hover A pill on keyboard focus (:focus-visible).
+    // Showing the fixed pill on mouse focus would cover the ring between
+    // mousedown and mouseup and swallow a direct click.
+    try {
+      if (button.matches(':focus-visible')) {
+        popover.onTriggerFocus(host, subject, surface);
+      }
+    } catch {
+      // Ignore if :focus-visible is unsupported.
+    }
   });
   button.addEventListener('blur', () => {
     popover.onTriggerBlur(host);
   });
-  button.addEventListener('keydown', (event) => {
-    popover.onTriggerKeyDown(host, event);
-  });
 
-  button.addEventListener('pointerdown', stopBubble);
-  button.addEventListener('mousedown', stopBubble);
+  button.addEventListener('pointerdown', (event) => {
+    stopBubble(event);
+    popover.onTriggerPointerDown();
+  });
+  button.addEventListener('mousedown', (event) => {
+    stopBubble(event);
+    popover.onTriggerPointerDown();
+  });
   button.addEventListener('mouseup', stopBubble);
   button.addEventListener('click', (event) => {
     stopHostNav(event);

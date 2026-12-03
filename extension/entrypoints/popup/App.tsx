@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ScoreSegments } from '../../src/components/ScoreSegments';
 import { StageMark } from '../../src/components/StageMark';
-import { formatScore, normalizeConfidence } from '../../src/lib/score';
+import { formatIntegerScore } from '../../src/lib/format';
+import { normalizeConfidence, type SurfaceTheme } from '../../src/lib/score';
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -11,9 +11,16 @@ import {
   subscribeStorageChanges,
 } from '../../src/lib/storage';
 import { BUNDLED_SUBJECTS } from '../../src/lib/subjects';
-import type { ExtensionSettings, Subject } from '../../src/lib/types';
+import type { ExtensionSettings, Platform, Subject } from '../../src/lib/types';
 
 const MAX_RESULTS = 5;
+const MAX_ON_PAGE = 4;
+
+interface ActivePageState {
+  tabId: number;
+  platform: Platform;
+  slugs: string[];
+}
 
 function matchRank(subject: Subject, rawQuery: string): number {
   const q = rawQuery.toLowerCase();
@@ -44,9 +51,80 @@ function matchRank(subject: Subject, rawQuery: string): number {
   return 0;
 }
 
+function platformLabel(platform: Platform): string {
+  if (platform === 'x') return 'Active on x.com';
+  if (platform === 'linkedin') return 'Active on linkedin.com';
+  return 'Active on bsky.app';
+}
+
+function detectSystemSurface(): SurfaceTheme {
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+async function queryActivePageSubjects(): Promise<ActivePageState | null> {
+  try {
+    const g = globalThis as unknown as {
+      browser?: {
+        tabs?: {
+          query: (q: { active: boolean; currentWindow: boolean }) => Promise<Array<{ id?: number }>>;
+          sendMessage: (tabId: number, message: unknown) => Promise<unknown>;
+        };
+      };
+      chrome?: {
+        tabs?: {
+          query: (q: { active: boolean; currentWindow: boolean }) => Promise<Array<{ id?: number }>>;
+          sendMessage: (tabId: number, message: unknown) => Promise<unknown>;
+        };
+      };
+    };
+    const tabsApi = g.browser?.tabs ?? g.chrome?.tabs;
+    if (!tabsApi?.query || !tabsApi?.sendMessage) return null;
+
+    const tabs = await tabsApi.query({ active: true, currentWindow: true });
+    const tabId = tabs?.[0]?.id;
+    if (typeof tabId !== 'number') return null;
+
+    const response = (await tabsApi.sendMessage(tabId, {
+      type: 'OPENCRED_GET_PAGE_SUBJECTS',
+    })) as { platform?: Platform; slugs?: unknown } | undefined;
+
+    if (
+      response &&
+      (response.platform === 'x' || response.platform === 'linkedin' || response.platform === 'bluesky') &&
+      Array.isArray(response.slugs)
+    ) {
+      const slugs = response.slugs.filter((s): s is string => typeof s === 'string');
+      return { tabId, platform: response.platform, slugs };
+    }
+  } catch {
+    // Active tab is not a matched site or content script isn't loaded there.
+  }
+  return null;
+}
+
+async function openDeepViewOnTab(tabId: number, slug: string): Promise<boolean> {
+  try {
+    const g = globalThis as unknown as {
+      browser?: { tabs?: { sendMessage: (id: number, msg: unknown) => Promise<unknown> } };
+      chrome?: { tabs?: { sendMessage: (id: number, msg: unknown) => Promise<unknown> } };
+    };
+    const tabsApi = g.browser?.tabs ?? g.chrome?.tabs;
+    if (!tabsApi?.sendMessage) return false;
+    const res = (await tabsApi.sendMessage(tabId, {
+      type: 'OPENCRED_OPEN_DEEP_VIEW',
+      slug,
+    })) as { ok?: boolean } | undefined;
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const [subjects, setSubjects] = useState<Subject[]>(BUNDLED_SUBJECTS);
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
+  const [surface, setSurface] = useState<SurfaceTheme>(detectSystemSurface);
+  const [activePage, setActivePage] = useState<ActivePageState | null>(null);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -54,12 +132,19 @@ export default function App() {
   useEffect(() => {
     inputRef.current?.focus();
 
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const onScheme = () => setSurface(detectSystemSurface());
+    mq?.addEventListener?.('change', onScheme);
+
     let active = true;
-    void Promise.all([loadSubjects(), loadSettings()]).then(([loadedSubjects, loadedSettings]) => {
-      if (!active) return;
-      setSubjects(loadedSubjects);
-      setSettings(loadedSettings);
-    });
+    void Promise.all([loadSubjects(), loadSettings(), queryActivePageSubjects()]).then(
+      ([loadedSubjects, loadedSettings, pageInfo]) => {
+        if (!active) return;
+        setSubjects(loadedSubjects);
+        setSettings(loadedSettings);
+        setActivePage(pageInfo);
+      },
+    );
 
     requestSubjectsRefresh();
 
@@ -74,9 +159,27 @@ export default function App() {
 
     return () => {
       active = false;
+      mq?.removeEventListener?.('change', onScheme);
       unsubscribe();
     };
   }, []);
+
+  const subjectBySlug = useMemo(() => {
+    const map = new Map<string, Subject>();
+    for (const s of subjects) map.set(s.slug, s);
+    return map;
+  }, [subjects]);
+
+  const onPageSubjects = useMemo(() => {
+    if (!activePage || activePage.slugs.length === 0) return [];
+    const found: Subject[] = [];
+    for (const slug of activePage.slugs) {
+      const s = subjectBySlug.get(slug);
+      if (s) found.push(s);
+      if (found.length >= MAX_ON_PAGE) break;
+    }
+    return found;
+  }, [activePage, subjectBySlug]);
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -102,7 +205,14 @@ export default function App() {
     results.length > 0 ? Math.min(activeIndex, results.length - 1) : -1;
   const activeSubject = clampedActiveIndex >= 0 ? results[clampedActiveIndex] : undefined;
 
-  const openSubject = (subject: Subject) => {
+  const openSubject = async (subject: Subject, preferInPage = false) => {
+    if (preferInPage && activePage) {
+      const opened = await openDeepViewOnTab(activePage.tabId, subject.slug);
+      if (opened) {
+        window.close();
+        return;
+      }
+    }
     const url = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -128,7 +238,7 @@ export default function App() {
       event.preventDefault();
       const target = results[clampedActiveIndex];
       if (target) {
-        openSubject(target);
+        void openSubject(target, Boolean(activePage));
       }
     }
   };
@@ -141,29 +251,41 @@ export default function App() {
   };
 
   return (
-    <div className="popup-shell">
+    <div className="popup-shell" data-theme={surface}>
       <header className="popup-header">
         <div className="popup-brand">
-          <StageMark score={75} size={16} surface="dark" colorOverride="#F4F4F6" />
+          <StageMark
+            score={75}
+            size={15}
+            surface={surface}
+            colorOverride={surface === 'dark' ? '#F2F2F2' : '#1C1C1C'}
+          />
           <span className="popup-wordmark">opencred</span>
         </div>
-        <a
-          className="popup-site-link"
-          href="https://opencred.ai"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span>opencred.ai</span>
-          <svg viewBox="0 0 12 12" width="10" height="10" fill="none" aria-hidden="true">
-            <path
-              d="M3.5 8.5L8.5 3.5M4.5 3.5H8.5V7.5"
-              stroke="currentColor"
-              strokeWidth="1.35"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </a>
+        {activePage ? (
+          <span className="popup-status">
+            <span className="popup-status-dot" aria-hidden="true" />
+            <span>{platformLabel(activePage.platform)}</span>
+          </span>
+        ) : (
+          <a
+            className="popup-site-link"
+            href="https://opencred.ai"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>opencred.ai</span>
+            <svg viewBox="0 0 12 12" width="10" height="10" fill="none" aria-hidden="true">
+              <path
+                d="M3.5 8.5L8.5 3.5M4.5 3.5H8.5V7.5"
+                stroke="currentColor"
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </a>
+        )}
       </header>
 
       <div className="popup-search-wrap">
@@ -179,7 +301,7 @@ export default function App() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search any person or @handle..."
+            placeholder={`Search ${subjects.length} records`}
             aria-label="Search any person or handle"
             aria-autocomplete="list"
             aria-controls={isSearching ? 'popup-search-results' : undefined}
@@ -225,17 +347,16 @@ export default function App() {
               const isActive = index === clampedActiveIndex;
               const confidence = normalizeConfidence(subject.confidence);
               return (
-                <a
+                <button
                   key={subject.slug}
                   id={`popup-result-${subject.slug}`}
+                  type="button"
                   role="option"
                   aria-selected={isActive}
                   data-active={isActive ? 'true' : 'false'}
                   className="popup-row"
-                  href={`https://opencred.ai/${encodeURIComponent(subject.slug)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => void openSubject(subject, Boolean(activePage))}
                 >
                   <span className="popup-row-left">
                     <span className="popup-row-name">{subject.name}</span>
@@ -243,15 +364,15 @@ export default function App() {
                   </span>
                   <span className="popup-row-right">
                     {confidence === 'low' ? (
-                      <span className="popup-row-low-confidence">Low confidence</span>
+                      <span className="popup-row-low">Low confidence</span>
                     ) : (
                       <>
-                        <ScoreSegments score={subject.score} confidence={confidence} />
-                        <span className="popup-row-score">{formatScore(subject.score)}</span>
+                        <StageMark score={subject.score} size={14} surface={surface} confidence={confidence} />
+                        <span className="popup-row-score">{formatIntegerScore(subject.score)}</span>
                       </>
                     )}
                   </span>
-                </a>
+                </button>
               );
             })
           ) : (
@@ -268,6 +389,27 @@ export default function App() {
             </div>
           )}
         </section>
+      ) : onPageSubjects.length > 0 ? (
+        <section className="popup-onpage" aria-label="On this page">
+          <div className="popup-sec-label">On this page</div>
+          {onPageSubjects.map((subject) => {
+            const confidence = normalizeConfidence(subject.confidence);
+            return (
+              <button
+                key={subject.slug}
+                type="button"
+                className="popup-row popup-row--compact"
+                onClick={() => void openSubject(subject, true)}
+              >
+                <span className="popup-row-name">{subject.name}</span>
+                <span className="popup-row-right">
+                  <StageMark score={subject.score} size={14} surface={surface} confidence={confidence} />
+                  <span className="popup-row-score">{formatIntegerScore(subject.score)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </section>
       ) : null}
 
       <section className="popup-controls" aria-label="Site controls">
@@ -278,7 +420,7 @@ export default function App() {
           className="popup-toggle"
           onClick={() => void toggleSetting('enabledX')}
         >
-          <span className="popup-toggle-label">Show on X</span>
+          <span className="popup-toggle-label">Show rings on X</span>
           <span className="popup-switch" aria-hidden="true">
             <span className="popup-switch-thumb" />
           </span>
@@ -291,7 +433,7 @@ export default function App() {
           className="popup-toggle"
           onClick={() => void toggleSetting('enabledLinkedIn')}
         >
-          <span className="popup-toggle-label">Show on LinkedIn</span>
+          <span className="popup-toggle-label">Show rings on LinkedIn</span>
           <span className="popup-switch" aria-hidden="true">
             <span className="popup-switch-thumb" />
           </span>
@@ -304,7 +446,7 @@ export default function App() {
           className="popup-toggle"
           onClick={() => void toggleSetting('enabledBluesky')}
         >
-          <span className="popup-toggle-label">Show on Bluesky</span>
+          <span className="popup-toggle-label">Show rings on Bluesky</span>
           <span className="popup-switch" aria-hidden="true">
             <span className="popup-switch-thumb" />
           </span>
@@ -318,7 +460,7 @@ export default function App() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open index
+          opencred.ai
         </a>
         <a
           className="popup-footer-link"
@@ -326,7 +468,7 @@ export default function App() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Connect an agent
+          Send your agent
         </a>
       </footer>
     </div>
