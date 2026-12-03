@@ -1,8 +1,10 @@
 import { shouldShowInlineMark, type SurfaceTheme } from '../lib/score';
 import {
+  extractBlueskyHandleFromHref,
   extractLinkedInKeyFromHref,
   extractXHandleFromHref,
   LINKEDIN_ROOT_PATH_RE,
+  normalizeBlueskyHandle,
   type SubjectIndex,
 } from '../lib/subjects';
 import type { Platform, Subject } from '../lib/types';
@@ -26,6 +28,18 @@ const LINKEDIN_CARD_OR_HEADER_SELECTOR =
   'article, .feed-shared-update-v2, .update-components-actor, .update-components-actor__container, .feed-shared-actor, .pv-top-card, .org-top-card, [data-urn*="urn:li:activity"]';
 const LINKEDIN_POST_BODY_SELECTOR =
   'p, .update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text, .comments-comment-item__main-content, .comments-comment-entity__content';
+const BLUESKY_PROFILE_HEADER_SELECTOR = '[data-testid="profileHeaderDisplayName"]';
+const BLUESKY_PROFILE_HANDLE_SELECTOR = '[data-testid="profileHeaderHandle"]';
+const BLUESKY_ANCHOR_SELECTOR = 'a[href*="/profile/"]';
+const BLUESKY_POST_BODY_SELECTOR = '[data-testid="postText"]';
+const BLUESKY_NAV_SELECTOR = 'nav, [role="navigation"]';
+const BLUESKY_PROFILE_CARD_SELECTOR = '[data-testid^="profileCard-"]';
+const BLUESKY_ROW_STOP_SELECTOR =
+  'article, main, [data-testid^="feedItem"], [data-testid^="postThreadItem"], [data-testid^="profileCard-"]';
+const BLUESKY_HANDLE_MENTION_RE =
+  /@([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)/gi;
+const BLUESKY_HANDLE_MENTION_TEST_RE =
+  /@([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)/i;
 
 export function isOwnMarkNode(node: Node | null): boolean {
   let current: Node | null = node;
@@ -39,7 +53,7 @@ export function isOwnMarkNode(node: Node | null): boolean {
 export function detectPlatform(): Platform | null {
   if (import.meta.env.DEV) {
     const override = document.documentElement?.getAttribute('data-opencred-platform');
-    if (override === 'x' || override === 'linkedin') {
+    if (override === 'x' || override === 'linkedin' || override === 'bluesky') {
       return override;
     }
   }
@@ -50,6 +64,9 @@ export function detectPlatform(): Platform | null {
   }
   if (host === 'linkedin.com' || host.endsWith('.linkedin.com')) {
     return 'linkedin';
+  }
+  if (host === 'bsky.app' || host.endsWith('.bsky.app')) {
+    return 'bluesky';
   }
   return null;
 }
@@ -615,6 +632,267 @@ export function scanLinkedIn(
     }
 
     registerMounted(heading, pageSubject.slug, mark);
+    mountedCount += 1;
+  }
+
+  return mountedCount;
+}
+
+function resolveBlueskyProfileHeaderSubject(
+  header: Element,
+  index: SubjectIndex,
+  origin: string,
+): Subject | null {
+  const pathHandle = extractBlueskyHandleFromHref(window.location.pathname, origin);
+  if (pathHandle) {
+    const subject = index.byBlueskyHandle.get(pathHandle);
+    if (subject) return subject;
+  }
+
+  // Fallback for /profile/did:... URLs: scan profileHeaderHandle or nearby header text for @<domain-handle>.
+  const headerContainer =
+    header.closest('[data-testid="profileView"]') ??
+    header.parentElement?.parentElement ??
+    header.parentElement;
+  if (!headerContainer) return null;
+
+  const handleEl = headerContainer.querySelector(BLUESKY_PROFILE_HANDLE_SELECTOR);
+  if (handleEl) {
+    const candidate = normalizeBlueskyHandle(getVisibleText(handleEl));
+    if (candidate) {
+      const subject = index.byBlueskyHandle.get(candidate);
+      if (subject) return subject;
+    }
+  }
+
+  const text = getVisibleText(headerContainer);
+  for (const match of text.matchAll(BLUESKY_HANDLE_MENTION_RE)) {
+    const candidate = match[1]?.toLowerCase();
+    if (!candidate) continue;
+    const subject = index.byBlueskyHandle.get(candidate);
+    if (subject) return subject;
+  }
+
+  return null;
+}
+
+function findBlueskyFlexRow(
+  anchor: HTMLAnchorElement,
+): { row: Element; rowChild: Element } | null {
+  let current: Element = anchor;
+  for (let depth = 0; depth < 3; depth += 1) {
+    const parent = current.parentElement;
+    if (!parent || parent === document.body || parent.matches(BLUESKY_ROW_STOP_SELECTOR)) {
+      return null;
+    }
+    if (isFlexRow(window.getComputedStyle(parent))) {
+      return { row: parent, rowChild: current };
+    }
+    current = parent;
+  }
+  return null;
+}
+
+function isBlueskyBadgeSibling(el: Element | null): boolean {
+  if (!el || isOwnMarkNode(el)) return false;
+  if (el.matches('a') || el.querySelector('a[href]')) return false;
+  const hasSvg = el.tagName.toLowerCase() === 'svg' || el.querySelector('svg') !== null;
+  if (!hasSvg) return false;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (parent.closest('svg, .visually-hidden, .sr-only, [hidden]')) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      return node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  return walker.nextNode() === null;
+}
+
+function hasDisplayNameAnchorForHandle(
+  container: Element,
+  handle: string,
+  origin: string,
+  excludeAnchor: HTMLAnchorElement,
+  directChildrenOnly = false,
+): boolean {
+  const candidates = directChildrenOnly
+    ? Array.from(container.children).filter(
+        (child): child is HTMLAnchorElement =>
+          child.tagName.toLowerCase() === 'a' && child.hasAttribute('href'),
+      )
+    : Array.from(container.querySelectorAll<HTMLAnchorElement>(BLUESKY_ANCHOR_SELECTOR));
+
+  for (const other of candidates) {
+    if (other === excludeAnchor) continue;
+    const otherHref = other.getAttribute('href');
+    if (!otherHref) continue;
+    if (extractBlueskyHandleFromHref(otherHref, origin) !== handle) continue;
+    const otherText = getVisibleText(other);
+    if (otherText.length > 0 && !otherText.startsWith('@')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function rowHasOnlyHandle(row: Element, handle: string, origin: string): boolean {
+  const anchors = row.querySelectorAll<HTMLAnchorElement>(BLUESKY_ANCHOR_SELECTOR);
+  for (const other of anchors) {
+    if (getVisibleText(other).length === 0) continue;
+    const href = other.getAttribute('href');
+    if (!href) continue;
+    const otherHandle = extractBlueskyHandleFromHref(href, origin);
+    if (otherHandle && otherHandle !== handle) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function findBlueskyAnchorDisplayRow(anchor: HTMLAnchorElement): Element {
+  if (isFlexRow(window.getComputedStyle(anchor))) {
+    return anchor;
+  }
+  const textParent = findFirstDisplayNameTextParent(anchor);
+  if (!textParent) return anchor;
+
+  let current: Element | null = textParent;
+  while (current && current !== anchor && anchor.contains(current)) {
+    const text = getVisibleText(current);
+    if (BLUESKY_HANDLE_MENTION_TEST_RE.test(text)) {
+      break;
+    }
+    if (isFlexRow(window.getComputedStyle(current))) {
+      return current;
+    }
+    current = current.parentElement;
+  }
+  return anchor;
+}
+
+export function scanBluesky(
+  index: SubjectIndex,
+  surface: SurfaceTheme,
+  popover: PopoverController,
+  roots?: Iterable<Element>,
+): number {
+  const origin = window.location.origin.startsWith('http')
+    ? window.location.origin
+    : 'https://bsky.app';
+  let mountedCount = 0;
+
+  // 1. Profile header ([data-testid="profileHeaderDisplayName"]).
+  const headers = collectMatchingElements<Element>(BLUESKY_PROFILE_HEADER_SELECTOR, roots);
+  for (const header of headers) {
+    const resolved = resolveBlueskyProfileHeaderSubject(header, index, origin);
+    const subject = resolved && shouldShowInlineMark(resolved) ? resolved : null;
+
+    const existing = mountedState.get(header);
+    if (existing) {
+      if (subject && existing.slug === subject.slug && existing.mark.isConnected) {
+        continue;
+      }
+      clearMounted(header);
+    }
+
+    if (!subject) continue;
+
+    const mark = createInlineMark(subject, surface, popover, 'bluesky');
+    mark.style.margin = '0 0 0 6px';
+    mark.style.verticalAlign = '-1px';
+    header.appendChild(mark);
+    registerMounted(header, subject.slug, mark);
+    mountedCount += 1;
+  }
+
+  // 2. Feed posts, replies, quote posts, thread anchors, hover cards, and profile cards.
+  const anchors = collectMatchingElements<HTMLAnchorElement>(BLUESKY_ANCHOR_SELECTOR, roots);
+  for (const anchor of anchors) {
+    if (anchor.closest(BLUESKY_POST_BODY_SELECTOR)) continue;
+    if (anchor.closest(BLUESKY_NAV_SELECTOR)) continue;
+    if (anchor.closest(BLUESKY_PROFILE_HEADER_SELECTOR)) continue;
+
+    const visibleText = getVisibleText(anchor);
+    if (visibleText.length === 0) continue;
+
+    const href = anchor.getAttribute('href');
+    if (!href) continue;
+
+    const handle = extractBlueskyHandleFromHref(href, origin);
+    if (!handle) continue;
+
+    const subject = index.byBlueskyHandle.get(handle);
+    if (!subject) continue;
+
+    const flexRow = findBlueskyFlexRow(anchor);
+    const profileCard = anchor.closest(BLUESKY_PROFILE_CARD_SELECTOR);
+
+    // PostMeta renders display name and @handle as sibling links in the same row;
+    // skip the @handle link when a display-name link for the same handle is present.
+    if (visibleText.startsWith('@')) {
+      if (
+        (flexRow && hasDisplayNameAnchorForHandle(flexRow.row, handle, origin, anchor)) ||
+        (profileCard && hasDisplayNameAnchorForHandle(profileCard, handle, origin, anchor)) ||
+        (anchor.parentElement &&
+          hasDisplayNameAnchorForHandle(anchor.parentElement, handle, origin, anchor, true))
+      ) {
+        continue;
+      }
+    }
+
+    const scope =
+      profileCard ??
+      (flexRow && rowHasOnlyHandle(flexRow.row, handle, origin) ? flexRow.row : anchor);
+
+    if (!shouldShowInlineMark(subject)) {
+      clearMounted(scope);
+      continue;
+    }
+
+    const existing = mountedState.get(scope);
+    if (existing) {
+      if (existing.slug === subject.slug && existing.mark.isConnected) {
+        continue;
+      }
+      clearMounted(scope);
+    }
+
+    const mark = createInlineMark(subject, surface, popover, 'bluesky');
+
+    if (flexRow) {
+      // Mount outside <a> right after the display-name item and any inline ProfileBadges SVG sibling.
+      let insertAfter: Element = flexRow.rowChild;
+      while (isBlueskyBadgeSibling(insertAfter.nextElementSibling)) {
+        insertAfter = insertAfter.nextElementSibling as Element;
+      }
+      insertAfter.insertAdjacentElement('afterend', mark);
+      mark.style.margin = mark.nextElementSibling ? '0 2px 0 4px' : '0 0 0 4px';
+    } else {
+      const parent = anchor.parentElement;
+      const parentStyle = parent ? window.getComputedStyle(parent) : null;
+      const anchorStyle = window.getComputedStyle(anchor);
+      const canMountInlineOutside =
+        parent !== null &&
+        parentStyle !== null &&
+        !isFlexColumn(parentStyle) &&
+        (anchorStyle.display === 'inline' ||
+          anchorStyle.display === 'inline-block' ||
+          anchorStyle.display === 'inline-flex');
+
+      if (canMountInlineOutside) {
+        anchor.insertAdjacentElement('afterend', mark);
+        mark.style.margin = '0 0 0 4px';
+      } else {
+        const displayRow = findBlueskyAnchorDisplayRow(anchor);
+        displayRow.appendChild(mark);
+        mark.style.margin = '0 0 0 4px';
+      }
+    }
+
+    registerMounted(scope, subject.slug, mark);
     mountedCount += 1;
   }
 

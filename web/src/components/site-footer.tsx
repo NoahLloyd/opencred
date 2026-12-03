@@ -39,6 +39,12 @@ export function SiteFooter() {
             GitHub
           </a>
           <Link
+            href="/privacy"
+            className="transition-colors hover:text-[#F7F8F8]"
+          >
+            Privacy
+          </Link>
+          <Link
             href="/run.txt"
             className="font-mono text-[12px] transition-colors hover:text-[#F7F8F8]"
           >
