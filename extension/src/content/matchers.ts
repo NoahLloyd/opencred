@@ -1,0 +1,494 @@
+import type { SurfaceTheme } from '../lib/score';
+import {
+  extractLinkedInKeyFromHref,
+  extractXHandleFromHref,
+  LINKEDIN_ROOT_PATH_RE,
+  type SubjectIndex,
+} from '../lib/subjects';
+import type { Platform, Subject } from '../lib/types';
+import { createInlineMark } from './mark';
+import type { PopoverController } from './popover';
+
+interface MountedEntry {
+  slug: string;
+  mark: HTMLSpanElement;
+}
+
+let mountedState = new WeakMap<Element, MountedEntry>();
+const activeMarks = new Set<HTMLSpanElement>();
+const ownNodes = new WeakSet<Node>();
+
+const X_CONTAINER_SELECTOR =
+  '[data-testid="User-Name"], [data-testid="UserName"], [data-testid="HoverCard"]';
+const LINKEDIN_ANCHOR_SELECTOR = 'a[href*="/in/"], a[href*="/company/"]';
+const LINKEDIN_H1_SELECTOR = 'main h1, h1.text-heading-xlarge, .pv-top-card h1, .org-top-card h1';
+const LINKEDIN_CARD_OR_HEADER_SELECTOR =
+  'article, .feed-shared-update-v2, .update-components-actor, .update-components-actor__container, .feed-shared-actor, .pv-top-card, .org-top-card, [data-urn*="urn:li:activity"]';
+const LINKEDIN_POST_BODY_SELECTOR =
+  'p, .update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text, .comments-comment-item__main-content, .comments-comment-entity__content';
+
+export function isOwnMarkNode(node: Node | null): boolean {
+  let current: Node | null = node;
+  while (current) {
+    if (ownNodes.has(current)) return true;
+    current = current.parentNode;
+  }
+  return false;
+}
+
+export function detectPlatform(): Platform | null {
+  if (import.meta.env.DEV) {
+    const override = document.documentElement?.getAttribute('data-opencred-platform');
+    if (override === 'x' || override === 'linkedin') {
+      return override;
+    }
+  }
+
+  const host = window.location.hostname.toLowerCase();
+  if (host === 'x.com' || host.endsWith('.x.com') || host === 'twitter.com' || host.endsWith('.twitter.com')) {
+    return 'x';
+  }
+  if (host === 'linkedin.com' || host.endsWith('.linkedin.com')) {
+    return 'linkedin';
+  }
+  return null;
+}
+
+function getVisibleText(root: Element): string {
+  const parts: string[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (isOwnMarkNode(parent)) return NodeFilter.FILTER_REJECT;
+      if (parent.closest('.visually-hidden, .sr-only, [hidden]')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let current = walker.nextNode();
+  while (current) {
+    const text = current.textContent?.trim();
+    if (text) parts.push(text);
+    current = walker.nextNode();
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function findDirectTextContainer(el: Element): Element | null {
+  const ariaHiddenSpan = el.querySelector('span[aria-hidden="true"]');
+  if (ariaHiddenSpan && getVisibleText(ariaHiddenSpan).length > 0) {
+    return ariaHiddenSpan;
+  }
+  const dirSpan = el.querySelector('span[dir="ltr"]');
+  if (dirSpan && getVisibleText(dirSpan).length > 0) {
+    return dirSpan;
+  }
+  return null;
+}
+
+function clearMounted(container: Element): void {
+  const prev = mountedState.get(container);
+  if (prev) {
+    prev.mark.remove();
+    activeMarks.delete(prev.mark);
+    mountedState.delete(container);
+  }
+}
+
+function registerMounted(container: Element, slug: string, mark: HTMLSpanElement): void {
+  mountedState.set(container, { slug, mark });
+  activeMarks.add(mark);
+  ownNodes.add(mark);
+}
+
+function collectMatchingElements<T extends Element>(
+  selector: string,
+  roots?: Iterable<Element>,
+): Set<T> {
+  const results = new Set<T>();
+  if (!roots) {
+    document.querySelectorAll<T>(selector).forEach((el) => results.add(el));
+    return results;
+  }
+
+  for (const root of roots) {
+    if (!root.isConnected || isOwnMarkNode(root)) continue;
+    if (root.matches(selector)) {
+      results.add(root as T);
+    }
+    const ancestor = root.closest<T>(selector);
+    if (ancestor) {
+      results.add(ancestor);
+    }
+    root.querySelectorAll<T>(selector).forEach((el) => results.add(el));
+  }
+  return results;
+}
+
+function resolveXSubject(
+  container: Element,
+  index: SubjectIndex,
+): { subject: Subject; anchor: HTMLAnchorElement | null } | null {
+  const anchors = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href]'));
+  const origin = window.location.origin.startsWith('http') ? window.location.origin : 'https://x.com';
+
+  let matchedSubject: Subject | null = null;
+  let displayAnchor: HTMLAnchorElement | null = null;
+
+  for (const anchor of anchors) {
+    const href = anchor.getAttribute('href');
+    if (!href) continue;
+    const handle = extractXHandleFromHref(href, origin);
+    if (!handle) continue;
+    const subject = index.byXHandle.get(handle);
+    if (!subject) continue;
+
+    matchedSubject = subject;
+    const text = getVisibleText(anchor);
+    if (text && !text.startsWith('@')) {
+      displayAnchor = anchor;
+      break;
+    }
+    if (!displayAnchor) {
+      displayAnchor = anchor;
+    }
+  }
+
+  if (matchedSubject) {
+    return { subject: matchedSubject, anchor: displayAnchor };
+  }
+
+  // Profile header [data-testid="UserName"] on X often renders plain spans without an anchor.
+  if (container.getAttribute('data-testid') === 'UserName') {
+    const pathHandle = extractXHandleFromHref(window.location.pathname, origin);
+    if (pathHandle) {
+      const subject = index.byXHandle.get(pathHandle);
+      if (subject) return { subject, anchor: null };
+    }
+    const text = getVisibleText(container);
+    const handleMatch = text.match(/@([A-Za-z0-9_]{1,15})/);
+    const matchedHandle = handleMatch?.[1];
+    if (matchedHandle) {
+      const subject = index.byXHandle.get(matchedHandle.toLowerCase());
+      if (subject) return { subject, anchor: null };
+    }
+  }
+
+  return null;
+}
+
+function isFlexRow(style: CSSStyleDeclaration): boolean {
+  return (
+    (style.display === 'flex' || style.display === 'inline-flex') &&
+    (style.flexDirection === 'row' || style.flexDirection === 'row-reverse')
+  );
+}
+
+function isFlexColumn(style: CSSStyleDeclaration): boolean {
+  return (
+    (style.display === 'flex' || style.display === 'inline-flex') &&
+    (style.flexDirection === 'column' || style.flexDirection === 'column-reverse')
+  );
+}
+
+function findXInlineMountTarget(anchor: HTMLAnchorElement, container: Element): Element {
+  let current: Element = anchor;
+  while (current.parentElement && container.contains(current.parentElement)) {
+    const parent = current.parentElement;
+    if (isFlexRow(window.getComputedStyle(parent))) {
+      return current;
+    }
+    if (parent === container) break;
+    current = parent;
+  }
+  return anchor;
+}
+
+function findFirstDisplayNameTextParent(container: Element): Element | null {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (isOwnMarkNode(parent)) return NodeFilter.FILTER_REJECT;
+      if (parent.closest('.visually-hidden, .sr-only, [hidden]')) return NodeFilter.FILTER_REJECT;
+      const text = node.textContent?.trim();
+      if (!text || text.startsWith('@')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const textNode = walker.nextNode();
+  return textNode?.parentElement ?? null;
+}
+
+function findXProfileNameRow(container: Element): Element {
+  const textParent = findFirstDisplayNameTextParent(container);
+  if (!textParent) {
+    return container.firstElementChild ?? container;
+  }
+
+  let bestFlexRow: Element | null = null;
+  let current: Element | null = textParent;
+  while (current && current !== container && container.contains(current)) {
+    const style = window.getComputedStyle(current);
+    const text = getVisibleText(current);
+    if (/(?:^|\s)@[A-Za-z0-9_]{1,15}\b/.test(text)) {
+      break;
+    }
+    if (isFlexRow(style) && style.justifyContent !== 'space-between') {
+      bestFlexRow = current;
+    }
+    current = current.parentElement;
+  }
+
+  return bestFlexRow ?? textParent;
+}
+
+function mountLinkedInMarkOutsideAnchor(
+  anchor: HTMLAnchorElement,
+  scope: Element,
+  mark: HTMLSpanElement,
+): boolean {
+  let mountTarget: Element = anchor;
+  while (
+    mountTarget.parentElement &&
+    mountTarget.parentElement !== scope &&
+    scope.contains(mountTarget.parentElement)
+  ) {
+    const parent = mountTarget.parentElement;
+    if (isFlexRow(window.getComputedStyle(parent))) {
+      break;
+    }
+    if (parent.children.length === 1 && !parent.matches('a')) {
+      mountTarget = parent;
+    } else {
+      break;
+    }
+  }
+
+  const parent = mountTarget.parentElement;
+  if (!parent) return false;
+
+  const parentStyle = window.getComputedStyle(parent);
+  const targetStyle = window.getComputedStyle(mountTarget);
+  const needsAbsoluteBesideTitle =
+    isFlexColumn(parentStyle) ||
+    (!isFlexRow(parentStyle) &&
+      targetStyle.display !== 'inline' &&
+      targetStyle.display !== 'inline-block' &&
+      targetStyle.display !== 'inline-flex');
+
+  mountTarget.insertAdjacentElement('afterend', mark);
+
+  if (needsAbsoluteBesideTitle) {
+    const titleEl = anchor.querySelector('.update-components-actor__title, .feed-shared-actor__title');
+    const nameEl = findDirectTextContainer(titleEl ?? anchor) ?? titleEl ?? anchor;
+
+    const measureRightEdge = (): { right: number; top: number; height: number } | null => {
+      if (titleEl) {
+        const titleStyle = window.getComputedStyle(titleEl);
+        if (titleStyle.display.startsWith('inline')) {
+          const rect = titleEl.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            return { right: rect.right, top: rect.top, height: rect.height };
+          }
+        } else {
+          let maxRight = -Infinity;
+          let bestRect: DOMRect | null = null;
+          for (const child of Array.from(titleEl.children)) {
+            if (child.classList.contains('visually-hidden') || child.classList.contains('sr-only')) {
+              continue;
+            }
+            const rect = child.getBoundingClientRect();
+            if (rect.width > 1 && rect.height > 1 && rect.right > maxRight) {
+              maxRight = rect.right;
+              bestRect = rect;
+            }
+          }
+          if (bestRect) {
+            return { right: maxRight, top: bestRect.top, height: bestRect.height };
+          }
+        }
+      }
+      const rect = nameEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      return { right: rect.right, top: rect.top, height: rect.height };
+    };
+
+    const positionMark = () => {
+      if (!mark.isConnected || !parent.isConnected) return;
+      const edge = measureRightEdge();
+      if (!edge) return;
+      if (window.getComputedStyle(parent).position === 'static') {
+        (parent as HTMLElement).style.position = 'relative';
+      }
+      const parentRect = parent.getBoundingClientRect();
+      const left = Math.round(edge.right - parentRect.left) + 4;
+      const top = Math.round(edge.top - parentRect.top + (edge.height - 14) / 2);
+      mark.style.position = 'absolute';
+      mark.style.left = `${left}px`;
+      mark.style.top = `${top}px`;
+      mark.style.marginLeft = '0';
+    };
+
+    positionMark();
+    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+      void document.fonts.ready.then(positionMark);
+    }
+  }
+
+  return true;
+}
+
+export function scanX(
+  index: SubjectIndex,
+  surface: SurfaceTheme,
+  popover: PopoverController,
+  roots?: Iterable<Element>,
+): number {
+  const containers = collectMatchingElements<Element>(X_CONTAINER_SELECTOR, roots);
+  let mountedCount = 0;
+
+  for (const container of containers) {
+    // Avoid processing a User-Name nested inside a HoverCard twice; let User-Name handle itself.
+    if (
+      container.getAttribute('data-testid') === 'HoverCard' &&
+      container.querySelector('[data-testid="User-Name"], [data-testid="UserName"]')
+    ) {
+      continue;
+    }
+
+    const resolved = resolveXSubject(container, index);
+    const existing = mountedState.get(container);
+    if (existing) {
+      if (resolved && existing.slug === resolved.subject.slug && existing.mark.isConnected) {
+        continue;
+      }
+      clearMounted(container);
+    }
+
+    if (!resolved) continue;
+
+    const { subject, anchor } = resolved;
+    const mark = createInlineMark(subject, surface, popover);
+
+    if (anchor && anchor.parentElement && container.contains(anchor.parentElement)) {
+      // Walk up past React Native Web flex-column wrappers to the direct child of a flex-row.
+      const mountTarget = findXInlineMountTarget(anchor, container);
+      mountTarget.insertAdjacentElement('afterend', mark);
+    } else {
+      const nameRow = findXProfileNameRow(container);
+      nameRow.appendChild(mark);
+    }
+
+    registerMounted(container, subject.slug, mark);
+    mountedCount += 1;
+  }
+
+  return mountedCount;
+}
+
+export function scanLinkedIn(
+  index: SubjectIndex,
+  surface: SurfaceTheme,
+  popover: PopoverController,
+  roots?: Iterable<Element>,
+): number {
+  const origin = window.location.origin.startsWith('http')
+    ? window.location.origin
+    : 'https://www.linkedin.com';
+  let mountedCount = 0;
+
+  // 1. Anchor-first discovery inside feed cards and profile headers.
+  const anchors = collectMatchingElements<HTMLAnchorElement>(LINKEDIN_ANCHOR_SELECTOR, roots);
+
+  for (const anchor of anchors) {
+    if (!anchor.closest(LINKEDIN_CARD_OR_HEADER_SELECTOR)) continue;
+    if (anchor.closest(LINKEDIN_POST_BODY_SELECTOR)) continue;
+
+    // Exclude avatar-only links with no visible text.
+    if (getVisibleText(anchor).length === 0) continue;
+
+    const href = anchor.getAttribute('href');
+    if (!href) continue;
+
+    const key = extractLinkedInKeyFromHref(href, origin);
+    if (!key) continue;
+
+    const subject = index.byLinkedInKey.get(key);
+    if (!subject) continue;
+
+    const actorScope =
+      anchor.closest('.update-components-actor__container, .update-components-actor, .feed-shared-actor') ??
+      anchor;
+
+    const existing = mountedState.get(actorScope);
+    if (existing) {
+      if (existing.slug === subject.slug && existing.mark.isConnected) {
+        continue;
+      }
+      clearMounted(actorScope);
+    }
+
+    const mark = createInlineMark(subject, surface, popover);
+    const mounted = mountLinkedInMarkOutsideAnchor(anchor, actorScope, mark);
+    if (!mounted) continue;
+
+    registerMounted(actorScope, subject.slug, mark);
+    mountedCount += 1;
+  }
+
+  // 2. Profile h1: match strictly against root /in/<slug> or /company/<slug> paths.
+  const pageKey = LINKEDIN_ROOT_PATH_RE.test(window.location.pathname)
+    ? extractLinkedInKeyFromHref(window.location.pathname, origin)
+    : null;
+  const pageSubject = pageKey ? index.byLinkedInKey.get(pageKey) ?? null : null;
+  const headings = collectMatchingElements<HTMLHeadingElement>(LINKEDIN_H1_SELECTOR, roots);
+
+  for (const heading of headings) {
+    const existing = mountedState.get(heading);
+    if (existing) {
+      if (pageSubject && existing.slug === pageSubject.slug && existing.mark.isConnected) {
+        continue;
+      }
+      clearMounted(heading);
+    }
+
+    if (!pageSubject) continue;
+
+    // Avoid double-mounting if an anchor wrapping or inside <h1> already mounted a mark.
+    const wrappingAnchor = heading.closest<HTMLAnchorElement>('a');
+    if (wrappingAnchor && mountedState.get(wrappingAnchor)?.mark.isConnected) {
+      continue;
+    }
+    const innerAnchors = heading.querySelectorAll<HTMLAnchorElement>('a');
+    let hasInnerMounted = false;
+    for (const inner of innerAnchors) {
+      if (mountedState.get(inner)?.mark.isConnected) {
+        hasInnerMounted = true;
+        break;
+      }
+    }
+    if (hasInnerMounted) continue;
+
+    const mark = createInlineMark(pageSubject, surface, popover);
+    if (wrappingAnchor) {
+      const scope = wrappingAnchor.parentElement ?? document.body;
+      if (!mountLinkedInMarkOutsideAnchor(wrappingAnchor, scope, mark)) {
+        continue;
+      }
+    } else {
+      heading.appendChild(mark);
+    }
+
+    registerMounted(heading, pageSubject.slug, mark);
+    mountedCount += 1;
+  }
+
+  return mountedCount;
+}
+
+export function removeAllMarks(): void {
+  activeMarks.forEach((mark) => mark.remove());
+  activeMarks.clear();
+  mountedState = new WeakMap<Element, MountedEntry>();
+}

@@ -5,7 +5,9 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
     name: 'opencred',
+    version: '0.1.0',
     description: 'Public track records, verified by open agents.',
+    permissions: ['storage'],
     host_permissions: ['https://opencred.ai/*'],
   },
 });

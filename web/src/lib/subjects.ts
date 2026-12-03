@@ -1,0 +1,291 @@
+import rawSubjects from "@/data/subjects.json";
+
+export type SubjectGroup = "ai" | "tech" | "commentators" | "finance" | "orgs";
+export type SubScoreKey = "factual" | "prediction" | "promise" | "guidance";
+export type ClaimType = "prediction" | "promise" | "factual";
+export type ClaimOutcome =
+  | "true"
+  | "mostly_true"
+  | "mixed"
+  | "mostly_false"
+  | "false";
+export type StatusTone = "high" | "mid" | "low";
+
+export interface EvidenceItem {
+  title: string;
+  url: string;
+  published: string | null;
+}
+
+export interface Claim {
+  id: string;
+  type: ClaimType;
+  outcome: ClaimOutcome;
+  quote: string;
+  proposition: string;
+  said_on: string | null;
+  source_title: string;
+  source_url: string;
+  rationale: string;
+  resolution_criteria: string;
+  judges_disagree: boolean;
+  disagreement_note: string | null;
+  quote_verified: boolean;
+  evidence: EvidenceItem[];
+}
+
+export interface SubScore {
+  score: number;
+  interval_80: [number, number];
+  n_resolved: number;
+  confidence: string;
+}
+
+export interface Subject {
+  id: string;
+  slug: string;
+  name: string;
+  kind: string;
+  role: string;
+  group: SubjectGroup;
+  description: string;
+  avatar: string | null;
+  x_handle: string | null;
+  linkedin_slug: string | null;
+  score: number;
+  interval_80: [number, number];
+  confidence: string;
+  n_resolved: number;
+  n_total_claims: number;
+  sub_scores: Partial<Record<SubScoreKey, SubScore>>;
+  report_id: string;
+  generated_at: string;
+  etak_url: string;
+  claims: Claim[];
+}
+
+export interface SlimSubject {
+  id: string;
+  slug: string;
+  name: string;
+  role: string;
+  group: SubjectGroup;
+  avatar: string | null;
+  x_handle: string | null;
+  score: number;
+  interval_80: [number, number];
+  confidence: string;
+  n_resolved: number;
+  sub_scores: Partial<Record<SubScoreKey, SubScore>>;
+}
+
+const subjects = (rawSubjects as Subject[])
+  .slice()
+  .sort((a, b) => b.score - a.score);
+
+const bySlug = new Map<string, Subject>();
+const byHandle = new Map<string, Subject>();
+
+for (const subject of subjects) {
+  bySlug.set(subject.slug.toLowerCase(), subject);
+  if (subject.x_handle) {
+    byHandle.set(subject.x_handle.toLowerCase(), subject);
+  }
+  if (subject.linkedin_slug) {
+    byHandle.set(subject.linkedin_slug.toLowerCase(), subject);
+  }
+}
+
+export function getAllSubjects(): Subject[] {
+  return subjects;
+}
+
+export function getSlimSubjects(): SlimSubject[] {
+  return subjects.map((s) => ({
+    id: s.id,
+    slug: s.slug,
+    name: s.name,
+    role: s.role,
+    group: s.group,
+    avatar: s.avatar,
+    x_handle: s.x_handle,
+    score: s.score,
+    interval_80: s.interval_80,
+    confidence: s.confidence,
+    n_resolved: s.n_resolved,
+    sub_scores: s.sub_scores,
+  }));
+}
+
+export function getSubjectBySlug(slug: string): Subject | undefined {
+  return bySlug.get(slug.toLowerCase());
+}
+
+export function resolveSubjectParam(
+  rawParam: string
+): { subject: Subject; isAlias: boolean } | null {
+  const cleaned = decodeURIComponent(rawParam).trim().replace(/^@/, "").toLowerCase();
+  if (!cleaned) return null;
+
+  const exact = bySlug.get(cleaned);
+  if (exact) {
+    return { subject: exact, isAlias: rawParam !== exact.slug };
+  }
+
+  const aliased = byHandle.get(cleaned);
+  if (aliased) {
+    return { subject: aliased, isAlias: true };
+  }
+
+  return null;
+}
+
+export function getScoreTone(score: number): StatusTone {
+  if (score >= 75) return "high";
+  if (score >= 65) return "mid";
+  return "low";
+}
+
+export function getOutcomeTone(outcome: ClaimOutcome): StatusTone {
+  if (outcome === "true" || outcome === "mostly_true") return "high";
+  if (outcome === "mixed") return "mid";
+  return "low";
+}
+
+export const TONE_HEX: Record<StatusTone, string> = {
+  high: "#34D399",
+  mid: "#E4E4E7",
+  low: "#F59E0B",
+};
+
+export const TONE_TEXT_CLASS: Record<StatusTone, string> = {
+  high: "text-[#34D399]",
+  mid: "text-[#E4E4E7]",
+  low: "text-[#F59E0B]",
+};
+
+export const TONE_BG_CLASS: Record<StatusTone, string> = {
+  high: "bg-[#34D399]",
+  mid: "bg-[#E4E4E7]",
+  low: "bg-[#F59E0B]",
+};
+
+export function formatScore(score: number): string {
+  return score.toFixed(1);
+}
+
+export function formatOutcomeLabel(outcome: ClaimOutcome): string {
+  switch (outcome) {
+    case "true":
+      return "Confirmed";
+    case "mostly_true":
+      return "Mostly true";
+    case "mixed":
+      return "Mixed";
+    case "mostly_false":
+      return "Mostly false";
+    case "false":
+      return "False";
+  }
+}
+
+export function formatClaimType(type: ClaimType): string {
+  switch (type) {
+    case "prediction":
+      return "Prediction";
+    case "promise":
+      return "Promise";
+    case "factual":
+      return "Factual";
+  }
+}
+
+export function formatYear(saidOn: string | null): string {
+  if (!saidOn) return "";
+  const match = saidOn.match(/\d{4}/);
+  return match ? match[0] : saidOn;
+}
+
+export function formatSourceDomain(url: string | null | undefined): string {
+  if (!url) return "";
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export function formatShortDate(dateStr: string | null): string {
+  if (!dateStr) return "";
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return dateStr;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  const month = months[monthIdx];
+  if (!month) return dateStr;
+  return `${month} ${day}, ${year}`;
+}
+
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+export const SUB_SCORE_ORDER: { key: SubScoreKey; label: string }[] = [
+  { key: "factual", label: "Factual" },
+  { key: "prediction", label: "Predictions" },
+  { key: "promise", label: "Promises" },
+  { key: "guidance", label: "Guidance" },
+];
+
+export function getOrderedSubScores(
+  subScores: Partial<Record<SubScoreKey, SubScore>>
+): { key: SubScoreKey; label: string; data: SubScore }[] {
+  const result: { key: SubScoreKey; label: string; data: SubScore }[] = [];
+  for (const item of SUB_SCORE_ORDER) {
+    const data = subScores[item.key];
+    if (data) {
+      result.push({ key: item.key, label: item.label, data });
+    }
+  }
+  return result;
+}
+
+export function pickFeaturedClaim(subject: Subject): Claim | undefined {
+  // Pick a crisp, self-contained proposition distinct from home page X preview posts
+  const preferredBySlug: Record<string, string> = {
+    "dario-amodei": "c_4e404ff97d27",
+    "elon-musk": "c_bffe90f2ab15",
+    "gary-marcus": "c_4eeff44d9f40",
+    "sam-altman": "c_40c3f94b025c",
+  };
+  const preferredId = preferredBySlug[subject.slug];
+  if (preferredId) {
+    const match = subject.claims.find((c) => c.id === preferredId);
+    if (match) return match;
+  }
+  const cleanProp = subject.claims.find(
+    (c) =>
+      c.proposition &&
+      c.proposition.length >= 36 &&
+      c.proposition.length <= 130 &&
+      c.quote_verified
+  );
+  return cleanProp ?? subject.claims[0];
+}

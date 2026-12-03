@@ -1,0 +1,210 @@
+import type { Claim, SubScoreKey, SubScores } from './types';
+
+export type SurfaceTheme = 'dark' | 'light';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export const COLORS = {
+  good: '#22C55E',
+  goodLightText: '#15803D',
+  neutralDark: '#D4D4D8',
+  neutralLight: '#71717A',
+  low: '#F59E0B',
+  lowLightText: '#B45309',
+} as const;
+
+export const SUB_SCORE_ORDER: Array<{ key: SubScoreKey; label: string }> = [
+  { key: 'factual', label: 'Factual' },
+  { key: 'prediction', label: 'Predictions' },
+  { key: 'promise', label: 'Promises' },
+  { key: 'guidance', label: 'Guidance' },
+];
+
+export function scoreColor(score: number, surface: SurfaceTheme = 'dark'): string {
+  if (score >= 75) return COLORS.good;
+  if (score >= 65) return surface === 'dark' ? COLORS.neutralDark : COLORS.neutralLight;
+  return COLORS.low;
+}
+
+export function outcomeMeta(
+  outcome: string,
+  surface: SurfaceTheme = 'dark',
+): { label: string; dotColor: string; textColor: string } {
+  const isLight = surface === 'light';
+  switch (outcome) {
+    case 'true':
+      return {
+        label: 'True',
+        dotColor: COLORS.good,
+        textColor: isLight ? COLORS.goodLightText : COLORS.good,
+      };
+    case 'mostly_true':
+      return {
+        label: 'Mostly true',
+        dotColor: COLORS.good,
+        textColor: isLight ? COLORS.goodLightText : COLORS.good,
+      };
+    case 'mixed':
+      return {
+        label: 'Mixed',
+        dotColor: isLight ? COLORS.neutralLight : '#A1A1AF',
+        textColor: isLight ? '#475569' : '#A1A1AF',
+      };
+    case 'mostly_false':
+      return {
+        label: 'Mostly false',
+        dotColor: COLORS.low,
+        textColor: isLight ? COLORS.lowLightText : COLORS.low,
+      };
+    case 'false':
+      return {
+        label: 'False',
+        dotColor: COLORS.low,
+        textColor: isLight ? COLORS.lowLightText : COLORS.low,
+      };
+    default:
+      return {
+        label: 'Mixed',
+        dotColor: isLight ? COLORS.neutralLight : '#A1A1AF',
+        textColor: isLight ? '#475569' : '#A1A1AF',
+      };
+  }
+}
+
+/**
+ * Clockwise pie wedge inside the r=3.5 inner circle of the 14x14 StageMark,
+ * starting at 12 o'clock.
+ */
+export function pieWedgePath(share: number): string {
+  const clamped = Math.max(0, Math.min(1, share));
+  if (clamped <= 0 || clamped >= 1) return '';
+  const angle = clamped * 2 * Math.PI;
+  const x = round2(7 + 3.5 * Math.sin(angle));
+  const y = round2(7 - 3.5 * Math.cos(angle));
+  return `M7 7V3.5A3.5 3.5 0 ${clamped > 0.5 ? 1 : 0} 1 ${x} ${y}Z`;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function createStageMarkSvg(
+  score: number,
+  size: number,
+  surface: SurfaceTheme = 'dark',
+): SVGSVGElement {
+  const color = scoreColor(score, surface);
+  const share = Math.max(0, Math.min(1, score / 100));
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 14 14');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.display = 'block';
+  svg.style.flexShrink = '0';
+
+  const ring = document.createElementNS(SVG_NS, 'circle');
+  ring.setAttribute('cx', '7');
+  ring.setAttribute('cy', '7');
+  ring.setAttribute('r', '5.5');
+  ring.setAttribute('fill', 'none');
+  ring.setAttribute('stroke', color);
+  ring.setAttribute('stroke-width', '1.5');
+  svg.appendChild(ring);
+
+  if (share >= 0.995) {
+    const full = document.createElementNS(SVG_NS, 'circle');
+    full.setAttribute('cx', '7');
+    full.setAttribute('cy', '7');
+    full.setAttribute('r', '3.5');
+    full.setAttribute('fill', color);
+    full.setAttribute('stroke', 'none');
+    svg.appendChild(full);
+  } else if (share > 0.005) {
+    const wedge = document.createElementNS(SVG_NS, 'path');
+    wedge.setAttribute('d', pieWedgePath(share));
+    wedge.setAttribute('fill', color);
+    wedge.setAttribute('stroke', 'none');
+    svg.appendChild(wedge);
+  }
+
+  return svg;
+}
+
+export function filledSegmentCount(score: number, total = 10): number {
+  const clamped = Math.max(0, Math.min(100, score));
+  const raw = total === 10 ? clamped / 10 : (clamped / 100) * total;
+  return Math.max(0, Math.min(total, Math.round(raw)));
+}
+
+export function orderedSubScores(
+  subScores: SubScores | undefined,
+): Array<{ key: SubScoreKey; label: string; value: number }> {
+  if (!subScores || typeof subScores !== 'object') return [];
+  const items: Array<{ key: SubScoreKey; label: string; value: number }> = [];
+  for (const entry of SUB_SCORE_ORDER) {
+    const val = subScores[entry.key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      items.push({ key: entry.key, label: entry.label, value: val });
+    }
+  }
+  return items;
+}
+
+export function formatScore(score: number): string {
+  return score.toFixed(1);
+}
+
+export function formatClaimCount(count: number): string {
+  const safe = Math.max(0, Math.round(count));
+  return `${safe} ${safe === 1 ? 'claim' : 'claims'}`;
+}
+
+export function shortenText(raw: string, maxChars = 165): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const sliced = clean.slice(0, maxChars - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const cut = lastSpace > maxChars * 0.6 ? sliced.slice(0, lastSpace) : sliced;
+  return `${cut.replace(/[,;:\-\s]+$/, '')}...`;
+}
+
+export function formatClaimSource(claim: Claim): string {
+  const yearMatch = claim.said_on?.match(/\d{4}/);
+  const year = yearMatch ? yearMatch[0] : '';
+  let host = '';
+  if (claim.source_url) {
+    try {
+      host = new URL(claim.source_url).hostname.replace(/^www\./, '');
+    } catch {
+      host = '';
+    }
+  }
+  if (host && year) return `${host}, ${year}`;
+  if (host) return host;
+  if (year) return year;
+  return '';
+}
+
+export function detectHostSurface(): SurfaceTheme {
+  try {
+    const candidates = [document.body, document.documentElement];
+    for (const el of candidates) {
+      if (!el) continue;
+      const bg = window.getComputedStyle(el).backgroundColor;
+      const match = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!match) continue;
+      const alpha = match[4] !== undefined ? parseFloat(match[4]) : 1;
+      if (alpha === 0) continue;
+      const r = Number(match[1]);
+      const g = Number(match[2]);
+      const b = Number(match[3]);
+      const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      return luminance < 0.5 ? 'dark' : 'light';
+    }
+  } catch {
+    // Fallback below.
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}

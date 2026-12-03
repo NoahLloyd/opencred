@@ -1,0 +1,106 @@
+import { createStageMarkSvg, formatScore, type SurfaceTheme } from '../lib/score';
+import type { Subject } from '../lib/types';
+import type { PopoverController } from './popover';
+
+const MARK_SIZE = 14;
+
+export function createInlineMark(
+  subject: Subject,
+  surface: SurfaceTheme,
+  popover: PopoverController,
+): HTMLSpanElement {
+  const host = document.createElement('span');
+  host.style.display = 'inline-flex';
+  host.style.alignItems = 'center';
+  host.style.justifyContent = 'center';
+  host.style.verticalAlign = 'middle';
+  host.style.marginLeft = '4px';
+  host.style.flexShrink = '0';
+  host.style.lineHeight = '0';
+  host.style.width = `${MARK_SIZE}px`;
+  host.style.height = `${MARK_SIZE}px`;
+
+  const shadow = host.attachShadow({ mode: 'closed', delegatesFocus: true });
+  const hoverRing = surface === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.09)';
+  const focusRing = surface === 'dark' ? 'rgba(255, 255, 255, 0.36)' : 'rgba(15, 23, 42, 0.32)';
+
+  const style = document.createElement('style');
+  style.textContent = `
+    :host {
+      all: initial;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      line-height: 0;
+      flex-shrink: 0;
+    }
+    button {
+      all: unset;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: ${MARK_SIZE}px;
+      height: ${MARK_SIZE}px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms ease;
+    }
+    button:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 0 3px ${hoverRing};
+    }
+    button:focus-visible {
+      box-shadow: 0 0 0 2px ${focusRing};
+    }
+  `;
+  shadow.appendChild(style);
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-label', `${subject.name}, opencred score ${formatScore(subject.score)}`);
+  button.appendChild(createStageMarkSvg(subject.score, MARK_SIZE, surface));
+  shadow.appendChild(button);
+
+  const stopBubble = (event: Event) => {
+    event.stopPropagation();
+  };
+
+  const stopHostNav = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  host.addEventListener('mouseenter', () => {
+    popover.onTriggerEnter(host, subject, surface);
+  });
+  host.addEventListener('mouseleave', () => {
+    popover.onTriggerLeave(host);
+  });
+
+  button.addEventListener('focus', () => {
+    popover.onTriggerFocus(host, subject, surface);
+  });
+  button.addEventListener('blur', () => {
+    popover.onTriggerBlur(host);
+  });
+  button.addEventListener('keydown', (event) => {
+    popover.onTriggerKeyDown(host, event);
+  });
+
+  button.addEventListener('pointerdown', stopBubble);
+  button.addEventListener('mousedown', stopBubble);
+  button.addEventListener('mouseup', stopBubble);
+  button.addEventListener('click', (event) => {
+    stopHostNav(event);
+    popover.onTriggerClick(host, subject, surface);
+  });
+
+  host.addEventListener('pointerdown', stopBubble);
+  host.addEventListener('mousedown', stopBubble);
+  host.addEventListener('mouseup', stopBubble);
+  host.addEventListener('click', stopHostNav);
+
+  return host;
+}

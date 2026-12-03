@@ -1,0 +1,1584 @@
+[
+  {
+    "slug": "jeff-bezos",
+    "name": "Jeff Bezos",
+    "role": "Executive Chair, Amazon",
+    "x_handle": "JeffBezos",
+    "linkedin_slug": null,
+    "score": 83.8,
+    "n_resolved": 90,
+    "sub_scores": {
+      "factual": 83.8
+    },
+    "claims": [
+      {
+        "id": "c_fdb2b72cf22a",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Some e-commerce businesses will fail in 2001.",
+        "quote": "Some e-commerce businesses will go in 2001, but we\u2019re in this for the long run.",
+        "said_on": "2001-04-02",
+        "source_title": "TBT 2001: Jeff Bezos Shares His Cyberspace Odyssey With TWICE",
+        "source_url": "https://www.twice.com/retailing/bezos-long-strange-trip-down-amazon-6429",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_86b35392e470",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Amazon.com plans to add music to its product offering.",
+        "quote": "We are planning to add music to our product offering, and over time we believe that other products may be prudent investments.",
+        "said_on": "1998",
+        "source_title": "2020 Letter to Shareholders",
+        "source_url": "https://www.aboutamazon.com/news/company-news/2020-letter-to-shareholders",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_8e50f889bc48",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Amazon aims to reach 100% renewable energy by 2025, five years ahead of its initial 2030 target.",
+        "quote": "Amazon is making progress toward our own goal of 100% renewable energy by 2025, five years ahead of our initial 2030 target.",
+        "said_on": "2021-04-15",
+        "source_title": "2020 Letter to Shareholders",
+        "source_url": "https://www.aboutamazon.com/news/company-news/2020-letter-to-shareholders",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "daniela-amodei",
+    "name": "Daniela Amodei",
+    "role": "President, Anthropic",
+    "x_handle": "DanielaAmodei",
+    "linkedin_slug": "daniela-amodei-049b9537",
+    "score": 82.8,
+    "n_resolved": 86,
+    "sub_scores": {
+      "factual": 82.8
+    },
+    "claims": [
+      {
+        "id": "c_8af95caa8ce6",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Anthropic is open about the fact that its models sometimes make things up.",
+        "quote": "We are very open about the fact that the models make things up sometimes.",
+        "said_on": "2026",
+        "source_title": "Daniela Amodei Says Curiosity Is Underrated",
+        "source_url": "https://www.gsb.stanford.edu/insights/daniela-amodei-says-curiosity-underrated",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_6e64fd129ab9",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Claude-built dashboards for an International Rescue Committee team in Burkina Faso flagged a spike of 25,000 pneumonia cases.",
+        "quote": "Those dashboards flagged a spike of 25,000 pneumonia cases, so the team can anticipate and plan for future surges.",
+        "said_on": "2026-10-21",
+        "source_title": "Anthropic 2026 Public Benefit Report: Taking stock of our progress (foreword by Daniela Amodei)",
+        "source_url": "https://www-cdn.anthropic.com/a9ceec76a54d28d27affffcdab6faf7c142cd587.pdf",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_625f71862182",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Daniela Amodei joined the startup Stripe when it had about 40 people.",
+        "quote": "I started at this tech startup called Stripe. It was about 40 people when I joined",
+        "said_on": "2022",
+        "source_title": "Podcast Transcript: Daniela and Dario Amodei on Anthropic",
+        "source_url": "https://www.lesswrong.com/posts/vLp5wvSzZXWzEEZJh/podcast-transcript-daniela-and-dario-amodei-on-anthropic",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "satya-nadella",
+    "name": "Satya Nadella",
+    "role": "CEO, Microsoft",
+    "x_handle": "satyanadella",
+    "linkedin_slug": "satyanadella",
+    "score": 81.7,
+    "n_resolved": 94,
+    "sub_scores": {
+      "factual": 82.7,
+      "promise": 77.4
+    },
+    "claims": [
+      {
+        "id": "c_bda964f8a65a",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Microsoft is bringing Microsoft Teams Rooms to Cisco meeting room devices.",
+        "quote": "We\u2019re bringing Teams Rooms to Cisco meeting room devices, as we work to connect people across the hybrid workplace.",
+        "said_on": "2022-10-12",
+        "source_title": "Post by @satyanadella on X, 2022-10-12",
+        "source_url": "https://x.com/satyanadella/status/1580296339128057856",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_20b0a52d30a8",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "In two years' time (by 2022) more work will be done in public or hybrid cloud than now.",
+        "quote": "The answer is more, just because it is more efficient.",
+        "said_on": "2020-04-30",
+        "source_title": "Microsoft's having 'a good war' as COVID-19 fuels 2 years of digital transformation in 2 months",
+        "source_url": "https://diginomica.com/microsofts-having-good-war-so-far-covid-19-fuels-2-years-worth-digital-transformation-2-months",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_6c47907841b4",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "ChatGPT will soon be available in Microsoft's Azure OpenAI Service, which is now generally available.",
+        "quote": "ChatGPT is coming soon to the Azure OpenAI Service, which is now generally available, as we help customers apply the world\u2019s most advanced AI models to their own business imperatives.",
+        "said_on": "2023-01-17",
+        "source_title": "Post by @satyanadella on X, 2023-01-17",
+        "source_url": "https://x.com/satyanadella/status/1615156218838003712",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "warren-buffett",
+    "name": "Warren Buffett",
+    "role": "Chair, Berkshire Hathaway",
+    "x_handle": "WarrenBuffett",
+    "linkedin_slug": null,
+    "score": 81.6,
+    "n_resolved": 77,
+    "sub_scores": {
+      "factual": 85.0,
+      "prediction": 77.8,
+      "promise": 71.9
+    },
+    "claims": [
+      {
+        "id": "c_b02e85eee3a8",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Berkshire's results from its bread-and-butter insurance lines will deteriorate in 2007, though Buffett said he thought they would remain satisfactory.",
+        "quote": "In 2007, our results from the bread-and-butter lines of insurance will deteriorate, though I think they will remain satisfactory.",
+        "said_on": "2007",
+        "source_title": "Berkshire Hathaway 2006 Letter to Shareholders",
+        "source_url": "https://www.berkshirehathaway.com/letters/2006ltr.pdf",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_dfa364c16a44",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Buffett said he did not think the expiring tax cuts would end up being extended for no one, i.e. he expected some to be extended.",
+        "quote": "I don\u2019t think they\u2019ll end up being passed for no one.",
+        "said_on": "2010-09-23",
+        "source_title": "CNBC Transcript: Becky Quick speaks with Warren Buffett",
+        "source_url": "https://www.cnbc.com/2010/09/23/cnbc-transcript-cnbc-exclusive-cnbcs-becky-quick-speaks-with-warren-buffett-chairman-ceo-of-berkshire-hathaway-today-on-squawk-box.html",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_9c4e2cad62c7",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Greg Abel will become Berkshire Hathaway's chief executive at the end of 2025.",
+        "quote": "Greg Abel will become the boss at yearend.",
+        "said_on": "2025-11-10",
+        "source_title": "Berkshire news release Nov 10, 2025 (Thanksgiving letter)",
+        "source_url": "https://www.berkshirehathaway.com/news/nov1025.pdf",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "rodney-brooks",
+    "name": "Rodney Brooks",
+    "role": "Roboticist, MIT Emeritus",
+    "x_handle": "rodneyabrooks",
+    "linkedin_slug": "rodney-brooks-38a627",
+    "score": 81.3,
+    "n_resolved": 87,
+    "sub_scores": {
+      "factual": 82.8,
+      "prediction": 66.7
+    },
+    "claims": [
+      {
+        "id": "c_02baf92fca64",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "If US electric vehicle sales keep growing at 68% per year, electric cars would be 28% of new US car sales in 2025.",
+        "quote": "If electric sales continue to grow at 68% per year then 2025 would hit 28% of new cars in the US being electric.",
+        "said_on": "2023-01-01",
+        "source_title": "Predictions Scorecard, 2023 January 01",
+        "source_url": "https://rodneybrooks.com/predictions-scorecard-2023-january-01/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_19025d9020a8",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Starting in 2015, Rethink Robotics will provide APIs allowing developers to improve Baxter.",
+        "quote": "Non, mais \u00e0 partir de l\u2019ann\u00e9e prochaine, nous aurons des API qui permettront aux d\u00e9veloppeurs d\u2019am\u00e9liorer Baxter.",
+        "said_on": "2014-12-16",
+        "source_title": "Interview de Rodney Brooks \u00e0 Paris : Robots collaboratifs, Rethink Robotics et Baxter",
+        "source_url": "https://shyrobotics.com/2014/12/16/interview-de-rodney-brooks-paris-robots-collaboratifs-rethink-robotics-et-baxter/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_cd7c88fd13d1",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Two paying customers will not go on a loop around the Moon on a Falcon Heavy in the 4th quarter of 2018.",
+        "quote": "The most recent prediction has been 4th quarter 2018. That is not going to happen.",
+        "said_on": "2018-01-01",
+        "source_title": "My Dated Predictions",
+        "source_url": "https://rodneybrooks.com/my-dated-predictions/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "mark-zuckerberg",
+    "name": "Mark Zuckerberg",
+    "role": "CEO, Meta",
+    "x_handle": "finkd",
+    "linkedin_slug": null,
+    "score": 81.3,
+    "n_resolved": 86,
+    "sub_scores": {
+      "factual": 80.4,
+      "promise": 85.0
+    },
+    "claims": [
+      {
+        "id": "c_9d661e4a1568",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Meta has a roadmap of new Llama releases bringing multimodality, more multilinguality and bigger context windows.",
+        "quote": "We have a roadmap of new releases coming that are going to bring multimodality, more multi-linguality, and bigger context windows as well.",
+        "said_on": "2024-04-18",
+        "source_title": "Mark Zuckerberg - Llama 3, Open Sourcing $10b Models, & Caesar Augustus",
+        "source_url": "https://www.dwarkesh.com/p/mark-zuckerberg",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_acfb8f6a224f",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Zuckerberg said he thinks Quest 3 is going to be the first mixed reality device that millions of people get.",
+        "quote": "I think Quest 3 is going to be the first device like this that millions of people are going to get that\u2019s mixed reality.",
+        "said_on": "2023-09-28",
+        "source_title": "Transcript for Mark Zuckerberg: First Interview in the Metaverse",
+        "source_url": "https://lexfridman.com/mark-zuckerberg-3-transcript/",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_7d9cb3287914",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "When Mark Zuckerberg went to college, he planned to major in classics.",
+        "quote": "I actually thought that when I went to college, my plan was to be a classics major.",
+        "said_on": "2022-03-24",
+        "source_title": "The Tim Ferriss Show #582: Mark Zuckerberg transcript",
+        "source_url": "https://tim.blog/2022/03/24/mark-zuckerberg-transcript/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "sam-altman",
+    "name": "Sam Altman",
+    "role": "CEO, OpenAI",
+    "x_handle": "sama",
+    "linkedin_slug": "sam-altman-02685360",
+    "score": 81.2,
+    "n_resolved": 87,
+    "sub_scores": {
+      "factual": 82.7,
+      "prediction": 69.4,
+      "promise": 69.4
+    },
+    "claims": [
+      {
+        "id": "c_747b05512d73",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "OpenAI will release an amazing new model in 2024.",
+        "quote": "We will release an amazing new model this year. I don't know what we'll call it.",
+        "said_on": "2024-03-18",
+        "source_title": "Transcript for Sam Altman: OpenAI, GPT-5, Sora, Board Saga, Elon Musk, Ilya, Power & AGI",
+        "source_url": "https://lexfridman.com/sam-altman-2-transcript/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_49d4d81bfd92",
+        "type": "promise",
+        "outcome": "mostly_true",
+        "proposition": "OpenAI will discuss in more detail, later in 2023, independent audits of AI systems before release.",
+        "quote": "We think it\u2019s important that efforts like ours submit to independent audits before releasing new systems; we will talk about this in more detail later this year.",
+        "said_on": "2023-02-24",
+        "source_title": "Sam Altman: \"Planning for AGI and beyond\"",
+        "source_url": "https://www.lesswrong.com/posts/zRn6aQyD8uhAN7qCc/sam-altman-planning-for-agi-and-beyond",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_1864d4035fa5",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "OpenAI's Charter includes a clause about assisting other organizations to advance safety instead of racing with them in late-stage AGI development.",
+        "quote": "We have a clause in our Charter about assisting other organizations to advance safety instead of racing with them in late-stage AGI development.",
+        "said_on": "2023-02-24",
+        "source_title": "Sam Altman: \"Planning for AGI and beyond\"",
+        "source_url": "https://www.lesswrong.com/posts/zRn6aQyD8uhAN7qCc/sam-altman-planning-for-agi-and-beyond",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "demis-hassabis",
+    "name": "Demis Hassabis",
+    "role": "CEO, Google DeepMind",
+    "x_handle": "demishassabis",
+    "linkedin_slug": "demis-hassabis",
+    "score": 80.2,
+    "n_resolved": 84,
+    "sub_scores": {
+      "factual": 81.4,
+      "promise": 65.0
+    },
+    "claims": [
+      {
+        "id": "c_f052e2351f49",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Google DeepMind will start publishing its safety checks and capability-based safeguards, having already internal checks and balances.",
+        "quote": "Yes, we already have lots of internal checks and balances but we\u2019re going to start publishing.",
+        "said_on": "2024-02-28",
+        "source_title": "Demis Hassabis \u2014 Scaling, superhuman AIs, AlphaZero atop LLMs, AlphaFold",
+        "source_url": "https://www.dwarkesh.com/p/demis-hassabis",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_11b3a1435f00",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Asked whether it would be nuclear fusion, Demis Hassabis said he thinks fusion and solar are the two energy sources he would bet on.",
+        "quote": "I think fusion and solar are the two that I would bet on.",
+        "said_on": "2025-07-23",
+        "source_title": "Transcript for Demis Hassabis: Future of AI, Simulating Reality, Physics and Video Games (#475)",
+        "source_url": "https://lexfridman.com/demis-hassabis-2-transcript/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_025d23aab9c3",
+        "type": "promise",
+        "outcome": "mostly_true",
+        "proposition": "Google DeepMind is creating a new Scientific Board, led by Koray Kavukcuoglu with representatives from across the orgs, to oversee research progress and direction.",
+        "quote": "We\u2019re also creating a new Scientific Board for Google DeepMind to oversee research progress and direction of the unit, which will be led by Koray and will have representatives from across the orgs.",
+        "said_on": "2023-04-20",
+        "source_title": "Announcing Google DeepMind",
+        "source_url": "https://deepmind.google/blog/announcing-google-deepmind/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "tyler-cowen",
+    "name": "Tyler Cowen",
+    "role": "Economist, Marginal Revolution",
+    "x_handle": "tylercowen",
+    "linkedin_slug": null,
+    "score": 79.9,
+    "n_resolved": 93,
+    "sub_scores": {
+      "factual": 79.9
+    },
+    "claims": [
+      {
+        "id": "c_e218000e83ba",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "The University of Austin will genuinely teach classic works.",
+        "quote": "I think they will genuinely teach classic works.",
+        "said_on": "2021-12-29",
+        "source_title": "Conversations with Tyler 2021 Retrospective (Ep. 139)",
+        "source_url": "https://conversationswithtyler.com/episodes/conversations-with-tyler-2021-retrospective/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_26cf968f0c36",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "The University of Austin will attract a fair number of students.",
+        "quote": "I think they will attract a fair number of students.",
+        "said_on": "2021-12-29",
+        "source_title": "Conversations with Tyler 2021 Retrospective (Ep. 139)",
+        "source_url": "https://conversationswithtyler.com/episodes/conversations-with-tyler-2021-retrospective/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_01bc5d3e413e",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Tom Tugendhat did not become leader of the UK Conservative Party.",
+        "quote": "Tom Tugendhat, who did not make it to be head of the Conservative Party, but someday still might and certainly ought to be.",
+        "said_on": "2024-12-25",
+        "source_title": "Conversations with Tyler 2024 Retrospective (Ep. 230)",
+        "source_url": "https://conversationswithtyler.com/episodes/conversations-with-tyler-2024-retrospective/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "gary-marcus",
+    "name": "Gary Marcus",
+    "role": "Cognitive Scientist & Author",
+    "x_handle": "GaryMarcus",
+    "linkedin_slug": "gary-marcus-11357717",
+    "score": 79.3,
+    "n_resolved": 102,
+    "sub_scores": {
+      "factual": 78.7,
+      "prediction": 80.4
+    },
+    "claims": [
+      {
+        "id": "c_4eeff44d9f40",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Lack of reliability will continue to afflict generative AI in 2025.",
+        "quote": "The lack of reliability will continue to haunt generative AI.",
+        "said_on": "2025-01-01",
+        "source_title": "25 AI Predictions for 2025, from Marcus on AI",
+        "source_url": "https://garymarcus.substack.com/p/25-ai-predictions-for-2025-from-marcus",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_c85d5c96b6c0",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Gary Marcus will speak at TED about short-term and long-term AI risk and what to do about it, in about two weeks from 2023-03-30.",
+        "quote": "In a couple weeks, I will be speaking at TED, discussing A(G)I risk\u2014both short term and long \u2013 and what to do about it.",
+        "said_on": "2023-03-30",
+        "source_title": "The Open Letter Controversy",
+        "source_url": "https://garymarcus.substack.com/p/the-open-letter-controversy",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_502dc257432c",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Artificial general intelligence will not be achieved in 2025.",
+        "quote": "We will not see artificial general intelligence this year, despite claims by Elon Musk to the contrary.",
+        "said_on": "2025-01-01",
+        "source_title": "25 AI Predictions for 2025, from Marcus on AI",
+        "source_url": "https://garymarcus.substack.com/p/25-ai-predictions-for-2025-from-marcus",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "nate-silver",
+    "name": "Nate Silver",
+    "role": "Statistician, Silver Bulletin",
+    "x_handle": "NateSilver538",
+    "linkedin_slug": null,
+    "score": 76.9,
+    "n_resolved": 84,
+    "sub_scores": {
+      "factual": 81.7,
+      "prediction": 61.2,
+      "promise": 66.7
+    },
+    "claims": [
+      {
+        "id": "c_3727830f7f7d",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Republicans are heavy favorites to win the House in the 2022 midterms, and the Senate is a toss-up.",
+        "quote": "Our forecast is out! Republicans are heavy favorites to win the House, but the Senate is a toss-up.",
+        "said_on": "2022-06-30",
+        "source_title": "Post by @NateSilver538 on X, 2022-06-30",
+        "source_url": "https://x.com/NateSilver538/status/1542509098008055809",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_104636c5e02f",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Nate Silver's midterms forecast model will be published soon.",
+        "quote": "Midterms model coming soon; think one of the topline numbers might surprise people a bit.",
+        "said_on": "2022-06-29",
+        "source_title": "Post by @NateSilver538 on X, 2022-06-29",
+        "source_url": "https://x.com/NateSilver538/status/1542228065123811329",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_7d4aa3107a27",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "If Republicans take control of the House in 2023, they are pretty likely to hold COVID panels or investigations.",
+        "quote": "If the GOP takes over the House next year one thing you can be pretty sure of is COVID panels/investigations.",
+        "said_on": "2022-06-30",
+        "source_title": "Post by @NateSilver538 on X, 2022-06-30",
+        "source_url": "https://x.com/NateSilver538/status/1542565790347661313",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "yann-lecun",
+    "name": "Yann LeCun",
+    "role": "AI Researcher, NYU",
+    "x_handle": "ylecun",
+    "linkedin_slug": "yann-lecun",
+    "score": 76.9,
+    "n_resolved": 84,
+    "sub_scores": {
+      "factual": 77.7,
+      "prediction": 63.9
+    },
+    "claims": [
+      {
+        "id": "c_a3663ae32bf0",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Natural language understanding will be the next frontier for Deep Learning.",
+        "quote": "The next frontier for Deep Learning is natural language understanding.",
+        "said_on": "2015-02-18",
+        "source_title": "Facebook AI Director Yann LeCun on His Quest to Unleash Deep Learning",
+        "source_url": "https://spectrum.ieee.org/facebook-ai-director-yann-lecun-on-deep-learning",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_fc510ae02ed8",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "As DL is used for high-level cognitive tasks, memory modules will become commonplace and very large, requiring hardware support.",
+        "quote": "As DL systems are increasingly used for high-level cognitive tasks, such memory modules will become commonplace and very large, requiring hardware support.",
+        "said_on": "2019",
+        "source_title": "ISSCC 2019 Plenary: Deep Learning Hardware: Past, Present and Future",
+        "source_url": "http://yann.lecun.com/exdb/publis/pdf/lecun-isscc-19.pdf",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_e486bbe62d66",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Usage of graph neural networks will increase for a wide variety of applications likely to violate the assumptions of current deep learning hardware.",
+        "quote": "We foresee an increase in the usage of such networks for a wide variety of applications, which are likely to violate the assumptions of current DL hardware.",
+        "said_on": "2019",
+        "source_title": "ISSCC 2019 Plenary: Deep Learning Hardware: Past, Present and Future",
+        "source_url": "http://yann.lecun.com/exdb/publis/pdf/lecun-isscc-19.pdf",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "ray-dalio",
+    "name": "Ray Dalio",
+    "role": "Founder, Bridgewater",
+    "x_handle": "RayDalio",
+    "linkedin_slug": "raydalio",
+    "score": 76.4,
+    "n_resolved": 91,
+    "sub_scores": {
+      "factual": 77.1,
+      "prediction": 71.7
+    },
+    "claims": [
+      {
+        "id": "c_0888bac0108c",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "If current congressional plans go forward, the US federal deficit will be about 7% of GDP.",
+        "quote": "Yeah, we're going to have about a 7% deficit as a percentage of GDP.",
+        "said_on": "2025-06-10",
+        "source_title": "Billionaire Ray Dalio on an inflection point in U.S. government debt",
+        "source_url": "https://www.marketplace.org/story/2025/06/10/billionaire-ray-dalio-on-an-inflection-point-in-us-government-debt",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_aed315ab6d32",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "The Trump administration's anticipated tax and economic changes will probably be enacted in a watered-down version.",
+        "quote": "I think that what's going to happen will probably be a watered-down version of what was anticipated to happen.",
+        "said_on": "2017-09-12",
+        "source_title": "CNBC: Andrew Ross Sorkin Interviews Raymond Dalio",
+        "source_url": "https://www.cnbc.com/2017/09/12/cnbc-exclusive-cnbcs-andrew-ross-sorkin-interviews-raymond-dalio-from-cnbc-institutional-investor-delivering-alpha-conference.html",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_c54635738450",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Economic conditions will take a turn for the worse over the next one to three years from August 2019.",
+        "quote": "In an evolutionary way, over the next one, two and three years, there will be a turn for the worse, yes.",
+        "said_on": "2019-08-16",
+        "source_title": "CNBC Transcript: Ray Dalio, Founder, Bridgewater Associates - Part I",
+        "source_url": "https://www.cnbc.com/2019/08/16/cnbc-transcript-ray-dalio-founder-bridgewater-associates.html",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "bill-gates",
+    "name": "Bill Gates",
+    "role": "Co-founder, Microsoft",
+    "x_handle": "BillGates",
+    "linkedin_slug": "williamhgates",
+    "score": 75.4,
+    "n_resolved": 85,
+    "sub_scores": {
+      "factual": 76.8,
+      "prediction": 57.5
+    },
+    "claims": [
+      {
+        "id": "c_ecbfe3f95883",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Some government policies affecting climate work will become less favorable than before.",
+        "quote": "The climate work, there\u2019ll be some policy things that are less favorable.",
+        "said_on": "2025-02-04",
+        "source_title": "Interview: Bill Gates on his early years, key influences, and outlook on the world today",
+        "source_url": "https://www.geekwire.com/2025/interview-bill-gates-on-his-early-life-key-influences-and-outlook-on-the-world-today/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_6dd314933bf7",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Polio can be eliminated from Africa in 2015 and from every country in the world within several years.",
+        "quote": "We can get polio out of Africa this year and out of every country in the world in the next several years.",
+        "said_on": "2015",
+        "source_title": "Bill and Melinda Gates, Annual Letter 2015",
+        "source_url": "https://www.gatesnotes.com/2015-annual-letter",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_d8bd45a0e756",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "If anything kills over 10 million people in the next few decades, it will most likely be a highly infectious virus rather than a war.",
+        "quote": "If anything kills over 10 million people in the next few decades, it's most likely to be a highly infectious virus rather than a war.",
+        "said_on": "2015",
+        "source_title": "Transcript of Bill Gates TED Talk 2015: The next outbreak? We're not ready",
+        "source_url": "https://www.rev.com/transcripts/bill-gates-ted-talk-transcript-from-2015-warns-of-pandemics-epidemics",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "jim-cramer",
+    "name": "Jim Cramer",
+    "role": "Host, Mad Money",
+    "x_handle": "jimcramer",
+    "linkedin_slug": null,
+    "score": 75.0,
+    "n_resolved": 12,
+    "sub_scores": {
+      "factual": 75.0
+    },
+    "claims": [
+      {
+        "id": "c_2b027ba25a68",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Eli Lilly's stock jumped nearly 15% on the trading day before 2023-08-09.",
+        "quote": "You don't buy the stock of Lilly here \u2014 the stock jumped nearly 15% yesterday, for heaven's sake.",
+        "said_on": "2023-08-09",
+        "source_title": "Cramer says investors need to buy stock before its big move, not after",
+        "source_url": "https://www.cnbc.com/2023/08/09/cramer-tells-investors-they-need-to-buy-stock-before-its-big-move.html",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_dff8e1b4e392",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Dina Powell McCormick has helped Goldman Sachs's small business effort.",
+        "quote": "Dina's pretty amazing and has helped Goldman's small business effort.",
+        "said_on": "2026-03-25",
+        "source_title": "Post by @jimcramer on X, 2026-03-25",
+        "source_url": "https://x.com/jimcramer/status/2036840549206954291",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_9b8090847e08",
+        "type": "factual",
+        "outcome": "mostly_true",
+        "proposition": "Earnings from banks, travel companies and retailers suggest the consumer is not as totally stretched as has repeatedly been claimed.",
+        "quote": "We\u2019ve been told over and over that the consumer\u2019s totally stretched,\u201d he said. \u201cThe companies are saying otherwise.",
+        "said_on": "2026-08",
+        "source_title": "Jim Cramer's 5 investing themes for the rest of 2026",
+        "source_url": "https://www.thestreet.com/investing/stocks/jim-cramer-5-investing-themes-stocks-to-buy-2026",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "scott-alexander",
+    "name": "Scott Alexander",
+    "role": "Writer, Astral Codex Ten",
+    "x_handle": "slatestarcodex",
+    "linkedin_slug": null,
+    "score": 74.6,
+    "n_resolved": 79,
+    "sub_scores": {
+      "factual": 80.1,
+      "prediction": 70.3
+    },
+    "claims": [
+      {
+        "id": "c_fcae5a3ffc4b",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Scott Alexander will probably publish a post about the Bay Area ACX meetup.",
+        "quote": "I\u2019ll probably make a post about it, but consider this an early heads-up.",
+        "said_on": "2026-10-19",
+        "source_title": "Open Thread 456",
+        "source_url": "https://www.astralcodexten.com/p/open-thread-456",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_7e8474838cee",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "Scott Alexander will post his 2019 predictions later in the week of 22 January 2019.",
+        "quote": "I\u2019ll post my 2019 predictions later this week.",
+        "said_on": "2019-01-22",
+        "source_title": "2018 Predictions: Calibration Results",
+        "source_url": "https://slatestarcodex.com/2019/01/22/2018-predictions-calibration-results/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_988eb514716c",
+        "type": "prediction",
+        "outcome": "false",
+        "proposition": "Scott Alexander gave a 60% probability that ISIS would not continue to exist as a state entity by the end of 2016.",
+        "quote": "ISIS will not continue to exist as a state entity: 60%",
+        "said_on": "2016-01-25",
+        "source_title": "2016 Predictions: Calibration Results",
+        "source_url": "https://slatestarcodex.com/2016/12/31/2016-predictions-calibration-results/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "bill-ackman",
+    "name": "Bill Ackman",
+    "role": "CEO, Pershing Square",
+    "x_handle": "BillAckman",
+    "linkedin_slug": null,
+    "score": 74.5,
+    "n_resolved": 96,
+    "sub_scores": {
+      "factual": 75.6,
+      "prediction": 68.1
+    },
+    "claims": [
+      {
+        "id": "c_401084502e82",
+        "type": "prediction",
+        "outcome": "mixed",
+        "proposition": "Chipotle's limited-time Smoked Brisket launch starting in September 2024 should further improve sales trends.",
+        "quote": "The launch of Smoked Brisket for a limited time starting in September, one of the company's most requested menu items, should further improve trends.",
+        "said_on": "2024-08",
+        "source_title": "Bill Ackman's Pershing Square Semiannual 2024 Letter: A Review",
+        "source_url": "https://www.gurufocus.com/news/2503923/bill-ackmans-pershing-square-semiannual-2024-letter-a-review",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_50e3357c8ec4",
+        "type": "promise",
+        "outcome": "mixed",
+        "proposition": "PSTH shareholders will receive $20 per share in cash and one SPARC warrant per share owned, following the cash return.",
+        "quote": "As a result of the above, PSTH shareholders will receive $20 per share in cash and one SPARC warrant for each share that they own.",
+        "said_on": "2021-08-19",
+        "source_title": "Pershing Square Holdings, Ltd. Provides Update to Investors",
+        "source_url": "https://pershingsquareholdings.com/https-pershingsquareholdings-com-pershing-square-holdings-ltd-provides-update-to-investors-4/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_756b07265898",
+        "type": "prediction",
+        "outcome": "mixed",
+        "proposition": "Widespread Covid vaccinations that will end the pandemic in the US are only a few months away from November 2020.",
+        "quote": "What makes this such a tragedy is that we are only a few months away from widespread vaccinations that will end this.",
+        "said_on": "2020-11-16",
+        "source_title": "Post by @BillAckman on X, 2020-11-16",
+        "source_url": "https://x.com/BillAckman/status/1328336526841884677",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "givewell",
+    "name": "GiveWell",
+    "role": "Charity Evaluator",
+    "x_handle": "GiveWell",
+    "linkedin_slug": "company/givewell",
+    "score": 74.5,
+    "n_resolved": 22,
+    "sub_scores": {
+      "factual": 76.3,
+      "promise": 70.5
+    },
+    "claims": [
+      {
+        "id": "c_317d5b778c3a",
+        "type": "promise",
+        "outcome": "mostly_true",
+        "proposition": "GiveWell will make additional COVID-19 response grants if it believes they are more cost-effective than the opportunities to which it would otherwise direct funds.",
+        "quote": "We will make these grants if we believe they are more cost-effective than the opportunities to which we would otherwise direct funds.",
+        "said_on": "2020-05-28",
+        "source_title": "GiveWell's plans for 2020",
+        "source_url": "https://blog.givewell.org/2020/05/28/givewells-plans-for-2020/",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_5c6042f6791e",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "GiveWell will announce contest winners by December 15, 2022.",
+        "quote": "Winners will be announced by December 15, 2022.",
+        "said_on": "2022-04-06",
+        "source_title": "GiveWell's Change Our Mind Contest",
+        "source_url": "https://www.givewell.org/research/change-our-mind-contest",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_f52acdb05bcf",
+        "type": "promise",
+        "outcome": "true",
+        "proposition": "GiveWell will award $20,000 to the first-place entry, $10,000 to the runner-up and $5,000 to the honorable mention in its contest.",
+        "quote": "The first-place winning entry will receive $20,000, the runner-up will receive $10,000, and the honorable mention will receive $5,000.",
+        "said_on": "2022-04-06",
+        "source_title": "GiveWell's Change Our Mind Contest",
+        "source_url": "https://www.givewell.org/research/change-our-mind-contest",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "eliezer-yudkowsky",
+    "name": "Eliezer Yudkowsky",
+    "role": "Co-founder, MIRI",
+    "x_handle": "ESYudkowsky",
+    "linkedin_slug": null,
+    "score": 74.4,
+    "n_resolved": 79,
+    "sub_scores": {
+      "factual": 76.0,
+      "prediction": 60.4
+    },
+    "claims": [
+      {
+        "id": "c_37fbc688f3ea",
+        "type": "prediction",
+        "outcome": "false",
+        "proposition": "The current AI developers will not try the alignment approach he described (filtering training data to nice examples and training on it).",
+        "quote": "The current crop of people will not try it.",
+        "said_on": "2023-04-06",
+        "source_title": "Eliezer Yudkowsky - Why AI Will Kill Us, Aligning LLMs, Nature of Intelligence, SciFi, & Rationality",
+        "source_url": "https://www.dwarkesh.com/p/eliezer-yudkowsky",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_51a36d84a2e5",
+        "type": "prediction",
+        "outcome": "mixed",
+        "proposition": "If a rival AI developer beats GPT-4 on general intelligence, OpenAI will be forced to release GPT-4.5.",
+        "quote": "Beating GPT-4 on GI just forces OpenAI to release 4.5.",
+        "said_on": "2024-03-05",
+        "source_title": "Post by @ESYudkowsky on X, 2024-03-05",
+        "source_url": "https://x.com/ESYudkowsky/status/1764831394990027172",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_f7fa4f6e3ac3",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Most AI researchers will not want to make unFriendly AIs.",
+        "quote": "Most AI researchers will not want to make unFriendly AIs.",
+        "said_on": "2008",
+        "source_title": "Artificial Intelligence as a Positive and Negative Factor in Global Risk",
+        "source_url": "https://intelligence.org/files/AIPosNegFactor.pdf",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "steven-pinker",
+    "name": "Steven Pinker",
+    "role": "Psychologist, Harvard",
+    "x_handle": "sapinker",
+    "linkedin_slug": null,
+    "score": 73.5,
+    "n_resolved": 97,
+    "sub_scores": {
+      "factual": 73.5
+    },
+    "claims": [
+      {
+        "id": "c_328a45694663",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "ChatGPT will not put Google Search out of business in the near term.",
+        "quote": "Will ChatGPT put Google Search out of business? Not yet.",
+        "said_on": "2022-12-30",
+        "source_title": "Post by @sapinker on X, 2022-12-30",
+        "source_url": "https://x.com/sapinker/status/1608874503899336704",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_9fcd0d38e428",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "Large language models like GPT do not have a model of the world.",
+        "quote": "What these models don\u2019t have is a model of the world.",
+        "said_on": "2023",
+        "source_title": "The Intelligence and Rationality of AI and Humans: A Conversation With Steven Pinker",
+        "source_url": "https://hdsr.mitpress.mit.edu/pub/vbbb4ukb/release/1",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_bcbd27bdbbbb",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "Secular people stay home and do not vote, unlike religious people, who organize and vote.",
+        "quote": "Secular people stay home, and they don\u2019t vote.",
+        "said_on": "2018-10-09",
+        "source_title": "An Interview with Steven Pinker",
+        "source_url": "https://independent.com/news/2018/oct/09/interview-steven-pinker",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "nassim-taleb",
+    "name": "Nassim Taleb",
+    "role": "Author & Risk Analyst",
+    "x_handle": "nntaleb",
+    "linkedin_slug": null,
+    "score": 73.0,
+    "n_resolved": 94,
+    "sub_scores": {
+      "factual": 73.0
+    },
+    "claims": [
+      {
+        "id": "c_96a8c20c3f77",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "During Covid, some people openly called for geronticide and for letting 'fat people' die.",
+        "quote": "Almost as worrisome, upon Covid, some were openly calling for geronticide and letting \u201cfat people\u201d die.",
+        "said_on": "2021-11",
+        "source_title": "On Christianity (foreword for Tom Holland's Dominion)",
+        "source_url": "https://medium.com/incerto/on-christianity-b7fecde866ec",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_aa35eec2d4e5",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "The Levant was the most stable area in the world between the early 1800s and 1948, with only skirmishes in 1860.",
+        "quote": "The Levant was the most stable area in the world between early 1800s and 1948, with squirmishes in 1860.",
+        "said_on": "2025-09-28",
+        "source_title": "Post by @nntaleb on X, 2025-09-28",
+        "source_url": "https://x.com/nntaleb/status/1972307022835306685",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_fc525772cbb9",
+        "type": "factual",
+        "outcome": "true",
+        "proposition": "Nassim Taleb has no connection to the website \"nassimtaleb.org\".",
+        "quote": "Just to remind people that I have NOTHING to do with \"nassimtaleb. org\"",
+        "said_on": "2024-03-18",
+        "source_title": "Post by @nntaleb on X, 2024-03-18",
+        "source_url": "https://x.com/nntaleb/status/1769692419610591511",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "michael-burry",
+    "name": "Michael Burry",
+    "role": "Founder, Scion Asset Mgmt",
+    "x_handle": "michaeljburry",
+    "linkedin_slug": null,
+    "score": 72.7,
+    "n_resolved": 72,
+    "sub_scores": {
+      "factual": 73.6,
+      "prediction": 62.5
+    },
+    "claims": [
+      {
+        "id": "c_fd00537ecd94",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "US interest expense on the national debt alone could exceed $1 trillion by 2020.",
+        "quote": "All personal income taxes collected in a year do not so much as add up to $1 trillion dollars, and yet by 2020 interest expense on our national debt alone could exceed $1 trillion.",
+        "said_on": "2011-04-05",
+        "source_title": "Transcript of Michael Burry's talk, Missteps to Mayhem",
+        "source_url": "https://news.vanderbilt.edu/2011/04/13/michael-burry-transcript/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_a47063f0582e",
+        "type": "prediction",
+        "outcome": "mixed",
+        "proposition": "Burry said he imagined that shares of most of these financial companies would become very boring before they became attractive again.",
+        "quote": "I imagine the shares of these companies, in most cases, will become very boring before they become attractive again.",
+        "said_on": "2008",
+        "source_title": "Scion Funds annual letters compilation",
+        "source_url": "https://investorkurs.no/wp-content/uploads/2025/07/Michael-Burry-Investorletters.pdf",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_337b59f93c41",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Rising delinquencies and defaults will continue to push delinquency-to-credit-support ratios higher on the subprime tranches Scion is short.",
+        "quote": "I expect that rising delinquencies and defaults will continue to drive these ratios higher.",
+        "said_on": "2006",
+        "source_title": "Scion Funds annual letters compilation",
+        "source_url": "https://investorkurs.no/wp-content/uploads/2025/07/Michael-Burry-Investorletters.pdf",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "jensen-huang",
+    "name": "Jensen Huang",
+    "role": "CEO, NVIDIA",
+    "x_handle": null,
+    "linkedin_slug": "jenhsunhuang",
+    "score": 72.4,
+    "n_resolved": 101,
+    "sub_scores": {
+      "factual": 72.4
+    },
+    "claims": [
+      {
+        "id": "c_83305aff3141",
+        "type": "promise",
+        "outcome": "mixed",
+        "proposition": "NVIDIA is forming the Nemotron Consortium, investing billions of dollars to advance foundational AI model development.",
+        "quote": "Today, we are announcing the formation of the Nemotron Consortium, investing billions of dollars to advance the development of foundational AI models.",
+        "said_on": "2026-03-17",
+        "source_title": "Jensen Huang's GTC Speech (Full Text)",
+        "source_url": "https://www.panewslab.com/en/articles/019cf963-0df3-7379-b8b1-8df825bd27e0",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_c3b6df803d35",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "NVIDIA's investment in OpenAI is not tied to anything.",
+        "quote": "The investment side of it is not tied to anything.",
+        "said_on": "2025-09-29",
+        "source_title": "Transcript: Jensen Huang on OpenAI, Future of Compute (BG2 Pod)",
+        "source_url": "https://singjupost.com/transcript-nvidia-ceo-jensen-huang-on-openai-future-of-compute-and-the-american-dream-bg2-pod/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_69b5636d7473",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "NVIDIA's cost per token is the lowest in the world, currently unmatched by any other company.",
+        "quote": "Nvidia's cost per token is the lowest in the world, currently unmatched by any other company.",
+        "said_on": "2026-03-17",
+        "source_title": "Jensen Huang's GTC Speech (Full Text)",
+        "source_url": "https://www.panewslab.com/en/articles/019cf963-0df3-7379-b8b1-8df825bd27e0",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "dario-amodei",
+    "name": "Dario Amodei",
+    "role": "CEO, Anthropic",
+    "x_handle": "DarioAmodei",
+    "linkedin_slug": "dario-amodei-3934934",
+    "score": 72.0,
+    "n_resolved": 93,
+    "sub_scores": {
+      "factual": 75.6,
+      "prediction": 56.0
+    },
+    "claims": [
+      {
+        "id": "c_6e5260655f16",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Amodei said that \"we\" believe AI for biology is on an exponential trend similar to the one he described for AI in mathematics.",
+        "quote": "We believe AI for biology is on a similar exponential trend.",
+        "said_on": "2026-09-23",
+        "source_title": "Post by @DarioAmodei on X, 2026-09-23",
+        "source_url": "https://x.com/DarioAmodei/status/2102831170299834652",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_18eb9d30b8ec",
+        "type": "promise",
+        "outcome": "mostly_true",
+        "proposition": "Anthropic commits unilaterally to the first step of the plan: giving third-party evaluators permanent, employee-level access to its systems.",
+        "quote": "Anthropic is unilaterally committing to the first of these steps.",
+        "said_on": "2026-09-12",
+        "source_title": "Post by @DarioAmodei on X, 2026-09-12",
+        "source_url": "https://x.com/DarioAmodei/status/2098773920774074715",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_4e404ff97d27",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "Dario Amodei said he would not be surprised at all if Anthropic's models hit ASL-3 in 2025.",
+        "quote": "I would not be surprised at all if we hit ASL-3 next year.",
+        "said_on": "2024-11-11",
+        "source_title": "Transcript for Dario Amodei: Anthropic CEO on Claude, AGI & the Future of AI & Humanity",
+        "source_url": "https://lexfridman.com/dario-amodei-transcript/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "peter-thiel",
+    "name": "Peter Thiel",
+    "role": "Co-founder, Founders Fund",
+    "x_handle": "peterthiel",
+    "linkedin_slug": null,
+    "score": 71.2,
+    "n_resolved": 55,
+    "sub_scores": {
+      "factual": 71.2
+    },
+    "claims": [
+      {
+        "id": "c_9348a1ac83ee",
+        "type": "factual",
+        "outcome": "mixed",
+        "proposition": "Thiel said he believed society's bias toward testing math ability began during the French Revolution, because verbal ability was believed to run in families.",
+        "quote": "I believe it was during the French Revolution because it was believed that verbal ability ran in families.",
+        "said_on": "2024-04",
+        "source_title": "Peter Thiel on Political Theology (Ep. 210)",
+        "source_url": "https://conversationswithtyler.com/episodes/peter-thiel-political-theology/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_e0953babe11b",
+        "type": "factual",
+        "outcome": "mixed",
+        "proposition": "Thiel said he sees much less urgency about AI among companies in Europe than in the US, and that in Europe the instinct is still to wait.",
+        "quote": "I see much less of that urgency in Europe, where the instinct is still to wait.",
+        "said_on": "2026-09-25",
+        "source_title": "Peter Thiel interview: AI, Europe, Trump, democracy and longevity",
+        "source_url": "https://en.hvylya.net/interview/2951-peter-thiel-on-europe-s-ai-lag-trump-and-the-crisis-of-democracy",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_01b65742da62",
+        "type": "factual",
+        "outcome": "mostly_true",
+        "proposition": "Carl Schmitt became somewhat entangled with the Nazis and later distanced himself from them.",
+        "quote": "Schmitt got somewhat entangled with the Nazis.",
+        "said_on": "2024-04",
+        "source_title": "Peter Thiel on Political Theology (Ep. 210)",
+        "source_url": "https://conversationswithtyler.com/episodes/peter-thiel-political-theology/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "balaji-srinivasan",
+    "name": "Balaji Srinivasan",
+    "role": "Investor & Author",
+    "x_handle": "balajis",
+    "linkedin_slug": "balajisrinivasan",
+    "score": 70.6,
+    "n_resolved": 79,
+    "sub_scores": {
+      "factual": 71.9,
+      "prediction": 66.3
+    },
+    "claims": [
+      {
+        "id": "c_4c8a776ffc66",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "People will lean harder into social networks and online games as proxies for offline socialization because of the pandemic.",
+        "quote": "The second thing is people are going to lean harder into social networks and EA Sports and all of these online compliments or proxies for offline socialization.",
+        "said_on": "2020-03-13",
+        "source_title": "#78 Balaji Srinivasan: Exploring COVID-19 \u2014 The Knowledge Project",
+        "source_url": "https://podcasts.happyscribe.com/the-knowledge-project-with-shane-parrish/78-balaji-srinivasan-exploring-covid-19",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_49a183615bc4",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Blockchain payment rails will structurally reduce financial fees over the coming years.",
+        "quote": "I think that\u2019s going to structurally reduce fees over the years to come.",
+        "said_on": "2018-04-25",
+        "source_title": "Balaji Srinivasan on the Power and Promise of the Blockchain (Ep. 39)",
+        "source_url": "https://conversationswithtyler.com/episodes/balaji-srinivasan/",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_32b9636b87a8",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "By 2024, people in the US will have to use a VPN because of ISP-level internet filtering and censorship.",
+        "quote": "I think that by 2024, you're going to have to use VPN.",
+        "said_on": "2021-03-25",
+        "source_title": "Tim Ferriss Show #506 Balaji Srinivasan transcript",
+        "source_url": "https://tim.blog/2021/03/25/balaji-srinivasan-transcript/",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "vinod-khosla",
+    "name": "Vinod Khosla",
+    "role": "Founder, Khosla Ventures",
+    "x_handle": "vkhosla",
+    "linkedin_slug": "vinodkhosla",
+    "score": 69.8,
+    "n_resolved": 52,
+    "sub_scores": {
+      "factual": 72.3,
+      "prediction": 57.7
+    },
+    "claims": [
+      {
+        "id": "c_944d0f710690",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "The Chevy Volt is expected to ship 40,000 units by 2012.",
+        "quote": "The Chevy Volt, which is a good car, is expected by 2012, to ship 40,000 units.",
+        "said_on": "2010-12-23",
+        "source_title": "Vinod Khosla: Searching for the Radical Solution",
+        "source_url": "https://www.scientificamerican.com/podcast/episode/vinod-khosla-searching-for-the-radi-10-12-23/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_a998e3447d15",
+        "type": "prediction",
+        "outcome": "false",
+        "proposition": "Khosla said he believed 50 million acres of US land could supply all US biofuel needs.",
+        "quote": "I believe 50 million acres of land in this country could supply all our biofuel needs.",
+        "said_on": "2007-09-28",
+        "source_title": "Interviews - Vinod Khosla (Frontline Heat)",
+        "source_url": "https://www.pbs.org/wgbh/frontline/wgbh/pages/frontline/heat/interviews/khosla.html",
+        "judges_disagree": true
+      },
+      {
+        "id": "c_f964889da45f",
+        "type": "prediction",
+        "outcome": "false",
+        "proposition": "Traditional lithium-ion bulk batteries will almost certainly not be around in 15 years.",
+        "quote": "Now almost certainly, the traditional lithium ion bulk batteries will not be around in 15 years.",
+        "said_on": "2010-12-23",
+        "source_title": "Vinod Khosla: Searching for the Radical Solution",
+        "source_url": "https://www.scientificamerican.com/podcast/episode/vinod-khosla-searching-for-the-radi-10-12-23/",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "orsted",
+    "name": "\u00d8rsted",
+    "role": "Renewable Energy",
+    "x_handle": "Orsted",
+    "linkedin_slug": "company/orsted",
+    "score": 69.6,
+    "n_resolved": 29,
+    "sub_scores": {
+      "factual": 83.8,
+      "prediction": 45.5,
+      "promise": 60.0
+    },
+    "claims": [
+      {
+        "id": "c_f400fce1031c",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "DONG Energy expects net investments for 2014-2015 to be around DKK 30 billion.",
+        "quote": "Net investments for 2014-2015 are expected to be around DKK 30 billion.",
+        "said_on": "2014-02",
+        "source_title": "Announcement of financial results for 2013 - Improved earnings and strengthened capital base",
+        "source_url": "https://orsted.com/en/company-announcement-list/2014/02/1241545",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_080c462e5f8f",
+        "type": "promise",
+        "outcome": "false",
+        "proposition": "DONG Energy will stop using coal altogether at its power plants from 2023.",
+        "quote": "We have decided to stop using coal altogether at our power plants from 2023.",
+        "said_on": "2017",
+        "source_title": "DONG Energy Annual report 2016 Summary",
+        "source_url": "https://cdn.orsted.com/-/media/www/docs/corp/com/investor/financial-reporting/annual-reports/dong_energy_annual_report_summary_en_2016.pdf?la=en&hash=ACBB3EF9B21C07BC13F3638218B75965A887BC0D&hash=ACBB3EF9B21C07BC13F3638218B75965A887BC0D&rev=234973c23b4147bfb7d6f0207db28370",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_523479e9d28b",
+        "type": "prediction",
+        "outcome": "false",
+        "proposition": "DONG Energy's REnescience waste treatment plant in Northwich is expected to be commissioned in the first half of 2017.",
+        "quote": "The plant is expected to be commissioned in the first half of 2017.",
+        "said_on": "2017",
+        "source_title": "DONG Energy Annual report 2016 Summary",
+        "source_url": "https://cdn.orsted.com/-/media/www/docs/corp/com/investor/financial-reporting/annual-reports/dong_energy_annual_report_summary_en_2016.pdf?la=en&hash=ACBB3EF9B21C07BC13F3638218B75965A887BC0D&hash=ACBB3EF9B21C07BC13F3638218B75965A887BC0D&rev=234973c23b4147bfb7d6f0207db28370",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "marc-andreessen",
+    "name": "Marc Andreessen",
+    "role": "Co-founder, a16z",
+    "x_handle": "pmarca",
+    "linkedin_slug": "pmarca",
+    "score": 66.4,
+    "n_resolved": 105,
+    "sub_scores": {
+      "factual": 67.1,
+      "prediction": 60.0
+    },
+    "claims": [
+      {
+        "id": "c_0ae7f3f27e88",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "George Gilder predicts that within five to ten years the Internet will essentially be free.",
+        "quote": "George Gilder's answer to this sort of question is that over time--let's say five to ten years--the Internet will essentially be free.",
+        "said_on": "1995-06",
+        "source_title": "Smithsonian Oral and Video Histories: Marc Andreessen",
+        "source_url": "https://americanhistory.si.edu/comphist/ma1.html",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_8d8c40f71527",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Catalogs of Internet resources will be supported by advertising in the future.",
+        "quote": "The catalog of resources on the Internet will be supported by advertising in the future.",
+        "said_on": "1995-06",
+        "source_title": "Smithsonian Oral and Video Histories: Marc Andreessen",
+        "source_url": "https://americanhistory.si.edu/comphist/ma1.html",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_dc7ec7f255a1",
+        "type": "prediction",
+        "outcome": "mostly_true",
+        "proposition": "Andreessen said he thought the rate of AI technological improvement from mid-2023 onward would be very rapid.",
+        "quote": "I think the rate of technological improvement from here is going to be very rapid.",
+        "said_on": "2023-06-12",
+        "source_title": "Marc Andreessen on Why AI Will Save the World",
+        "source_url": "https://www.econtalk.org/marc-andreessen-on-why-ai-will-save-the-world/",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "jeremy-grantham",
+    "name": "Jeremy Grantham",
+    "role": "Co-founder, GMO",
+    "x_handle": null,
+    "linkedin_slug": null,
+    "score": 65.2,
+    "n_resolved": 73,
+    "sub_scores": {
+      "factual": 71.7,
+      "prediction": 56.4
+    },
+    "claims": [
+      {
+        "id": "c_80fe6c966000",
+        "type": "prediction",
+        "outcome": "false",
+        "proposition": "Oil stocks should do well over the next five years, perhaps regaining much of their losses.",
+        "quote": "Oil stocks should do well over the next five years, perhaps regaining much of their losses.",
+        "said_on": "2016-01",
+        "source_title": "1Q 2016 GMO Quarterly Letter: Keeping the Faith",
+        "source_url": "https://www.investmentofficer.nl/sites/default/files/GMO%20Qletter%20201601.pdf",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_cd526bbbce9c",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "When the bubble bursts, the Fed and overseas equivalents will move to contain the economic damage, as the Fed did after the 2000 break.",
+        "quote": "Naturally the Fed and Fed equivalents overseas will move to contain the economic damage as the Fed did last time after the 2000 break.",
+        "said_on": "2007-04",
+        "source_title": "The First Truly Global Bubble (It's Everywhere, In Everything)",
+        "source_url": "https://www.gmo.com/globalassets/articles/quarterly-letter/2007/jg_its-everywhere-in-everything_4-07.pdf",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_4bca1e1ae8af",
+        "type": "prediction",
+        "outcome": "true",
+        "proposition": "The bursting of the bubble will hit all countries and all assets, with the probable exception of high grade bonds.",
+        "quote": "The bursting of the bubble will be across all countries and all assets, with the probable exception of high grade bonds.",
+        "said_on": "2007-04",
+        "source_title": "The First Truly Global Bubble (It's Everywhere, In Everything)",
+        "source_url": "https://www.gmo.com/globalassets/articles/quarterly-letter/2007/jg_its-everywhere-in-everything_4-07.pdf",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "ray-kurzweil",
+    "name": "Ray Kurzweil",
+    "role": "Author & Futurist",
+    "x_handle": null,
+    "linkedin_slug": null,
+    "score": 64.9,
+    "n_resolved": 78,
+    "sub_scores": {
+      "factual": 67.8,
+      "prediction": 42.3
+    },
+    "claims": [
+      {
+        "id": "c_46585162bd38",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "By the end of the decade (the 2000s), full immersion visual-auditory environments will be available, with images written onto the retinas by eyeglasses and contact lenses.",
+        "quote": "Full immersion visual-auditory environments will be available by the end of this decade with images written directly onto our retinas by our eyeglasses and contact lenses.",
+        "said_on": "2001",
+        "source_title": "The Law of Accelerating Returns",
+        "source_url": "https://www.writingsbyraykurzweil.com/the-law-of-accelerating-returns",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_3685c9e4bfb5",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Computers will be able to read on their own, understanding and modeling what they read, by the second decade of the 21st century.",
+        "quote": "Computers will be able to read on their own, understanding and modeling what they have read, by the second decade of the twenty-first century.",
+        "said_on": "2001-01",
+        "source_title": "The Law of Accelerating Returns",
+        "source_url": "https://www.writingsbyraykurzweil.com/the-law-of-accelerating-returns",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_5a5dc77eabf5",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Supercomputers will achieve one human brain's capacity by 2010, and personal computers by around 2020.",
+        "quote": "In line with my earlier predictions, supercomputers will achieve one human brain capacity by 2010, and personal computers will do so by around 2020.",
+        "said_on": "2001-01",
+        "source_title": "The Law of Accelerating Returns",
+        "source_url": "https://www.writingsbyraykurzweil.com/the-law-of-accelerating-returns",
+        "judges_disagree": true
+      }
+    ]
+  },
+  {
+    "slug": "nouriel-roubini",
+    "name": "Nouriel Roubini",
+    "role": "Economist, NYU",
+    "x_handle": "Nouriel",
+    "linkedin_slug": "nourielroubini",
+    "score": 63.3,
+    "n_resolved": 66,
+    "sub_scores": {
+      "factual": 72.1,
+      "prediction": 39.8
+    },
+    "claims": [
+      {
+        "id": "c_4c45c335e8bf",
+        "type": "factual",
+        "outcome": "mostly_false",
+        "proposition": "Food prices were already spiking before the invasion because desertification in many parts of the world limits the food supply.",
+        "quote": "Food prices were already spiking before the invasion because you have desertification of lots of parts of the world, and therefore the food supply is limited.",
+        "said_on": "2023-01-03",
+        "source_title": "Storm Clouds Looming: Q&A With Nouriel Roubini",
+        "source_url": "https://gfmag.com/executive-interviews/nouriel-roubini-interview/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_9363e342775e",
+        "type": "factual",
+        "outcome": "mixed",
+        "proposition": "Until now there was an insolvency problem but no liquidity problem to trigger it, because interest rates were so low.",
+        "quote": "Until now, we had an insolvency problem \u2013 but we didn\u2019t have a liquidity problem that could trigger that insolvency because interest rates were so low.",
+        "said_on": "2022-10-28",
+        "source_title": "Nouriel Roubini on the Ten Megathreats Facing the World",
+        "source_url": "https://thoughteconomics.com/nouriel-roubini/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_9a7accc5803b",
+        "type": "factual",
+        "outcome": "mixed",
+        "proposition": "Tech-related stocks, as long-duration assets, are hit by rising interest rates more than shorter-duration assets.",
+        "quote": "Stuff that is tech-related is hit by rising interest rates because they are long-duration assets, [which] are more sensitive to interest rates than shorter-duration assets.",
+        "said_on": "2023-01-03",
+        "source_title": "Storm Clouds Looming: Q&A With Nouriel Roubini",
+        "source_url": "https://gfmag.com/executive-interviews/nouriel-roubini-interview/",
+        "judges_disagree": false
+      }
+    ]
+  },
+  {
+    "slug": "elon-musk",
+    "name": "Elon Musk",
+    "role": "CEO, xAI & Tesla",
+    "x_handle": "elonmusk",
+    "linkedin_slug": null,
+    "score": 57.6,
+    "n_resolved": 94,
+    "sub_scores": {
+      "factual": 70.5,
+      "prediction": 46.0,
+      "promise": 53.4,
+      "guidance": 44.4
+    },
+    "claims": [
+      {
+        "id": "c_c68233f310e6",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Tesla hopes to get European regulatory approval for supervised full self-driving in February 2026.",
+        "quote": "Then we hope to get supervised full self-driving approval in Europe hopefully next month.",
+        "said_on": "2026-01-27",
+        "source_title": "Transcript: Elon Musk at Davos World Economic Forum, Jan. 2026",
+        "source_url": "https://whatsuptesla.com/2026/01/27/transcript-elon-musk-at-davos-world-economic-forum-jan-2026/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_80193046a6cd",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Musk said Tesla was not committing to it, but he thought there would also be demand for the potential of about 2 million vehicles in 2023.",
+        "quote": "I think there would be demand for that, too.",
+        "said_on": "2023-01-26",
+        "source_title": "Tesla Q4 2022 Earnings Call Transcript",
+        "source_url": "https://www.fool.com/earnings/call-transcripts/2023/01/26/tesla-tsla-q4-2022-earnings-call-transcript/",
+        "judges_disagree": false
+      },
+      {
+        "id": "c_e18822b455c3",
+        "type": "prediction",
+        "outcome": "mostly_false",
+        "proposition": "Hardware 3 will far exceed the safety of the average human driver, though not be as good as Hardware 4.",
+        "quote": "Hardware 3 will not be as good as Hardware 4, but I'm confident that Hardware 3 will so far exceed the average -- the safety of the average human.",
+        "said_on": "2023-01-26",
+        "source_title": "Tesla Q4 2022 Earnings Call Transcript",
+        "source_url": "https://www.fool.com/earnings/call-transcripts/2023/01/26/tesla-tsla-q4-2022-earnings-call-transcript/",
+        "judges_disagree": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,173 @@
+import bundledData from '../data/subjects.json';
+import type { Claim, Subject } from './types';
+
+export const BUNDLED_SUBJECTS: Subject[] = bundledData as Subject[];
+
+export interface SubjectIndex {
+  all: Subject[];
+  bySlug: Map<string, Subject>;
+  byXHandle: Map<string, Subject>;
+  byLinkedInKey: Map<string, Subject>;
+}
+
+const RESERVED_X_PATHS = new Set([
+  'home',
+  'explore',
+  'notifications',
+  'messages',
+  'i',
+  'search',
+  'settings',
+  'compose',
+  'intent',
+  'hashtag',
+  'login',
+  'logout',
+  'signup',
+  'tos',
+  'privacy',
+  'about',
+  'jobs',
+  'lists',
+  'bookmarks',
+  'communities',
+]);
+
+export function normalizeLinkedInSlug(raw: string): string {
+  const cleaned = raw.trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+  if (cleaned.startsWith('company/') || cleaned.startsWith('in/')) {
+    return cleaned;
+  }
+  return `in/${cleaned}`;
+}
+
+export function extractXHandleFromHref(href: string, baseOrigin = 'https://x.com'): string | null {
+  try {
+    const url = new URL(href, baseOrigin);
+    const host = url.hostname.toLowerCase();
+    if (
+      host !== 'x.com' &&
+      host !== 'www.x.com' &&
+      host !== 'twitter.com' &&
+      host !== 'www.twitter.com' &&
+      host !== new URL(baseOrigin).hostname.toLowerCase()
+    ) {
+      return null;
+    }
+    const match = url.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/?$/);
+    const rawHandle = match?.[1];
+    if (!rawHandle) return null;
+    const handle = rawHandle.toLowerCase();
+    if (RESERVED_X_PATHS.has(handle)) return null;
+    return handle;
+  } catch {
+    return null;
+  }
+}
+
+export const LINKEDIN_ROOT_PATH_RE = /^\/(in|company)\/([^/?#]+)\/?$/i;
+
+export function extractLinkedInKeyFromHref(href: string, baseOrigin = 'https://www.linkedin.com'): string | null {
+  try {
+    const url = new URL(href, baseOrigin);
+    const host = url.hostname.toLowerCase();
+    if (
+      host !== 'linkedin.com' &&
+      host !== 'www.linkedin.com' &&
+      !host.endsWith('.linkedin.com') &&
+      host !== new URL(baseOrigin).hostname.toLowerCase()
+    ) {
+      return null;
+    }
+    const match = url.pathname.match(LINKEDIN_ROOT_PATH_RE);
+    const rawKind = match?.[1];
+    const rawSlug = match?.[2];
+    if (!rawKind || !rawSlug) return null;
+    const kind = rawKind.toLowerCase();
+    const slug = decodeURIComponent(rawSlug).toLowerCase().replace(/\/+$/, '');
+    if (!slug || slug.includes('/')) return null;
+    return `${kind}/${slug}`;
+  } catch {
+    return null;
+  }
+}
+
+export function buildSubjectIndex(subjects: Subject[]): SubjectIndex {
+  const bySlug = new Map<string, Subject>();
+  const byXHandle = new Map<string, Subject>();
+  const byLinkedInKey = new Map<string, Subject>();
+
+  for (const subject of subjects) {
+    if (!subject?.slug || !subject?.name) continue;
+    bySlug.set(subject.slug, subject);
+    if (subject.x_handle) {
+      byXHandle.set(subject.x_handle.trim().toLowerCase(), subject);
+    }
+    if (subject.linkedin_slug) {
+      byLinkedInKey.set(normalizeLinkedInSlug(subject.linkedin_slug), subject);
+    }
+  }
+
+  return {
+    all: subjects,
+    bySlug,
+    byXHandle,
+    byLinkedInKey,
+  };
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function isValidClaim(value: unknown): value is Claim {
+  if (!isPlainObject(value)) return false;
+  if (typeof value.outcome !== 'string') return false;
+  const hasText = typeof value.proposition === 'string' || typeof value.quote === 'string';
+  if (!hasText) return false;
+  if (value.source_url !== undefined && typeof value.source_url !== 'string') return false;
+  if (value.said_on !== undefined && typeof value.said_on !== 'string') return false;
+  return true;
+}
+
+function isValidSubScores(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  for (const val of Object.values(value)) {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function isValidSubjectList(value: unknown): value is Subject[] {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  return value.every((item) => {
+    if (!isPlainObject(item)) return false;
+    if (typeof item.slug !== 'string' || item.slug.trim().length === 0) return false;
+    if (typeof item.name !== 'string' || item.name.trim().length === 0) return false;
+    if (typeof item.role !== 'string') return false;
+    if (typeof item.score !== 'number' || !Number.isFinite(item.score)) return false;
+    if (typeof item.n_resolved !== 'number' || !Number.isFinite(item.n_resolved)) return false;
+    if (item.x_handle !== null && item.x_handle !== undefined && typeof item.x_handle !== 'string') {
+      return false;
+    }
+    if (
+      item.linkedin_slug !== null &&
+      item.linkedin_slug !== undefined &&
+      typeof item.linkedin_slug !== 'string'
+    ) {
+      return false;
+    }
+    if (!isValidSubScores(item.sub_scores)) return false;
+    if (item.claims !== undefined) {
+      if (!Array.isArray(item.claims)) return false;
+      if (!item.claims.every(isValidClaim)) return false;
+    }
+    return true;
+  });
+}
