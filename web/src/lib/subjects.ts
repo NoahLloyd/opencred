@@ -62,6 +62,8 @@ export interface Claim {
   said_on: string | null;
   source_title: string;
   source_url: string;
+  /** Public Wayback Machine snapshot of the source. An optional extra: absent when there is none. */
+  source_archive_url?: string;
   rationale: string;
   resolution_criteria: string;
   judges_disagree: boolean;

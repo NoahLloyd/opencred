@@ -732,3 +732,10 @@ D
 - **Limits:** The page reads the store through the API, in the browser, because only API routes can read the record files in the deployed build; a person who exists only in the store therefore has no server-rendered page (the address answers 200 and then shows the record or "Record not found"), and link previews for them are generic. The imported part of each page still shows the sampled claims in the import file, not all of a person's imported claims. Scores use every published claim, as the import does, not the seeded scoring sample. The home page index and the extension's bundled data are still built from the import alone.
 - **Alternatives rejected:** Regenerating the static file after each publication (needs a deploy or a writable build output); storing recomputed scores in the store (a second copy that can go stale); rendering the live record on the server (the page bundle cannot read the record files).
 - **Date:** 2026-12-03
+
+## Person pages link to the public archive copy of a claim's source where one exists
+
+- **What:** A claim on the site may carry `source_archive_url`, a Wayback Machine snapshot of its source: from Etak's dataset for imported claims, and from the document's `archive_url` for claims published through the contribution API. Only `https://web.archive.org/` addresses are accepted. The person page shows a small "Archived copy" link after the source link when the field is present and nothing when it is absent. The subjects API returns the field.
+- **Why:** Alex asked for the links to show somewhere on the site (3 Dec 2026), following the decision that the archive link is an optional extra. A missing link is not labelled and counts against nothing.
+- **Limits:** Evidence items do not show archive links yet.
+- **Date:** 2026-12-03

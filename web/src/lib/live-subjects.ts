@@ -126,6 +126,7 @@ function publishedByPerson(state: ApiState, seedClaimIds: ReadonlySet<string>, p
       said_on: claim.said_on?.date ?? null,
       source_title: document?.title ?? "",
       source_url: document?.url ?? "",
+      ...(document?.archive_url?.startsWith("https://web.archive.org/") ? { source_archive_url: document.archive_url } : {}),
       rationale,
       resolution_criteria: Object.entries(current.criteria.grade_standards)
         .map(([grade, standard]) => grade.replace("_", " ") + ": " + standard)
