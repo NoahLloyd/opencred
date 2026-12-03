@@ -28,6 +28,7 @@ export const METHOD_PROMPTS_DIR = "agent/prompts";
  * modules that do not exist yet are simply absent from the hash until they land.
  */
 export const METHOD_RULE_MODULES: readonly string[] = [
+  "packages/core/src/contribution-checks.ts",
   "packages/core/src/coverage.ts",
   "packages/core/src/publication.ts",
   "packages/core/src/quote-check.ts",

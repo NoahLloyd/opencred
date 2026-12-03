@@ -1,0 +1,29 @@
+{
+  "name": "@opencred/verifier",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server-side page fetcher, archiver and mechanical contribution checks for opencred",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && tsc -p tsconfig.build.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@opencred/core": "workspace:*",
+    "htmlparser2": "^10.1.0",
+    "unpdf": "^2.2.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.15",
+    "typescript": "^5.9.3"
+  }
+}
