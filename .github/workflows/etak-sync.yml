@@ -1,0 +1,98 @@
+name: Etak dataset sync
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: etak-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+env:
+  SYNC_BRANCH: etak-sync
+
+jobs:
+  sync:
+    name: Sync Etak records from the Hugging Face dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Convert the newest dataset revision
+        id: convert
+        run: |
+          bun packages/core/scripts/convert-etak.ts --latest | tee "$RUNNER_TEMP/convert.log"
+          git add -A data/etak web/src/data/subjects.json
+          if git diff --cached --quiet; then
+            echo "data/etak and web/src/data/subjects.json already match the dataset; nothing to sync."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test the converted records
+        if: steps.convert.outputs.changed == 'true'
+        run: bun test packages/core/tests/etak-conversion.test.ts
+
+      - name: Open or update the sync pull request
+        if: steps.convert.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          revision=$(jq -r .dataset.revision data/etak/manifest.json)
+          release=$(jq -r .dataset.release data/etak/manifest.json)
+          title="Sync Etak records from reliability-dataset $release (${revision:0:12})"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$SYNC_BRANCH"
+          git commit -m "$title"
+
+          if git fetch origin "$SYNC_BRANCH" 2>/dev/null && git diff --quiet "origin/$SYNC_BRANCH" HEAD; then
+            echo "The open sync branch already holds this data; nothing to push."
+            exit 0
+          fi
+          git push --force origin "$SYNC_BRANCH"
+
+          git show "HEAD~1:data/etak/manifest.json" > "$RUNNER_TEMP/old-manifest.json"
+          {
+            echo "Automated sync from [alexcsaky/reliability-dataset](https://huggingface.co/datasets/alexcsaky/reliability-dataset) by \`.github/workflows/etak-sync.yml\`."
+            echo
+            echo "- Dataset: $release at revision \`$revision\` (was \`$(jq -r '.dataset.revision // "none"' "$RUNNER_TEMP/old-manifest.json")\`)"
+            echo "- Regenerated with \`bun packages/core/scripts/convert-etak.ts\`; see \`data/etak/manifest.json\` for per-file counts, content hashes and what did not map."
+            echo
+            jq -r -n --slurpfile old "$RUNNER_TEMP/old-manifest.json" --slurpfile new data/etak/manifest.json '
+              ($old[0].records // {}) as $o | $new[0].records as $n |
+              "| Records | Before | After |", "|---|---:|---:|",
+              ($n | keys[] as $k | "| \($k) | \($o[$k] // 0) | \($n[$k]) |")'
+            echo
+            grep '^Removed from the site:' "$RUNNER_TEMP/convert.log" | sed 's/^/- /' || true
+            echo
+            echo "This branch is rewritten by each sync run. Merge once CI passes."
+          } > "$RUNNER_TEMP/body.md"
+
+          if [ "$(gh pr list --head "$SYNC_BRANCH" --state open --json number --jq length)" = "0" ]; then
+            gh pr create --base "$BASE_BRANCH" --head "$SYNC_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$SYNC_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run ci.yml --ref "$SYNC_BRANCH"
