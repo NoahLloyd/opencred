@@ -10,6 +10,9 @@ export type Slug = string;
 /** Lowercase 64-character hexadecimal SHA-256 digest. */
 export type Sha256Hex = string;
 
+/** Method version: 'mv_' plus the first 16 lowercase hex characters of the SHA-256 over the method-defining files (computeMethodVersion). */
+export type MethodVersion = string;
+
 /** Public HTTP or HTTPS URL. */
 export type HttpUrl = string;
 
@@ -145,6 +148,9 @@ export interface OriginMarker {
 /** Category of public source document for coverage reporting. */
 export type DocumentSourceKind = "interview" | "podcast" | "post" | "article" | "paper" | "speech" | "filing" | "blog" | "pledge" | "report" | "other";
 
+/** Whether opencred has fetched and hashed its own copy of a document's text. 'pending' documents (such as imported records awaiting the archiver) have no text hash or archive link yet. */
+export type DocumentArchiveStatus = "pending" | "archived";
+
 /** Relationship between the evidence source and the tracked person or organisation. */
 export type EvidenceIndependence = "independent" | "official_record" | "affiliated" | "self_statement";
 
@@ -212,7 +218,7 @@ export interface Person {
   origin?: OriginMarker;
 }
 
-/** An archived public source document from which claims are extracted. */
+/** A public source document from which claims are extracted, archived by opencred or awaiting archiving. */
 export interface Document {
   id: RecordId;
   /** Canonical public URL of the source document. */
@@ -221,10 +227,12 @@ export interface Document {
   title: string;
   /** Publication date with known precision, or null when undetermined. */
   published_at: DateWithPrecision | null;
-  /** SHA-256 hash of the archived document text held by opencred. */
-  text_sha256: Sha256Hex;
-  /** Public archive link such as a Wayback Machine snapshot URL, or null if not yet archived. */
+  /** SHA-256 hash of the archived document text held by opencred; null only while archive_status is 'pending'. */
+  text_sha256: Sha256Hex | null;
+  /** Public archive link such as a Wayback Machine snapshot URL, or null if no snapshot exists yet; always null while archive_status is 'pending'. */
   archive_url: HttpUrl | null;
+  /** Set to 'pending' for a document opencred has not archived yet; omitted or 'archived' once opencred holds the text and its hash. */
+  archive_status?: DocumentArchiveStatus;
   /** Contributor identifier who submitted this source document. */
   added_by: string;
   /** Tracked people or organisations who speak in this document. */
@@ -323,7 +331,7 @@ export interface Criteria {
   /** Optional concise prose summary of the criteria. */
   summary?: string | null;
   /** Method version active when these criteria were written. */
-  method_version?: string;
+  method_version?: MethodVersion;
   origin?: OriginMarker;
 }
 
@@ -370,7 +378,7 @@ export interface Verdict {
   evidence_used: RecordId[];
   evidence_basis: EvidenceBasis;
   /** Method version hash under which this verdict was produced. */
-  method_version?: string;
+  method_version?: MethodVersion;
   judged_at?: IsoDateTime;
   origin?: OriginMarker;
 }
@@ -484,7 +492,7 @@ export interface ContributionBase {
   model: string;
   harness: HarnessInfo;
   /** Hash of method-defining files active when the contribution was created. */
-  method_version: string;
+  method_version: MethodVersion;
   submitted_at: IsoDateTime;
   check_results: ContributionCheckResults;
 }
@@ -543,5 +551,5 @@ export interface VerdictChange {
   /** Optional concise neutral summary of the change. */
   note?: string | null;
   /** Method version active when the change was recorded. */
-  method_version?: string;
+  method_version?: MethodVersion;
 }

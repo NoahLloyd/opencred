@@ -60,7 +60,7 @@ function asContribution(kind: string, payload: unknown): unknown {
     contributor: "contributor-1",
     model: "claude-opus-5-5",
     harness: { name: "opencred-cli", version: "0.1.0" },
-    method_version: "mv_prompt_example",
+    method_version: "mv_0123456789abcdef",
     submitted_at: "2026-12-03T00:00:00Z",
     check_results: { status: "skipped" },
     kind,

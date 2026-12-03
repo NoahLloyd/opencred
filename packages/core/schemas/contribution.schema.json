@@ -444,8 +444,7 @@
           "$ref": "./common.schema.json#/$defs/HarnessInfo"
         },
         "method_version": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "./common.schema.json#/$defs/MethodVersion",
           "description": "Hash of method-defining files active when the contribution was created."
         },
         "submitted_at": {

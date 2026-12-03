@@ -74,8 +74,7 @@
       "description": "Optional concise neutral summary of the change."
     },
     "method_version": {
-      "type": "string",
-      "minLength": 1,
+      "$ref": "./common.schema.json#/$defs/MethodVersion",
       "description": "Method version active when the change was recorded."
     }
   },

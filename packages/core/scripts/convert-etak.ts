@@ -16,6 +16,7 @@ import type {
   Criteria,
   CriteriaGradeStandards,
   DateWithPrecision,
+  Document,
   GradedVerdict,
   OriginMarker,
   Person,
@@ -270,9 +271,23 @@ function convertEtak(inputText: string): Map<string, string> {
   for (const list of [persons, claims, criteria, verdicts, etakPersons as { id: string }[], etakClaims as { id: string }[]]) {
     list.sort(byId);
   }
-  const unmappedSources = [...sources.values()]
-    .map((s) => ({ ...s, person_ids: [...s.person_ids].sort() }))
-    .sort((a, b) => (a.document_id < b.document_id ? -1 : a.document_id > b.document_id ? 1 : 0));
+  const documents: Document[] = [...sources.values()]
+    .map((s) =>
+      assertValidRecord("document", {
+        id: s.document_id,
+        url: s.url,
+        title: s.title,
+        published_at: null,
+        text_sha256: null,
+        archive_url: null,
+        archive_status: "pending",
+        added_by: "etak",
+        person_ids: [...s.person_ids].sort(),
+        extraction_complete: false,
+        origin: { source: "etak", source_id: null, source_url: null, imported_at: null },
+      })
+    )
+    .sort(byId);
   const evidenceLinks = etakClaims.reduce((n, c) => n + (c.evidence as unknown[]).length, 0);
 
   const manifest = {
@@ -281,18 +296,13 @@ function convertEtak(inputText: string): Map<string, string> {
     script: "packages/core/scripts/convert-etak.ts",
     records: {
       person: persons.length,
-      document: 0,
+      document: documents.length,
       claim: claims.length,
       criteria: criteria.length,
       evidence_item: 0,
       verdict: verdicts.length,
     },
     not_mapped: {
-      documents: {
-        count: unmappedSources.length,
-        reason:
-          "Document requires text_sha256 of opencred's archived page text; Etak's export has no page text. Sources are listed in etak-unmapped.json under the document_id their claims already reference.",
-      },
       evidence_items: {
         count: evidenceLinks,
         reason:
@@ -310,10 +320,11 @@ function convertEtak(inputText: string): Map<string, string> {
   return new Map([
     ["manifest.json", json(manifest)],
     ["persons.json", json(persons)],
+    ["documents.json", json(documents)],
     ["claims.json", json(claims)],
     ["criteria.json", json(criteria)],
     ["verdicts.json", json(verdicts)],
-    ["etak-unmapped.json", json({ persons: etakPersons, claims: etakClaims, sources: unmappedSources })],
+    ["etak-unmapped.json", json({ persons: etakPersons, claims: etakClaims })],
   ]);
 }
 

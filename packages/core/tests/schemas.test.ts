@@ -34,6 +34,7 @@ import {
 
 const SAMPLE_SHA256 = "a".repeat(64);
 const SAMPLE_TS = "2026-12-03T02:22:14Z";
+const SAMPLE_METHOD_VERSION = "mv_0123456789abcdef";
 
 function words(n: number): string {
   return Array.from({ length: n }, (_, i) => `word${i + 1}`).join(" ");
@@ -142,7 +143,7 @@ function makeCriteria(overrides: Record<string, unknown> = {}): Criteria {
       },
     ],
     supersedes_criteria_id: null,
-    method_version: "mv_2026_12_03_a1b2c3",
+    method_version: SAMPLE_METHOD_VERSION,
     ...overrides,
   } as Criteria;
 }
@@ -188,7 +189,7 @@ function makeVerdict(overrides: Record<string, unknown> = {}): Verdict {
     rationale: "NASA reported the New Glenn ESCAPADE launch occurred on 2025-11-13 (e_001), six days after the 2025-11-07 deadline.",
     evidence_used: ["e_001"],
     evidence_basis: "independent",
-    method_version: "mv_2026_12_03_a1b2c3",
+    method_version: SAMPLE_METHOD_VERSION,
     judged_at: SAMPLE_TS,
     ...overrides,
   } as Verdict;
@@ -206,7 +207,7 @@ function makeVerdictChange(overrides: Record<string, unknown> = {}): VerdictChan
     old_verdict_id: "v_000",
     new_verdict_id: "v_001",
     note: "Launch took place after the stated window.",
-    method_version: "mv_2026_12_03_a1b2c3",
+    method_version: SAMPLE_METHOD_VERSION,
     ...overrides,
   } as VerdictChange;
 }
@@ -216,7 +217,7 @@ const CONTRIBUTION_BASE = {
   contributor: "octocat",
   model: "claude-opus-4-6",
   harness: { name: "claude-code", version: "2.1.0" },
-  method_version: "mv_2026_12_03_a1b2c3",
+  method_version: SAMPLE_METHOD_VERSION,
   submitted_at: SAMPLE_TS,
   check_results: {
     status: "passed" as const,
@@ -332,6 +333,22 @@ describe("Document schema", () => {
     expect(validateDocument(makeDocument({ text_sha256: "deadbeef" })).valid).toBe(false);
     expect(validateDocument(makeDocument({ url: "file:///etc/passwd" })).valid).toBe(false);
     expect(validateDocument(makeDocument({ unknown_prop: 1 })).valid).toBe(false);
+  });
+
+  it("allows a null text hash and archive url only on a document explicitly pending archiving", () => {
+    const pending = { archive_status: "pending", text_sha256: null, archive_url: null, archived_at: null };
+    expect(validateDocument(makeDocument(pending)).valid).toBe(true);
+    expect(validateDocument(makeDocument({ ...pending, archived_at: undefined })).valid).toBe(true);
+    expect(validateDocument(makeDocument({ archive_status: "archived" })).valid).toBe(true);
+
+    expect(validateDocument(makeDocument({ text_sha256: null })).valid).toBe(false);
+    expect(validateDocument(makeDocument({ archive_status: "archived", text_sha256: null })).valid).toBe(false);
+    expect(validateDocument(makeDocument({ ...pending, text_sha256: SAMPLE_SHA256 })).valid).toBe(false);
+    expect(validateDocument(makeDocument({ ...pending, archive_url: "https://web.archive.org/web/2025/https://example.com/" })).valid).toBe(false);
+    expect(validateDocument(makeDocument({ ...pending, archived_at: SAMPLE_TS })).valid).toBe(false);
+    expect(validateDocument(makeDocument({ archive_status: "unknown" })).valid).toBe(false);
+    const { text_sha256: _omitted, ...withoutHash } = makeDocument(pending);
+    expect(validateDocument(withoutHash).valid).toBe(false);
   });
 });
 
@@ -697,6 +714,20 @@ describe("VerdictChange schema", () => {
     expect(
       validateVerdictChange(makeVerdictChange({ reason: "rejudge" })).valid
     ).toBe(false);
+  });
+});
+
+describe("MethodVersion", () => {
+  it("accepts only mv_ plus 16 lowercase hex characters on every method_version field", () => {
+    const bad = ["mv_2026_12_03_a1b2c3", "mv_0123456789ABCDEF", "mv_0123456789abcde", "mv_0123456789abcdef0", "0123456789abcdef", ""];
+    expect(validateCriteria(makeCriteria()).valid).toBe(true);
+    expect(validateVerdict(makeVerdict()).valid).toBe(true);
+    expect(validateVerdictChange(makeVerdictChange()).valid).toBe(true);
+    for (const method_version of bad) {
+      expect(validateCriteria(makeCriteria({ method_version })).valid).toBe(false);
+      expect(validateVerdict(makeVerdict({ method_version })).valid).toBe(false);
+      expect(validateVerdictChange(makeVerdictChange({ method_version })).valid).toBe(false);
+    }
   });
 });
 
