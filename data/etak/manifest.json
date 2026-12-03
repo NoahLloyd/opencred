@@ -1,0 +1,37 @@
+{
+  "source": "etak",
+  "input": {
+    "path": "web/src/data/subjects.json",
+    "sha256": "c7494dc6e9fffdb9ace6f991ffd07bc0aa36a083c248907e013d23f85e1b1c5d"
+  },
+  "script": "packages/core/scripts/convert-etak.ts",
+  "records": {
+    "person": 33,
+    "document": 0,
+    "claim": 590,
+    "criteria": 590,
+    "evidence_item": 0,
+    "verdict": 590
+  },
+  "not_mapped": {
+    "documents": {
+      "count": 328,
+      "reason": "Document requires text_sha256 of opencred's archived page text; Etak's export has no page text. Sources are listed in etak-unmapped.json under the document_id their claims already reference."
+    },
+    "evidence_items": {
+      "count": 2423,
+      "reason": "EvidenceItem requires a verbatim quote, note, publisher and independence; Etak's export has only title, url and published date. Links are kept in etak-unmapped.json as research leads."
+    },
+    "claims": []
+  },
+  "criteria_grades_not_stated": {
+    "true": 4,
+    "mostly_true": 29,
+    "mixed": 224,
+    "mostly_false": 29,
+    "false": 4
+  },
+  "criteria_without_any_parsed_grade": 1,
+  "etak_quote_verified_false": 10,
+  "etak_judges_disagree": 101
+}
