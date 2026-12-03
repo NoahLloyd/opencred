@@ -7,7 +7,32 @@ export const DEFAULT_WAYBACK_MAX_POLLS = 24;
 export const DEFAULT_WAYBACK_REQUEST_INTERVAL_MS = 5_000;
 export const DEFAULT_WAYBACK_TIMEOUT_MS = 60_000;
 
-export type WaybackSnapshotOutcome = { status: "saved"; archive_url: string } | { status: "failed"; error: string };
+/**
+ * Hosts where Wayback snapshots are known not to work, so none is requested. Empty: no host has been
+ * shown to fail yet. Operators add hosts with OPENCRED_SNAPSHOT_SKIP_HOSTS (see parseHostList).
+ */
+export const DEFAULT_SNAPSHOT_SKIP_HOSTS: readonly string[] = [];
+
+/** Reads a comma-separated host list such as "x.com, .example.org": trimmed, lowercased, leading "*." or "." and empty entries dropped. */
+export function parseHostList(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((host) => host.trim().toLowerCase().replace(/^\*?\./, "").replace(/\.$/, ""))
+    .filter((host) => host.length > 0);
+}
+
+/** True when the URL's host is one of `hosts` or a subdomain of one; false for a URL that does not parse. */
+export function hostMatches(url: string, hosts: readonly string[]): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return false;
+  }
+  return hosts.some((entry) => host === entry || host.endsWith("." + entry));
+}
+
+export type WaybackSnapshotOutcome ={ status: "saved"; archive_url: string } | { status: "failed"; error: string };
 
 /** Asks a public web archive to capture a URL now. Never throws; failures come back as an outcome. */
 export interface SnapshotRequester {

@@ -58,11 +58,15 @@
           "type": "null"
         }
       ],
-      "description": "Public archive link such as a Wayback Machine snapshot URL, or null if no snapshot exists yet; always null while archive_status is 'pending'."
+      "description": "Optional public archive link such as a Wayback Machine snapshot URL, or null when there is none (yet, or at all); always null while archive_status is 'pending'. opencred's own archived text, not this link, is what quotes are checked against."
     },
     "archive_status": {
       "$ref": "./common.schema.json#/$defs/DocumentArchiveStatus",
       "description": "Set to 'pending' for a document opencred has not archived yet; omitted or 'archived' once opencred holds the text and its hash."
+    },
+    "snapshot_status": {
+      "$ref": "./common.schema.json#/$defs/DocumentSnapshotStatus",
+      "description": "Outcome of the Wayback snapshot request for this document; omitted until there is one (no request yet, or one still in flight) and always omitted while archive_status is 'pending'."
     },
     "added_by": {
       "type": "string",
@@ -129,7 +133,8 @@
       },
       "archived_at": {
         "type": "null"
-      }
+      },
+      "snapshot_status": false
     }
   },
   "else": {

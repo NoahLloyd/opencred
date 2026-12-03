@@ -489,6 +489,15 @@
       ],
       "description": "Whether opencred has fetched and hashed its own copy of a document's text. 'pending' documents (such as imported records awaiting the archiver) have no text hash or archive link yet."
     },
+    "DocumentSnapshotStatus": {
+      "type": "string",
+      "enum": [
+        "saved",
+        "skipped",
+        "failed"
+      ],
+      "description": "Outcome of opencred's Wayback Machine snapshot request for an archived document: 'saved' (archive_url holds the snapshot link), 'skipped' (the host is on opencred's snapshot skip list, so no request was made), or 'failed' (every attempt failed). The public archive link is optional: no value counts for or against a claim, a contributor or a score."
+    },
     "EvidenceIndependence": {
       "type": "string",
       "enum": [

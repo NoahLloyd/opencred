@@ -24,7 +24,7 @@ function deferredSnapshots() {
   return { requester, requested, release: (outcome: WaybackSnapshotOutcome) => release(outcome) };
 }
 
-async function setup(snapshots: SnapshotRequester | null) {
+async function setup(snapshots: SnapshotRequester | null, snapshotSkipHosts: string[] = []) {
   const clock = new FakeClock("2026-12-03T10:00:00.000Z");
   const transport = new FakeTransport({
     "https://example.com/story": redirect("https://example.com/story/"),
@@ -38,7 +38,7 @@ async function setup(snapshots: SnapshotRequester | null) {
     rateLimiter: new HostRateLimiter({ intervalMs: 0, clock }),
   });
   const store = new InMemoryArchiveStore();
-  const archiver = new PageArchiver({ fetcher, store, snapshots, clock });
+  const archiver = new PageArchiver({ fetcher, store, snapshots, clock, snapshotSkipHosts });
   return { archiver, store, clock, transport };
 }
 
@@ -75,7 +75,7 @@ describe("PageArchiver", () => {
     const snapshots = deferredSnapshots();
     const { archiver, store } = await setup(snapshots.requester);
     const archived = await archiver.archive("https://example.com/story");
-    expect(archived.record.snapshot).toEqual({ status: "pending", requested_at: "2026-12-03T10:00:00.000Z" });
+    expect(archived.record.snapshot).toEqual({ status: "pending", requested_at: "2026-12-03T10:00:00.000Z", attempt: 1 });
     expect(snapshots.requested).toEqual(["https://example.com/story"]);
     expect((await store.getRecord(archived.record.id))?.snapshot.status).toBe("pending");
 
@@ -86,8 +86,10 @@ describe("PageArchiver", () => {
       requested_at: "2026-12-03T10:00:00.000Z",
       completed_at: "2026-12-03T10:00:00.000Z",
       archive_url: "https://web.archive.org/web/20261203100000/https://example.com/story",
+      attempt: 1,
     });
     expect(await store.getRecord(archived.record.id)).toEqual(settled);
+    expect(archiver.snapshotProgress(settled)).toEqual({ state: "saved", archive_url: "https://web.archive.org/web/20261203100000/https://example.com/story" });
   });
 
   it("records a failed snapshot without failing the archive", async () => {
@@ -120,6 +122,60 @@ describe("PageArchiver", () => {
     expect(third.reused).toBe(false);
     expect(third.record.id).not.toBe(first.record.id);
     expect(transport.requests).toHaveLength(4);
+  });
+
+  it("records a skip-listed host as skipped and never asks Wayback for it", async () => {
+    const snapshots = deferredSnapshots();
+    const { archiver, store } = await setup(snapshots.requester, ["example.com"]);
+    const archived = await archiver.archive("https://example.com/story");
+    expect(archived.record.snapshot).toEqual({ status: "skipped", reason: "host is on the snapshot skip list" });
+    expect(await archived.snapshot).toEqual(archived.record);
+    expect(archiver.snapshotProgress(archived.record)).toEqual({ state: "skipped" });
+    expect(await archiver.retrySnapshot(archived.record)).toEqual(archived.record);
+    expect((await store.getRecord(archived.record.id))?.snapshot.status).toBe("skipped");
+    expect(snapshots.requested).toEqual([]);
+  });
+
+  it("retries a failed snapshot up to three attempts in all, then reports it failed", async () => {
+    const requested: string[] = [];
+    const failing: SnapshotRequester = {
+      requestSnapshot: async (url) => {
+        requested.push(url);
+        return { status: "failed", error: "capture refused" };
+      },
+    };
+    const { archiver, store, clock } = await setup(failing);
+    let record = await (await archiver.archive("https://example.com/story")).snapshot;
+    expect(archiver.snapshotProgress(record)).toEqual({ state: "due", attempts: 1 });
+    clock.advance(60 * 60 * 1000);
+    record = await archiver.retrySnapshot(record);
+    expect(record.snapshot).toMatchObject({ status: "failed", attempt: 2, requested_at: "2026-12-03T11:00:00.000Z" });
+    record = await archiver.retrySnapshot(record);
+    expect(record.snapshot).toMatchObject({ status: "failed", attempt: 3 });
+    expect(archiver.snapshotProgress(record)).toEqual({ state: "failed" });
+    expect(await archiver.retrySnapshot(record)).toEqual(record);
+    expect(requested).toHaveLength(3);
+    expect(await store.getRecord(record.id)).toEqual(record);
+  });
+
+  it("requests a snapshot for a page archived without one, and treats a long-pending request as lost", async () => {
+    const { archiver: bulk, store, clock } = await setup(null);
+    const record = (await bulk.archive("https://example.com/story")).record;
+    expect(bulk.snapshotProgress(record)).toEqual({ state: "due", attempts: 0 });
+    expect(await bulk.retrySnapshot(record)).toEqual(record);
+
+    const snapshots = deferredSnapshots();
+    const archiver = new PageArchiver({ fetcher: new PageFetcher({ transport: async () => ({ status: 404, headers: {}, body: new Uint8Array() }) }), store, snapshots: snapshots.requester, clock });
+    const settling = archiver.retrySnapshot(record);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const pending = (await store.getRecord(record.id))!;
+    expect(pending.snapshot).toEqual({ status: "pending", requested_at: "2026-12-03T10:00:00.000Z", attempt: 1 });
+    expect(archiver.snapshotProgress(pending)).toEqual({ state: "in_flight" });
+    clock.advance(3 * 60 * 60 * 1000);
+    expect(archiver.snapshotProgress(pending)).toEqual({ state: "due", attempts: 1 });
+    snapshots.release({ status: "saved", archive_url: "https://web.archive.org/web/20261203100000/https://example.com/story" });
+    expect((await settling).snapshot.status).toBe("saved");
+    expect(snapshots.requested).toEqual(["https://example.com/story"]);
   });
 
   it("throws on pages it may not fetch or cannot read, and never asks Wayback for them", async () => {

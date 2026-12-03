@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Document } from "@opencred/core";
-import { HostRateLimiter, PageArchiver, PageFetcher, type SnapshotRequester, type TransportRequest, type TransportResponse, type VerifierClock } from "@opencred/verifier";
+import { HostRateLimiter, PageArchiver, PageFetcher, type SnapshotRequester, type TransportRequest, type TransportResponse, type VerifierClock, type WaybackSnapshotOutcome } from "@opencred/verifier";
 import { RecordStoreArchiveStore } from "../src/lib/contributions/archive-store";
 import { processPendingWork } from "../src/lib/contributions/cron";
 import type { SeedRecords } from "../src/lib/contributions/seed";
@@ -39,7 +39,7 @@ function pendingDocument(id: string, url: string): Document {
   };
 }
 
-function setup(documents: Document[], fetchMs = 500) {
+function setup(documents: Document[], fetchMs = 500, options: { skipHosts?: string[]; outcome?: (url: string) => WaybackSnapshotOutcome } = {}) {
   const store = new FileSystemRecordStore(dir);
   const archiveStore = new RecordStoreArchiveStore(store);
   const clock = new VirtualClock();
@@ -62,15 +62,17 @@ function setup(documents: Document[], fetchMs = 500) {
   const snapshots: SnapshotRequester = {
     requestSnapshot: async (url) => {
       snapshotUrls.push(url);
-      return { status: "failed", error: "test" };
+      return options.outcome?.(url) ?? { status: "failed", error: "test" };
     },
   };
+  const snapshotSkipHosts = options.skipHosts ?? [];
+  const background: Promise<unknown>[] = [];
   const seed: SeedRecords = { persons: [{ id: "s_ada", slug: "ada", name: "Ada", kind: "person", public_links: {} }], documents, claims: [], criteria: [] };
   const context: ApiContext = {
     store,
     archiveStore,
-    archiver: new PageArchiver({ fetcher, store: archiveStore, snapshots, clock }),
-    bulkArchiver: new PageArchiver({ fetcher, store: archiveStore, snapshots: null, clock }),
+    archiver: new PageArchiver({ fetcher, store: archiveStore, snapshots, clock, snapshotSkipHosts }),
+    bulkArchiver: new PageArchiver({ fetcher, store: archiveStore, snapshots: null, clock, snapshotSkipHosts }),
     seed: async () => seed,
     methodVersion: "mv_0123456789abcdef",
     auditorKeys: new Map(),
@@ -78,9 +80,11 @@ function setup(documents: Document[], fetchMs = 500) {
     clock,
     randomHex: () => "00",
     randomIndex: () => 0,
-    waitUntil: () => {},
+    waitUntil: (promise) => background.push(promise),
   };
-  return { context, stats, snapshotUrls };
+  /** Waits for the background snapshot requests started so far. */
+  const settled = () => Promise.all(background.splice(0));
+  return { context, stats, snapshotUrls, settled, clock };
 }
 
 beforeEach(() => {
@@ -143,5 +147,67 @@ describe("processPendingWork", () => {
     expect(snapshotUrls).toHaveLength(2);
     const stored = (await Bun.file(join(dir, "documents", "d_s5.json")).json()) as Document;
     expect(stored.archive_status).toBe("archived");
+  });
+
+  it("attempts a snapshot for every archived document over later runs, and records failed after three attempts", async () => {
+    const documents = Array.from({ length: 3 }, (_, i) => pendingDocument("d_s" + i, "https://s" + i + ".example/"));
+    const { context, snapshotUrls, settled } = setup(documents);
+    const readDocument = async (id: string) => (await Bun.file(join(dir, "documents", id + ".json")).json()) as Document;
+
+    await processPendingWork(context, { snapshotsPerRun: 2 });
+    await settled();
+    expect([...snapshotUrls].sort()).toEqual(["https://s0.example/", "https://s1.example/"]);
+    expect((await readDocument("d_s0")).snapshot_status).toBeUndefined();
+
+    // The page archived without a request comes first, then the oldest failure with attempts left.
+    const second = (await processPendingWork(context, { snapshotsPerRun: 2 })).body as { snapshot_requests: number };
+    await settled();
+    expect(second.snapshot_requests).toBe(2);
+    expect(snapshotUrls.slice(2).sort()).toEqual(["https://s0.example/", "https://s2.example/"]);
+
+    for (let run = 0; run < 5; run++) {
+      await processPendingWork(context, { snapshotsPerRun: 2 });
+      await settled();
+    }
+    expect(snapshotUrls).toHaveLength(9);
+    for (const id of ["d_s0", "d_s1", "d_s2"]) {
+      expect(await readDocument(id)).toMatchObject({ archive_status: "archived", archive_url: null, snapshot_status: "failed" });
+    }
+    const last = (await processPendingWork(context)).body as { snapshot_requests: number; snapshot_links_checked: number };
+    expect(last).toMatchObject({ snapshot_requests: 0, snapshot_links_checked: 0 });
+  });
+
+  it("records saved snapshots with their link, and skip-listed hosts as skipped with no request", async () => {
+    const archivedEarlier: Document = {
+      ...pendingDocument("d_old", "https://old.example/"),
+      archive_status: "archived",
+      text_sha256: "a".repeat(64),
+      archived_at: "2026-12-01T00:00:00.000Z",
+      archive_url: "https://web.archive.org/web/20261201000000/https://old.example/",
+    };
+    const documents = [
+      pendingDocument("d_a", "https://a.example/"),
+      pendingDocument("d_x", "https://x.example/1"),
+      pendingDocument("d_y", "https://news.x.example/2"),
+      archivedEarlier,
+    ];
+    const { context, snapshotUrls, settled } = setup(documents, 500, {
+      skipHosts: ["x.example"],
+      outcome: (url) => ({ status: "saved", archive_url: "https://web.archive.org/web/20261203050000/" + url }),
+    });
+    const readDocument = async (id: string) => (await Bun.file(join(dir, "documents", id + ".json")).json()) as Document;
+
+    const first = (await processPendingWork(context)).body as Record<string, unknown>;
+    await settled();
+    expect(first).toMatchObject({ snapshot_requests: 1, snapshot_links_added: [], snapshot_outcomes_recorded: { saved: 1, skipped: 2, failed: 0 } });
+    expect(snapshotUrls).toEqual(["https://a.example/"]);
+    expect(await readDocument("d_x")).toMatchObject({ archive_url: null, snapshot_status: "skipped" });
+    expect(await readDocument("d_y")).toMatchObject({ archive_url: null, snapshot_status: "skipped" });
+    expect(await readDocument("d_old")).toMatchObject({ archive_url: archivedEarlier.archive_url, snapshot_status: "saved" });
+
+    const second = (await processPendingWork(context)).body as Record<string, unknown>;
+    expect(second).toMatchObject({ snapshot_requests: 0, snapshot_links_checked: 1, snapshot_links_added: ["d_a"] });
+    expect(await readDocument("d_a")).toMatchObject({ archive_url: "https://web.archive.org/web/20261203050000/https://a.example/", snapshot_status: "saved" });
+    expect(snapshotUrls).toHaveLength(1);
   });
 });

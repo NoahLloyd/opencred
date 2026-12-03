@@ -151,6 +151,9 @@ export type DocumentSourceKind = "interview" | "podcast" | "post" | "article" | 
 /** Whether opencred has fetched and hashed its own copy of a document's text. 'pending' documents (such as imported records awaiting the archiver) have no text hash or archive link yet. */
 export type DocumentArchiveStatus = "pending" | "archived";
 
+/** Outcome of opencred's Wayback Machine snapshot request for an archived document: 'saved' (archive_url holds the snapshot link), 'skipped' (the host is on opencred's snapshot skip list, so no request was made), or 'failed' (every attempt failed). The public archive link is optional: no value counts for or against a claim, a contributor or a score. */
+export type DocumentSnapshotStatus = "saved" | "skipped" | "failed";
+
 /** Relationship between the evidence source and the tracked person or organisation. */
 export type EvidenceIndependence = "independent" | "official_record" | "affiliated" | "self_statement";
 
@@ -234,10 +237,12 @@ export interface Document {
   published_at: DateWithPrecision | null;
   /** SHA-256 hash of the archived document text held by opencred; null only while archive_status is 'pending'. */
   text_sha256: Sha256Hex | null;
-  /** Public archive link such as a Wayback Machine snapshot URL, or null if no snapshot exists yet; always null while archive_status is 'pending'. */
+  /** Optional public archive link such as a Wayback Machine snapshot URL, or null when there is none (yet, or at all); always null while archive_status is 'pending'. opencred's own archived text, not this link, is what quotes are checked against. */
   archive_url: HttpUrl | null;
   /** Set to 'pending' for a document opencred has not archived yet; omitted or 'archived' once opencred holds the text and its hash. */
   archive_status?: DocumentArchiveStatus;
+  /** Outcome of the Wayback snapshot request for this document; omitted until there is one (no request yet, or one still in flight) and always omitted while archive_status is 'pending'. */
+  snapshot_status?: DocumentSnapshotStatus;
   /** Contributor identifier who submitted this source document. */
   added_by: string;
   /** Tracked people or organisations who speak in this document. */

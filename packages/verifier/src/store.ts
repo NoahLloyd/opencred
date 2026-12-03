@@ -8,12 +8,17 @@ export function sha256Text(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-/** Wayback Machine snapshot state of an archived page. */
+/**
+ * Wayback Machine snapshot state of an archived page. `attempt` counts requests for this record, from 1;
+ * records written before it was added have none and count as attempt 1. `skipped` means the host is on
+ * the snapshot skip list and no request was made.
+ */
 export type ArchiveSnapshot =
   | { status: "not_requested" }
-  | { status: "pending"; requested_at: string }
-  | { status: "saved"; requested_at: string; completed_at: string; archive_url: string }
-  | { status: "failed"; requested_at: string; completed_at: string; error: string };
+  | { status: "skipped"; reason: string }
+  | { status: "pending"; requested_at: string; attempt?: number }
+  | { status: "saved"; requested_at: string; completed_at: string; archive_url: string; attempt?: number }
+  | { status: "failed"; requested_at: string; completed_at: string; error: string; attempt?: number };
 
 /** One fetch of one cited URL: where the text came from and how to find it. */
 export interface ArchiveRecord {
