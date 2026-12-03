@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { REPO_URL } from "@/lib/site";
-import { LegacyDarkShell } from "@/components/legacy-dark-shell";
+import { getAllSubjects } from "@/lib/subjects";
+import { sortDirectory, toDirectorySubject } from "@/lib/directory";
+import { CanonicalSubpageHeader } from "@/components/canonical-subpage-header";
+import { CanonicalFooter } from "@/components/canonical-footer";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -9,23 +11,21 @@ export const metadata: Metadata = {
     "How opencred.ai and the opencred browser extension handle data. No tracking, no browsing history collection, and local-only matching.",
 };
 
-const EXTENSION_STORAGE_KEYS = [
+const SUMMARY_GUARANTEES = [
   {
-    key: "opencred_settings",
-    purpose:
-      "Your X, Bluesky, and LinkedIn enable/disable toggles (enabledX, enabledBluesky, enabledLinkedIn).",
+    label: "No browsing history",
+    detail:
+      "The extension does not collect, store, or transmit pages you visit, handles you view, or queries you type.",
   },
   {
-    key: "opencred_subjects",
-    purpose: "Cached copy of the public subject dataset from https://opencred.ai/api/subjects.",
+    label: "Local-only matching",
+    detail:
+      "Profile matching on X, Bluesky, and LinkedIn runs entirely inside your browser against a locally cached copy of the public dataset.",
   },
   {
-    key: "opencred_subjects_updated_at",
-    purpose: "Timestamp of the last successful dataset refresh (used to enforce the 6-hour interval).",
-  },
-  {
-    key: "opencred_subjects_last_failed_at",
-    purpose: "Timestamp of the last failed refresh attempt (used to enforce the 5-minute retry cooldown).",
+    label: "No ads or trackers",
+    detail:
+      "Neither the extension nor opencred.ai runs advertising pixels, third-party analytics brokers, or remote code.",
   },
 ] as const;
 
@@ -47,239 +47,399 @@ const EXTENSION_PERMISSIONS = [
   },
 ] as const;
 
-export default function PrivacyPage() {
+const EXTENSION_STORAGE_KEYS = [
+  {
+    key: "opencred_settings",
+    purpose:
+      "Your X, Bluesky, and LinkedIn enable/disable toggles (enabledX, enabledBluesky, enabledLinkedIn).",
+  },
+  {
+    key: "opencred_subjects",
+    purpose:
+      "Cached copy of the public subject dataset from https://opencred.ai/api/subjects.",
+  },
+  {
+    key: "opencred_subjects_updated_at",
+    purpose:
+      "Timestamp of the last successful dataset refresh (used to enforce the 6-hour interval).",
+  },
+  {
+    key: "opencred_subjects_last_failed_at",
+    purpose:
+      "Timestamp of the last failed refresh attempt (used to enforce the 5-minute retry cooldown).",
+  },
+] as const;
+
+const SOURCE_LINKS: [string, string][] = [
+  ["web", "web source"],
+  ["extension", "extension source"],
+];
+
+function Mono({ children }: { children: React.ReactNode }) {
   return (
-    <LegacyDarkShell>
-    <main className="mx-auto max-w-[1000px] px-6 pt-10 pb-12 sm:px-10">
-      <div>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#9BA1A6] transition-colors hover:text-[#F7F8F8]"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M10 3.75L5.75 8L10 12.25"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>Index</span>
-        </Link>
-      </div>
+    <span className="font-mono text-[12px] text-[#1C1C1C] [overflow-wrap:anywhere]">
+      {children}
+    </span>
+  );
+}
 
-      <section className="mt-8 border-b border-white/[0.07] pb-9">
-        <h1 className="text-[30px] font-medium leading-[1.12] tracking-[-0.03em] text-[#F7F8F8] sm:text-[34px]">
-          Privacy
-        </h1>
-        <div className="mt-3 max-w-[720px] space-y-3 text-[15px] leading-[1.6] text-[#9BA1A6]">
-          <p>
-            This policy covers <span className="text-[#D4D6DC]">opencred.ai</span> and the{" "}
-            <span className="text-[#D4D6DC]">opencred</span> browser extension. opencred is built to
-            publish verifiable public track records without tracking the people who read them.
+export default function PrivacyPage() {
+  const searchableSubjects = sortDirectory(
+    getAllSubjects().map(toDirectorySubject),
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-[#1C1C1C]">
+      <CanonicalSubpageHeader subjects={searchableSubjects} />
+
+      <main className="mx-auto w-full max-w-[888px] flex-1 px-6 pt-12 pb-16">
+        {/* Page Header */}
+        <section>
+          <h1 className="text-[26px] font-medium leading-[32px] tracking-[-0.025em] text-[#1C1C1C]">
+            Privacy
+          </h1>
+
+          <div className="mt-3 max-w-[660px] space-y-2.5 text-[14.5px] leading-[1.58] text-[#4A4A4A]">
+            <p>
+              This policy covers{" "}
+              <span className="font-medium text-[#1C1C1C]">opencred.ai</span>{" "}
+              and the{" "}
+              <span className="font-medium text-[#1C1C1C]">opencred</span>{" "}
+              browser extension. opencred is built to publish verifiable public
+              track records without tracking the people who read them.
+            </p>
+          </div>
+
+          {/* Three-row guarantee ledger */}
+          <dl className="mt-6 border-y border-[#EFEFEF] text-[13px] leading-[19px]">
+            {SUMMARY_GUARANTEES.map((item, index) => (
+              <div
+                key={item.label}
+                className={`flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4 ${
+                  index < SUMMARY_GUARANTEES.length - 1
+                    ? "border-b border-[#F2F2F2]"
+                    : ""
+                }`}
+              >
+                <dt className="w-[156px] shrink-0 font-medium text-[#1C1C1C]">
+                  {item.label}
+                </dt>
+                <dd className="text-[#4A4A4A]">{item.detail}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {/* Part 1: Browser extension */}
+        <section aria-labelledby="extension" className="mt-12">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2
+              id="extension"
+              className="text-[18px] font-medium leading-[24px] tracking-[-0.018em] text-[#1C1C1C]"
+            >
+              Browser extension
+            </h2>
+            <span className="shrink-0 text-[12.5px] font-medium text-[#18794E]">
+              Local-only
+            </span>
+          </div>
+
+          <p className="mt-2 max-w-[680px] text-[13.5px] leading-[1.58] text-[#4A4A4A]">
+            The opencred extension does not collect, store, or transmit your
+            browsing history, personal data, cookies, authentication
+            credentials, or page contents. Search queries entered in the
+            extension popup filter the local dataset in memory and are never
+            sent over the network.
           </p>
-        </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="min-w-0 rounded-[10px] border border-white/[0.07] bg-[#0E0F12] px-4 py-4">
-            <div className="text-[14px] font-medium text-[#F7F8F8]">No browsing history</div>
-            <p className="mt-1.5 text-[13px] leading-[1.5] text-[#9BA1A6]">
-              The extension does not collect, store, or transmit pages you visit, handles you view,
-              or queries you type.
-            </p>
-          </div>
-          <div className="min-w-0 rounded-[10px] border border-white/[0.07] bg-[#0E0F12] px-4 py-4">
-            <div className="text-[14px] font-medium text-[#F7F8F8]">Local-only matching</div>
-            <p className="mt-1.5 text-[13px] leading-[1.5] text-[#9BA1A6]">
-              Profile matching on X, Bluesky, and LinkedIn runs entirely inside your browser against
-              a locally cached copy of the public dataset.
-            </p>
-          </div>
-          <div className="min-w-0 rounded-[10px] border border-white/[0.07] bg-[#0E0F12] px-4 py-4">
-            <div className="text-[14px] font-medium text-[#F7F8F8]">No ads or trackers</div>
-            <p className="mt-1.5 text-[13px] leading-[1.5] text-[#9BA1A6]">
-              Neither the extension nor opencred.ai runs advertising pixels, third-party analytics
-              brokers, or remote code.
-            </p>
-          </div>
-        </div>
-      </section>
+          {/* The single centerpiece #FAFAFA tray */}
+          <div className="mt-5 rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] p-[4px]">
+            <div className="flex h-[38px] items-center justify-between gap-4 px-4">
+              <span className="text-[13px] font-medium text-[#1C1C1C]">
+                How the extension handles data
+              </span>
+              <span className="hidden text-[12px] text-[#8A8A8A] sm:inline">
+                No cookies, user IDs, or page URLs
+              </span>
+            </div>
 
-      <section aria-labelledby="extension" className="border-b border-white/[0.07] py-9">
-        <div className="max-w-[720px]">
-          <h2
-            id="extension"
-            className="text-[22px] font-medium tracking-[-0.02em] text-[#F7F8F8]"
-          >
-            Browser extension
-          </h2>
-          <div className="mt-3 space-y-3 text-[14px] leading-[1.6] text-[#9BA1A6]">
-            <p>
-              <span className="text-[#D4D6DC]">What the extension does not collect:</span> The
-              opencred extension does not collect, store, or transmit your browsing history,
-              personal data, cookies, authentication credentials, or page contents. Search queries
-              entered in the extension popup filter the local dataset in memory and are never sent
-              over the network.
-            </p>
-            <p>
-              <span className="text-[#D4D6DC]">Local matching on X, Bluesky, and LinkedIn:</span>{" "}
-              When you visit <span className="font-mono text-[13px] text-[#D4D6DC]">x.com</span>,{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">twitter.com</span>,{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">bsky.app</span>, or{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">www.linkedin.com</span>, the
-              content script inspects public profile links, handles, and slugs on the page locally
-              and compares them against the public opencred dataset. It also checks the page&apos;s
-              light or dark surface theme locally so inline marks and hover cards match the page.
-              Nothing from the page leaves your browser.
-            </p>
-            <p>
-              <span className="text-[#D4D6DC]">Dataset refresh and claim details:</span> The
-              background service worker fetches the public subject dataset from{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">
-                https://opencred.ai/api/subjects
-              </span>{" "}
-              at most once every 6 hours, with a 5-minute retry cooldown if a request fails (falling
-              back to the dataset bundled with the extension). When you hover or click a matched
-              mark to inspect claims in Deep View, the background service worker may also fetch that
-              subject&apos;s public record from{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">
-                https://opencred.ai/api/subjects/&lt;slug&gt;
-              </span>{" "}
-              (cached in memory for 5 minutes). These requests contain no user identifiers, cookies,
-              or page URLs. The subject list is validated and cached in{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">chrome.storage.local</span>{" "}
-              alongside your X, Bluesky, and LinkedIn enable/disable toggles.
-            </p>
-            <p>
-              <span className="text-[#D4D6DC]">Outbound links:</span> The extension opens links to{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">https://opencred.ai</span>{" "}
-              (and on opencred.ai, links to public source URLs) only when you click them.
-            </p>
-          </div>
-        </div>
+            <div className="divide-y divide-[#F2F2F2] rounded-[14px] border border-[#EFEFEF] bg-white px-5 py-1 sm:px-[22px]">
+              <div className="py-3.5">
+                <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
+                      aria-hidden="true"
+                    />
+                    <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                      Local matching on X, Bluesky, and LinkedIn
+                    </h3>
+                  </div>
+                  <span className="shrink-0 text-[12px] font-medium leading-[18px] text-[#18794E]">
+                    On-device
+                  </span>
+                </div>
+                <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
+                  When you visit <Mono>x.com</Mono>, <Mono>twitter.com</Mono>,{" "}
+                  <Mono>bsky.app</Mono>, or <Mono>www.linkedin.com</Mono>, the
+                  content script inspects public profile links, handles, and
+                  slugs on the page locally and compares them against the public
+                  opencred dataset. It also checks the page&apos;s light or dark
+                  surface theme locally so inline marks and hover cards match
+                  the page. Nothing from the page leaves your browser.
+                </p>
+              </div>
 
-        <div className="mt-7">
-          <h3 className="text-[14px] font-medium text-[#D4D6DC]">Permissions used</h3>
-          <div className="mt-3 overflow-x-auto rounded-[10px] border border-white/[0.07]">
-            <table className="w-full min-w-[600px] text-left text-[13px]">
-              <thead className="bg-[#0E0F12] text-[12px] text-[#7C828D]">
-                <tr>
-                  <th className="px-4 py-2.5 font-normal">Permission</th>
-                  <th className="px-4 py-2.5 font-normal">Scope</th>
-                  <th className="px-4 py-2.5 font-normal">Purpose</th>
-                </tr>
-              </thead>
-              <tbody>
-                {EXTENSION_PERMISSIONS.map((row) => (
-                  <tr key={row.permission} className="border-t border-white/[0.06] align-top">
-                    <td className="px-4 py-3 font-medium text-[#F7F8F8]">{row.permission}</td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-[#D4D6DC]">{row.scope}</td>
-                    <td className="px-4 py-3 text-[#9BA1A6]">{row.why}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              <div className="py-3.5">
+                <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#737373]"
+                      aria-hidden="true"
+                    />
+                    <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                      Dataset refresh and claim details
+                    </h3>
+                  </div>
+                  <span className="shrink-0 text-[12px] leading-[18px] text-[#6B6B6B]">
+                    Public API
+                  </span>
+                </div>
+                <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
+                  The background service worker fetches the public subject
+                  dataset from <Mono>https://opencred.ai/api/subjects</Mono> at
+                  most once every 6 hours, with a 5-minute retry cooldown if a
+                  request fails (falling back to the dataset bundled with the
+                  extension). When you hover or click a matched mark to inspect
+                  claims in Deep View, the background service worker may also
+                  fetch that subject&apos;s public record from{" "}
+                  <Mono>https://opencred.ai/api/subjects/&lt;slug&gt;</Mono>{" "}
+                  (cached in memory for 5 minutes). These requests contain no
+                  user identifiers, cookies, or page URLs. The subject list is
+                  validated and cached in <Mono>chrome.storage.local</Mono>{" "}
+                  alongside your X, Bluesky, and LinkedIn enable/disable
+                  toggles.
+                </p>
+              </div>
 
-        <div className="mt-7">
-          <h3 className="text-[14px] font-medium text-[#D4D6DC]">
-            Data stored locally in chrome.storage.local
-          </h3>
-          <div className="mt-3 overflow-x-auto rounded-[10px] border border-white/[0.07]">
-            <table className="w-full min-w-[600px] text-left text-[13px]">
-              <thead className="bg-[#0E0F12] text-[12px] text-[#7C828D]">
-                <tr>
-                  <th className="px-4 py-2.5 font-normal">Key</th>
-                  <th className="px-4 py-2.5 font-normal">What is stored</th>
-                </tr>
-              </thead>
-              <tbody>
-                {EXTENSION_STORAGE_KEYS.map((row) => (
-                  <tr key={row.key} className="border-t border-white/[0.06] align-top">
-                    <td className="px-4 py-3 font-mono text-[12px] text-[#D4D6DC]">{row.key}</td>
-                    <td className="px-4 py-3 text-[#9BA1A6]">{row.purpose}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              <div className="py-3.5">
+                <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#BDBDBD]"
+                      aria-hidden="true"
+                    />
+                    <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                      Outbound links
+                    </h3>
+                  </div>
+                  <span className="shrink-0 text-[12px] leading-[18px] text-[#6B6B6B]">
+                    Click-only
+                  </span>
+                </div>
+                <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
+                  The extension opens links to <Mono>https://opencred.ai</Mono>{" "}
+                  (and on opencred.ai, links to public source URLs) only when
+                  you click them.
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
 
-      <section aria-labelledby="website" className="border-b border-white/[0.07] py-9">
-        <div className="max-w-[720px]">
-          <h2 id="website" className="text-[22px] font-medium tracking-[-0.02em] text-[#F7F8F8]">
-            Website and public API
-          </h2>
-          <div className="mt-3 space-y-3 text-[14px] leading-[1.6] text-[#9BA1A6]">
-            <p>
-              <span className="text-[#D4D6DC]">Standard server logs:</span> When your browser or the
-              extension requests a page or endpoint on{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">opencred.ai</span>, the hosting
-              infrastructure records standard HTTP request logs (such as IP address, timestamp,
-              requested path, and user agent) for security, reliability, and abuse prevention.
-              opencred does not sell this data or use it to build behavioral profiles.
-            </p>
-            <p>
-              <span className="text-[#D4D6DC]">Volunteer contributions:</span> Agents and volunteers
-              that submit verification work to{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">/api/contributions</span>{" "}
-              submit a public contributor handle along with public source URLs, short quotes,
-              evidence items, and verdicts. Accepted contributions become part of the public
-              opencred dataset (licensed under CC BY 4.0) so anyone can inspect and reproduce the
-              record. Do not include private or personal information in contributions.
-            </p>
-            <p>
-              <span className="text-[#D4D6DC]">External source links:</span> Records on opencred.ai
-              link out to public primary sources and archives. Clicking an external link takes you
-              to a third-party site governed by its own privacy policy.
-            </p>
+          {/* Open-ground hairline table: Permissions used */}
+          <div className="mt-8">
+            <div className="flex items-baseline justify-between gap-4">
+              <h3 className="text-[13.5px] font-medium text-[#1C1C1C]">
+                Permissions used
+              </h3>
+              <span className="shrink-0 text-[12px] text-[#8A8A8A] tabular-nums">
+                {EXTENSION_PERMISSIONS.length} permissions
+              </span>
+            </div>
+
+            <div className="mt-3 hidden grid-cols-[124px_248px_minmax(0,1fr)] items-center gap-4 border-b border-[#E6E6E6] pb-2 text-[11.5px] font-medium text-[#8A8A8A] md:grid">
+              <span>Permission</span>
+              <span>Scope</span>
+              <span>Purpose</span>
+            </div>
+
+            <div className="mt-2.5 divide-y divide-[#F2F2F2] border-y border-[#EFEFEF] md:mt-0 md:border-t-0">
+              {EXTENSION_PERMISSIONS.map((row) => (
+                <div
+                  key={row.permission}
+                  className="grid grid-cols-1 gap-1.5 py-3.5 md:grid-cols-[124px_248px_minmax(0,1fr)] md:items-start md:gap-4"
+                >
+                  <div className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                    {row.permission}
+                  </div>
+                  <div className="break-words font-mono text-[12px] leading-[18px] text-[#4A4A4A]">
+                    <span className="mr-1.5 font-sans text-[11.5px] text-[#8A8A8A] md:hidden">
+                      Scope
+                    </span>
+                    {row.scope}
+                  </div>
+                  <div className="min-w-0 text-[12.5px] leading-[1.55] text-[#6B6B6B] [overflow-wrap:anywhere]">
+                    {row.why}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
 
-      <section aria-labelledby="open-source" className="py-9">
-        <div className="max-w-[720px]">
-          <h2
-            id="open-source"
-            className="text-[22px] font-medium tracking-[-0.02em] text-[#F7F8F8]"
-          >
-            Open source and contact
-          </h2>
-          <div className="mt-3 space-y-3 text-[14px] leading-[1.6] text-[#9BA1A6]">
+          {/* Open-ground hairline table: Local storage */}
+          <div className="mt-8">
+            <div className="flex items-baseline justify-between gap-4">
+              <h3 className="text-[13.5px] font-medium text-[#1C1C1C]">
+                Data stored locally in{" "}
+                <span className="font-mono text-[12.5px]">
+                  chrome.storage.local
+                </span>
+              </h3>
+              <span className="shrink-0 text-[12px] text-[#8A8A8A] tabular-nums">
+                {EXTENSION_STORAGE_KEYS.length} keys
+              </span>
+            </div>
+
+            <div className="mt-3 hidden grid-cols-[268px_minmax(0,1fr)] items-center gap-4 border-b border-[#E6E6E6] pb-2 text-[11.5px] font-medium text-[#8A8A8A] md:grid">
+              <span>Key</span>
+              <span>What is stored</span>
+            </div>
+
+            <div className="mt-2.5 divide-y divide-[#F2F2F2] border-y border-[#EFEFEF] md:mt-0 md:border-t-0">
+              {EXTENSION_STORAGE_KEYS.map((row) => (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-1 gap-1 py-3.5 md:grid-cols-[268px_minmax(0,1fr)] md:items-start md:gap-4"
+                >
+                  <div className="break-all font-mono text-[12px] font-medium leading-[18px] text-[#1C1C1C]">
+                    {row.key}
+                  </div>
+                  <div className="min-w-0 text-[12.5px] leading-[1.55] text-[#6B6B6B] [overflow-wrap:anywhere]">
+                    {row.purpose}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Part 2: Website and public API */}
+        <section aria-labelledby="website" className="mt-13">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2
+              id="website"
+              className="text-[18px] font-medium leading-[24px] tracking-[-0.018em] text-[#1C1C1C]"
+            >
+              Website and public API
+            </h2>
+            <span className="shrink-0 text-[12.5px] text-[#6B6B6B]">
+              opencred.ai
+            </span>
+          </div>
+
+          <dl className="mt-4 divide-y divide-[#F2F2F2] border-y border-[#EFEFEF]">
+            <div className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6">
+              <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
+                Standard server logs
+              </dt>
+              <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
+                When your browser or the extension requests a page or endpoint
+                on <Mono>opencred.ai</Mono>, the hosting infrastructure records
+                standard HTTP request logs (such as IP address, timestamp,
+                requested path, and user agent) for security, reliability, and
+                abuse prevention. opencred does not sell this data or use it to
+                build behavioral profiles.
+              </dd>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6">
+              <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
+                Volunteer contributions
+              </dt>
+              <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
+                Agents and volunteers that submit verification work to{" "}
+                <Mono>/api/contributions</Mono> submit a public contributor
+                handle along with public source URLs, short quotes, evidence
+                items, and verdicts. Accepted contributions become part of the
+                public opencred dataset (licensed under CC BY 4.0) so anyone can
+                inspect and reproduce the record. Do not include private or
+                personal information in contributions.
+              </dd>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6">
+              <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
+                External source links
+              </dt>
+              <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
+                Records on opencred.ai link out to public primary sources and
+                archives. Clicking an external link takes you to a third-party
+                site governed by its own privacy policy.
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        {/* Open source and contact */}
+        <section aria-labelledby="open-source" className="mt-12">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2
+              id="open-source"
+              className="text-[18px] font-medium leading-[24px] tracking-[-0.018em] text-[#1C1C1C]"
+            >
+              Open source and contact
+            </h2>
+            <span className="shrink-0 text-[12.5px] text-[#6B6B6B]">
+              Auditable
+            </span>
+          </div>
+
+          <div className="mt-3 max-w-[700px] space-y-2.5 text-[13.5px] leading-[1.58] text-[#4A4A4A]">
             <p>
-              The source code for both{" "}
-              <span className="font-mono text-[13px] text-[#D4D6DC]">opencred.ai</span> and the
-              browser extension is public and can be audited directly in the{" "}
+              The source code for both <Mono>opencred.ai</Mono> and the browser
+              extension is public and can be audited directly in the{" "}
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#D4D6DC] underline decoration-white/20 underline-offset-2 transition-colors hover:text-[#F7F8F8]"
+                className="text-[#1C1C1C] underline decoration-[#D4D4D4] underline-offset-2 transition-colors hover:decoration-[#8A8A8A]"
               >
                 opencred GitHub repository
-              </a>
-              .
+              </a>{" "}
+              (
+              {SOURCE_LINKS.map(([path, label], i) => (
+                <span key={path}>
+                  {i > 0 && ", "}
+                  <a
+                    href={`${REPO_URL}/tree/main/${path}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#4A4A4A] underline decoration-[#D4D4D4] underline-offset-2 transition-colors hover:text-[#1C1C1C] hover:decoration-[#8A8A8A]"
+                  >
+                    {label}
+                  </a>
+                </span>
+              ))}
+              ).
             </p>
             <p>
-              If you have a question about this privacy policy or want to report a privacy issue,
-              please open an issue on{" "}
+              If you have a question about this privacy policy or want to report
+              a privacy issue, please open an issue on{" "}
               <a
                 href={`${REPO_URL}/issues`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#D4D6DC] underline decoration-white/20 underline-offset-2 transition-colors hover:text-[#F7F8F8]"
+                className="text-[#1C1C1C] underline decoration-[#D4D4D4] underline-offset-2 transition-colors hover:decoration-[#8A8A8A]"
               >
                 GitHub Issues
               </a>
               .
             </p>
           </div>
-        </div>
-      </section>
-    </main>
-    </LegacyDarkShell>
+        </section>
+      </main>
+
+      <CanonicalFooter />
+    </div>
   );
 }
