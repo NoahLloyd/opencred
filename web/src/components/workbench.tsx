@@ -279,7 +279,7 @@ export function Workbench({ subjects }: WorkbenchProps) {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search person or @handle"
+              placeholder="Search people"
               aria-label="Search people or handle"
               className="h-[30px] w-full rounded-[6px] border border-white/[0.08] bg-[#0A0B0D] pr-2.5 pl-8 text-[12.5px] text-[#F7F8F8] placeholder:text-[#7C828D] transition-colors hover:border-white/[0.14] focus:border-white/[0.22] focus:bg-[#0E0F12] focus:outline-none"
             />
@@ -547,10 +547,12 @@ export function Workbench({ subjects }: WorkbenchProps) {
                       </div>
                       <span className="mt-1 text-[11.5px] text-[#8F95A0] tabular-nums">
                         {selectedSubject.n_resolved} claims
-                        {selectedConfidence === "medium"
-                          ? ` · ${formatConfidenceLabel(selectedConfidence)}`
-                          : ""}
                       </span>
+                      {selectedConfidence === "medium" && (
+                        <span className="mt-0.5 text-[11px] text-[#7C828D]">
+                          {formatConfidenceLabel(selectedConfidence)}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -599,36 +601,30 @@ export function Workbench({ subjects }: WorkbenchProps) {
                           <p className="line-clamp-3 text-[12.5px] leading-[1.45] text-[#E4E6EA]">
                             {claim.proposition}
                           </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-[#8F95A0]">
-                            <span
-                              className={`font-medium ${verdictTextClass(
-                                claim.outcome
-                              )}`}
-                            >
-                              {formatOutcomeLabel(claim.outcome)}
-                            </span>
-                            {year && (
-                              <>
-                                <span aria-hidden="true" className="text-white/30">
-                                  ·
+                          <div className="mt-1.5 flex items-center justify-between gap-3 text-[11.5px] text-[#8F95A0]">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`font-medium ${verdictTextClass(
+                                  claim.outcome
+                                )}`}
+                              >
+                                {formatOutcomeLabel(claim.outcome)}
+                              </span>
+                              {year && (
+                                <span className="text-[#7C828D] tabular-nums">
+                                  {year}
                                 </span>
-                                <span className="tabular-nums">{year}</span>
-                              </>
-                            )}
+                              )}
+                            </div>
                             {domain && (
-                              <>
-                                <span aria-hidden="true" className="text-white/30">
-                                  ·
-                                </span>
-                                <a
-                                  href={claim.source_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="truncate text-[#9BA1A6] transition-colors hover:text-[#F7F8F8]"
-                                >
-                                  {domain}
-                                </a>
-                              </>
+                              <a
+                                href={claim.source_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="truncate text-[#8F95A0] transition-colors hover:text-[#F7F8F8]"
+                              >
+                                {domain}
+                              </a>
                             )}
                           </div>
                         </div>

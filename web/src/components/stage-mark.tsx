@@ -112,12 +112,11 @@ export function StageMark({
         r="5.5"
         fill="none"
         stroke={color}
-        strokeWidth={isMedium || isLow ? 1.35 : 1.5}
-        pathLength={isMedium || isLow ? 12 : undefined}
-        strokeDasharray={isMedium || isLow ? "1.8 1.2" : undefined}
-        strokeDashoffset={isMedium || isLow ? 0.9 : undefined}
-        strokeLinecap={isMedium || isLow ? "round" : undefined}
-        strokeOpacity={isLow ? 0.65 : isMedium ? 0.84 : 1}
+        strokeWidth="1.5"
+        pathLength={isMedium || isLow ? 16 : undefined}
+        strokeDasharray={isMedium || isLow ? "1.15 0.85" : undefined}
+        strokeDashoffset={isMedium || isLow ? 0.5 : undefined}
+        strokeOpacity={isLow ? 0.65 : isMedium ? 0.9 : 1}
       />
       {!isLow &&
         (share >= 0.995 ? (

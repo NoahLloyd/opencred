@@ -45,6 +45,7 @@ const POPOVER_STYLES = `
   z-index: 2147483647;
   pointer-events: none;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Helvetica Neue", Arial, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -176,16 +177,28 @@ const POPOVER_STYLES = `
   color: var(--oc-ink-primary);
 }
 
-.oc-meta-line {
+.oc-meta-row {
   margin-top: 3px;
-  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-size: 11.5px;
   font-weight: 400;
   line-height: 1.3;
   color: var(--oc-ink-muted);
+}
+
+.oc-meta-claims {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.oc-meta-conf {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .oc-body {
@@ -379,29 +392,29 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
 
   const hasClaims = typeof subject.n_resolved === 'number' && Number.isFinite(subject.n_resolved);
   if (hasClaims || confidence !== 'high') {
-    const metaLine = document.createElement('div');
-    metaLine.className = 'oc-meta-line';
+    const metaRow = document.createElement('div');
+    metaRow.className = 'oc-meta-row';
 
-    const parts: string[] = [];
     if (hasClaims) {
+      const claimsEl = document.createElement('span');
+      claimsEl.className = 'oc-meta-claims';
       if (redundantSingleSub) {
         const safe = Math.max(0, Math.round(subject.n_resolved));
-        parts.push(
-          `${safe} ${redundantSingleSub.label.toLowerCase()} ${safe === 1 ? 'claim' : 'claims'}`,
-        );
+        claimsEl.textContent = `${safe} ${redundantSingleSub.label.toLowerCase()} ${safe === 1 ? 'claim' : 'claims'}`;
       } else {
-        parts.push(formatClaimCount(subject.n_resolved));
+        claimsEl.textContent = formatClaimCount(subject.n_resolved);
       }
+      metaRow.appendChild(claimsEl);
     }
 
-    if (confidence === 'medium') {
-      parts.push('Medium confidence');
-    } else if (confidence === 'low') {
-      parts.push('Low confidence');
+    if (confidence === 'medium' || confidence === 'low') {
+      const confEl = document.createElement('span');
+      confEl.className = 'oc-meta-conf';
+      confEl.textContent = confidence === 'medium' ? 'Medium confidence' : 'Low confidence';
+      metaRow.appendChild(confEl);
     }
 
-    metaLine.textContent = parts.join(' · ');
-    headerWrap.appendChild(metaLine);
+    headerWrap.appendChild(metaRow);
   }
 
   card.appendChild(headerWrap);

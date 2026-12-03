@@ -34,12 +34,10 @@ export function StageMark({
         r="5.5"
         fill="none"
         stroke={color}
-        strokeWidth={isMedium ? 1.35 : 1.5}
-        pathLength={isMedium ? 12 : undefined}
-        strokeDasharray={isMedium ? '1.8 1.2' : undefined}
-        strokeDashoffset={isMedium ? 0.9 : undefined}
-        strokeLinecap={isMedium ? 'round' : undefined}
-        strokeOpacity={isMedium ? 0.84 : undefined}
+        strokeWidth="1.5"
+        pathLength={isMedium ? 16 : undefined}
+        strokeDasharray={isMedium ? '1.15 0.85' : undefined}
+        strokeDashoffset={isMedium ? 0.5 : undefined}
       />
       {share >= 0.995 ? (
         <circle

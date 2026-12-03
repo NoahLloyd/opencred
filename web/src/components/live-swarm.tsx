@@ -65,15 +65,12 @@ export function LiveSwarm({
           Live verification
         </h2>
 
-        <div className="inline-flex items-center gap-2 text-[13px] text-[#8F95A0]">
+        <div className="inline-flex items-center gap-3 text-[13px] text-[#8F95A0]">
           <span className="inline-flex items-center gap-1.5 text-[#D4D6DC] tabular-nums">
             <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
             <span>{activeCount} running</span>
           </span>
-          <span aria-hidden="true" className="text-white/30">
-            ·
-          </span>
-          <span>Sample feed</span>
+          <span className="text-[#7C828D]">Sample feed</span>
         </div>
       </div>
 
@@ -93,21 +90,18 @@ export function LiveSwarm({
                   className="group block py-3.5 transition-colors hover:bg-white/[0.025] md:-mx-3 md:rounded-[8px] md:px-3"
                 >
                   <div className="flex items-center justify-between gap-3 text-[12px]">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="font-mono text-[#E4E4E7]">
                         {item.handle}
                       </span>
-                      <span aria-hidden="true" className="text-white/30">
-                        ·
-                      </span>
-                      <span className="text-[#8F95A0]">{item.tool}</span>
+                      <span className="text-[#7C828D]">{item.tool}</span>
                       <svg
                         width="11"
                         height="11"
                         viewBox="0 0 16 16"
                         fill="none"
                         aria-hidden="true"
-                        className="shrink-0 text-white/40"
+                        className="shrink-0 text-white/35"
                       >
                         <path
                           d="M3.5 8H12.5M12.5 8L8.75 4.25M12.5 8L8.75 11.75"
@@ -155,14 +149,11 @@ export function LiveSwarm({
                       {entry.rank}
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <span className="truncate font-mono text-[13px] font-medium text-[#F2F3F5]">
                           {entry.handle}
                         </span>
-                        <span aria-hidden="true" className="text-white/30">
-                          ·
-                        </span>
-                        <span className="shrink-0 text-[12px] text-[#8F95A0]">
+                        <span className="shrink-0 text-[12px] text-[#7C828D]">
                           {entry.tool}
                         </span>
                       </div>

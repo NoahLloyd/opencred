@@ -170,13 +170,13 @@ export function ExtensionPreview({
           </div>
         </div>
 
-        <div className="mt-[3px] min-w-0 truncate text-[11.5px] font-normal leading-[1.3] text-[#7C828D]">
-          {claimsLabel}
-          {isMedium
-            ? " · Medium confidence"
-            : isLow
-              ? " · Low confidence"
-              : ""}
+        <div className="mt-[3px] flex items-center justify-between gap-3 text-[11.5px] font-normal leading-[1.3] text-[#7C828D]">
+          <span className="min-w-0 truncate">{claimsLabel}</span>
+          {(isMedium || isLow) && (
+            <span className="shrink-0 whitespace-nowrap">
+              {isMedium ? "Medium confidence" : "Low confidence"}
+            </span>
+          )}
         </div>
       </div>
 

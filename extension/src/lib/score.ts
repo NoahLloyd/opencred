@@ -144,13 +144,11 @@ export function createStageMarkSvg(
   ring.setAttribute('r', '5.5');
   ring.setAttribute('fill', 'none');
   ring.setAttribute('stroke', color);
-  ring.setAttribute('stroke-width', isMedium ? '1.35' : '1.5');
+  ring.setAttribute('stroke-width', '1.5');
   if (isMedium) {
-    ring.setAttribute('pathLength', '12');
-    ring.setAttribute('stroke-dasharray', '1.8 1.2');
-    ring.setAttribute('stroke-dashoffset', '0.9');
-    ring.setAttribute('stroke-linecap', 'round');
-    ring.setAttribute('stroke-opacity', '0.84');
+    ring.setAttribute('pathLength', '16');
+    ring.setAttribute('stroke-dasharray', '1.15 0.85');
+    ring.setAttribute('stroke-dashoffset', '0.5');
   }
   svg.appendChild(ring);
 
