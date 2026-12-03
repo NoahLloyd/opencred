@@ -63,6 +63,7 @@ export interface WorkResponse {
 export interface PublicLinks {
   x_handle?: string | null;
   linkedin_slug?: string | null;
+  bluesky_handle?: string | null;
   website?: string | null;
   wikipedia_url?: string | null;
   urls?: string[];

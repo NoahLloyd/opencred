@@ -51,6 +51,7 @@ export default function HomePage() {
     group: s.group,
     avatar: s.avatar,
     x_handle: s.x_handle,
+    bluesky_handle: s.bluesky_handle ?? null,
     score: s.score,
     interval_80: s.interval_80,
     confidence: s.confidence,

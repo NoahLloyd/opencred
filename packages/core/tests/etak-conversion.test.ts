@@ -63,6 +63,7 @@ interface SiteSubject {
   avatar: string | null;
   x_handle: string | null;
   linkedin_slug: string | null;
+  bluesky_handle?: string | null;
   score: number;
   n_total_claims: number;
   claims: { id: string; quote: string; proposition: string; outcome: string; judges_disagree: boolean | null }[];
@@ -267,11 +268,14 @@ describe("Etak conversion of a dataset sample (tests/fixtures)", () => {
       expect(dropped.size).toBeGreaterThan(0);
       for (const id of dropped) expect(stdout).toContain("Removed from the site: " + id);
       expect(after.flatMap((s) => s.claims).some((c) => c.judges_disagree === null)).toBe(true);
+      const persons = new Map(records(readOutput(join(dir as string, "out")), "persons.json.gz").map((p) => [p.id, p]));
       for (const [i, subject] of after.entries()) {
         const old = before[i] as SiteSubject;
-        for (const key of ["slug", "role", "group", "avatar", "x_handle", "linkedin_slug"] as const) {
+        for (const key of ["slug", "role", "group", "avatar", "x_handle", "linkedin_slug", "bluesky_handle"] as const) {
           expect(subject[key]).toEqual(old[key]);
         }
+        const links = persons.get(subject.id)?.public_links as Record<string, unknown> | undefined;
+        expect(links?.bluesky_handle).toEqual(old.bluesky_handle ?? null);
         expect(subject.claims.map((c) => c.id)).toEqual(old.claims.map((c) => c.id).filter((id) => !dropped.has(id)));
         expect(subject.n_total_claims).toBe(rows.filter((r) => r.record === "claim" && r.subject_id === subject.id).length);
         for (const claim of subject.claims) {

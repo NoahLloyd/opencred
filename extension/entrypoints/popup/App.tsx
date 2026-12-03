@@ -20,14 +20,25 @@ function matchRank(subject: Subject, rawQuery: string): number {
   const handleQuery = q.startsWith('@') ? q.slice(1) : q;
   const name = subject.name.toLowerCase();
   const handle = subject.x_handle?.toLowerCase() ?? '';
+  const bskyHandle = subject.bluesky_handle?.toLowerCase() ?? '';
   const slug = subject.slug.toLowerCase();
   const role = subject.role.toLowerCase();
 
-  if (handle && handleQuery && handle === handleQuery) return 1;
+  if (handleQuery && (handle === handleQuery || bskyHandle === handleQuery)) return 1;
   if (name.startsWith(q)) return 2;
-  if (handle && handleQuery && handle.startsWith(handleQuery)) return 3;
+  if (
+    handleQuery &&
+    ((handle && handle.startsWith(handleQuery)) || (bskyHandle && bskyHandle.startsWith(handleQuery)))
+  ) {
+    return 3;
+  }
   if (name.includes(q)) return 4;
-  if (handle && handleQuery && handle.includes(handleQuery)) return 5;
+  if (
+    handleQuery &&
+    ((handle && handle.includes(handleQuery)) || (bskyHandle && bskyHandle.includes(handleQuery)))
+  ) {
+    return 5;
+  }
   if (slug.includes(handleQuery)) return 6;
   if (role.includes(q)) return 7;
   return 0;
@@ -281,6 +292,19 @@ export default function App() {
           onClick={() => void toggleSetting('enabledLinkedIn')}
         >
           <span className="popup-toggle-label">Show on LinkedIn</span>
+          <span className="popup-switch" aria-hidden="true">
+            <span className="popup-switch-thumb" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.enabledBluesky}
+          className="popup-toggle"
+          onClick={() => void toggleSetting('enabledBluesky')}
+        >
+          <span className="popup-toggle-label">Show on Bluesky</span>
           <span className="popup-switch" aria-hidden="true">
             <span className="popup-switch-thumb" />
           </span>
