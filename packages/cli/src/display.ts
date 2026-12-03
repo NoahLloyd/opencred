@@ -81,7 +81,6 @@ export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntr
 
 export interface RunRecord {
   contributor: string;
-  verified: boolean;
   model: string;
   harness: { name: string; version: string };
   method_version: string;
@@ -97,7 +96,7 @@ export function summaryLines(kind: StepKind, task: BuiltTask, payload: Record<st
   const lines = [
     "Step:        " + STEPS[kind].title,
     "Target:      " + task.title,
-    "Contributor: " + record.contributor + (record.verified ? "" : " (self-declared, unverified)"),
+    "Contributor: " + record.contributor,
     "Model:       " + record.model,
     "Harness:     " + record.harness.name + " " + record.harness.version,
     "Method:      " + record.method_version,
@@ -134,7 +133,7 @@ export function checkResultLines(stored: StoredContribution): string[] {
   const { contribution } = stored;
   const checks = contribution.check_results;
   const lines = ["Submitted " + contribution.id + " (" + contribution.kind + ")"];
-  if (stored.identity && !stored.identity.verified) lines.push("Identity:    " + contribution.contributor + ", self-declared and unverified");
+  lines.push("Contributor: " + contribution.contributor + (stored.identity?.method === "github" ? ", verified GitHub account" : ""));
   const quotes = checks.quote_checks ?? [];
   if (quotes.length > 0) {
     const dropped = quotes.map((check, index) => ({ check, index })).filter(({ check }) => !check.verified);

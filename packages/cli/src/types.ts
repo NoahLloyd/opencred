@@ -221,3 +221,10 @@ export interface SubjectsIndex {
   count: number;
   subjects: { id: string; slug: string; name: string; role?: string | null }[];
 }
+
+/** GET /api/auth/whoami: the account behind a key. */
+export interface WhoAmI {
+  contributor: string;
+  role: "contributor" | "auditor";
+  identity: { verified: boolean; method: string };
+}

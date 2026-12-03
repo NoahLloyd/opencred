@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recomputePersonScores, type Claim, type Document, type Person } from "@opencred/core";
 import { HostRateLimiter, PageArchiver, PageFetcher, type TransportRequest, type TransportResponse, type VerifierClock } from "@opencred/verifier";
+import { issueAgentKey } from "../src/lib/contributions/auth";
+import { handleSignInCallback, handleSignInStart } from "../src/lib/contributions/github-sign-in";
 import { RecordStoreArchiveStore } from "../src/lib/contributions/archive-store";
 import {
   handleClaimEvidenceGet,
@@ -14,6 +16,7 @@ import {
   handleCronGet,
   handleMcpGet,
   handleMcpRequest,
+  handleWhoAmIGet,
   handleWorkGet,
 } from "../src/lib/contributions/handlers";
 import { loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
@@ -74,6 +77,7 @@ function makeContext(seed: SeedRecords = SEED): ApiContext {
     seed: async () => seed,
     methodVersion: META.method_version,
     auditorKeys: new Map([["etak-labs", "auditor-secret"]]),
+    github: null,
     clock,
     randomHex: (bytes) => (counter++).toString(16).padStart(bytes * 2, "0"),
     randomIndex: () => 0,
@@ -82,6 +86,7 @@ function makeContext(seed: SeedRecords = SEED): ApiContext {
 }
 
 beforeEach(() => {
+  keys = new Map();
   dir = mkdtempSync(join(tmpdir(), "opencred-api-"));
   fetched = [];
 });
@@ -97,14 +102,32 @@ function post(context: ApiContext, body: unknown, headers: Record<string, string
   return handleContributionsPost(request, context);
 }
 
+let keys: Map<string, string>;
+
+/** The agent key of a signed-in GitHub account with this login, signing them in on first use. */
+async function keyFor(context: ApiContext, login: string): Promise<string> {
+  const known = keys.get(login);
+  if (known) return known;
+  const issued = await issueAgentKey(
+    context.store,
+    { github_id: 1000 + keys.size, login },
+    { now: new Date("2026-12-01T00:00:00Z"), randomHex: (bytes) => (keys.size + 1).toString(16).padStart(bytes * 2, "a"), auditorKeys: context.auditorKeys },
+  );
+  if (!issued.ok) throw new Error(issued.error);
+  keys.set(login, issued.key);
+  return issued.key;
+}
+
+/** Submits as the signed-in account named by body.contributor, unless the test sends its own Authorization header. */
 async function submit(context: ApiContext, body: Record<string, unknown>, headers: Record<string, string> = {}) {
+  if (!("authorization" in headers) && typeof body.contributor === "string") headers = { ...headers, authorization: "Bearer " + (await keyFor(context, body.contributor)) };
   const response = await post(context, { ...META, ...body }, headers);
   return { status: response.status, body: (await response.json()) as any };
 }
 
 async function work(context: ApiContext, contributor?: string) {
-  const url = "http://localhost/api/work" + (contributor ? "?contributor=" + contributor : "");
-  return (await (await handleWorkGet(new Request(url), context)).json()) as any;
+  const headers: Record<string, string> = contributor ? { authorization: "Bearer " + (await keyFor(context, contributor)) } : {};
+  return (await (await handleWorkGet(new Request("http://localhost/api/work", { headers }), context)).json()) as any;
 }
 
 async function contributions(context: ApiContext, query = "") {
@@ -142,10 +165,13 @@ describe("POST /api/contributions", () => {
     const invalid = await submit(context, { contributor: "alice", kind: "extraction", payload: { person_id: "s_ada" } });
     expect(invalid.status).toBe(400);
     expect(invalid.body.errors.length).toBeGreaterThan(0);
-    expect((await submit(context, { ...extraction("-bad-", "single_submission", [PROMISE]) })).status).toBe(400);
-    const reserved = await submit(context, { ...extraction("etak", "single_submission", [PROMISE]) });
-    expect(reserved.status).toBe(400);
-    expect(reserved.body.error).toContain("reserved");
+    const noKey = await submit(context, extraction("alice", "single_submission", [PROMISE]), { authorization: "" });
+    expect(noKey.status).toBe(401);
+    expect(noKey.body.error).toContain("/api/auth/github");
+    expect((await submit(context, extraction("alice", "single_submission", [PROMISE]), { authorization: "Bearer oc_" + "0".repeat(48) })).status).toBe(401);
+    const otherName = await submit(context, extraction("mallory", "single_submission", [PROMISE]), { authorization: "Bearer " + (await keyFor(context, "alice")) });
+    expect(otherName.status).toBe(400);
+    expect(otherName.body.error).toContain("does not match the key's account, alice");
     const unknown = await submit(context, {
       contributor: "alice",
       kind: "criteria_review",
@@ -157,7 +183,7 @@ describe("POST /api/contributions", () => {
     expect(fetched).toEqual([]);
   });
 
-  it("stores a valid contribution with server-set id, time and checks, and marks the identity unverified", async () => {
+  it("stores a valid contribution with server-set id, time and checks, under the verified GitHub identity", async () => {
     const context = makeContext();
     const result = await submit(context, {
       ...extraction("alice", "single_submission", [PROMISE]),
@@ -177,12 +203,15 @@ describe("POST /api/contributions", () => {
     expect(contribution.harness).toEqual({ name: "claude-code", version: "2.1.0" });
     expect(contribution.check_results.status).toBe("passed");
     expect(contribution.check_results.quote_checks[0].verified).toBe(true);
-    expect(identity).toEqual({ verified: false, method: "self_declared" });
+    expect(identity).toEqual({ verified: true, method: "github", github_id: 1000, tier: "github_verified" });
     expect(fetched).toEqual([KEYNOTE]);
 
     const listed = await contributions(context);
     expect(listed.total).toBe(1);
-    expect(listed.contributions[0].identity.verified).toBe(false);
+    expect(listed.contributions[0].identity.verified).toBe(true);
+
+    const unnamed = await post(context, { ...META, ...extraction("alice", "single_submission", [PROMISE]), contributor: undefined }, { authorization: "Bearer " + (await keyFor(context, "alice")) });
+    expect(((await unnamed.json()) as any).contribution.contributor).toBe("alice");
   });
 
   it("stores a contribution whose quotes all fail, as failed, and adds no records", async () => {
@@ -400,10 +429,90 @@ describe("criteria, research, judging and verdict visibility", () => {
   });
 });
 
+describe("GitHub sign-in", () => {
+  function withGitHub(context: ApiContext, user: unknown): ApiContext {
+    return {
+      ...context,
+      github: {
+        clientId: "Iv1.test",
+        clientSecret: "shh",
+        fetch: async (input, init) => {
+          if (input === "https://github.com/login/oauth/access_token") {
+            expect(JSON.parse(init!.body!)).toMatchObject({ client_id: "Iv1.test", client_secret: "shh", code: "the-code" });
+            return Response.json({ access_token: "gho_token" });
+          }
+          expect(input).toBe("https://api.github.com/user");
+          expect(init!.headers!.Authorization).toBe("Bearer gho_token");
+          return Response.json(user);
+        },
+      },
+    };
+  }
+
+  async function signIn(context: ApiContext) {
+    const start = handleSignInStart(new Request("https://opencred.ai/api/auth/github"), context);
+    expect(start.status).toBe(302);
+    const location = new URL(start.headers.get("location")!);
+    expect(location.origin + location.pathname).toBe("https://github.com/login/oauth/authorize");
+    expect(location.searchParams.get("redirect_uri")).toBe("https://opencred.ai/api/auth/github/callback");
+    const state = location.searchParams.get("state")!;
+    const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
+    expect(start.headers.get("set-cookie")).toContain("HttpOnly");
+    const callback = (query: string, cookieHeader = cookie) =>
+      handleSignInCallback(new Request("https://opencred.ai/api/auth/github/callback?" + query, { headers: { cookie: cookieHeader } }), context);
+    return { state, callback };
+  }
+
+  it("issues one agent key per sign-in, names the contributor by GitHub login, and replaces the key on the next sign-in", async () => {
+    const context = withGitHub(makeContext(), { id: 42, login: "Octo-Cat" });
+    const { state, callback } = await signIn(context);
+    expect((await callback("code=the-code&state=wrong")).status).toBe(400);
+    expect((await callback("code=the-code&state=" + state, "")).status).toBe(400);
+
+    const done = await callback("code=the-code&state=" + state);
+    expect(done.status).toBe(200);
+    expect(done.headers.get("cache-control")).toBe("no-store");
+    const html = await done.text();
+    const key = /oc_[0-9a-f]{48}/.exec(html)![0];
+    expect(html).toContain("Signed in as Octo-Cat");
+    const stored = JSON.stringify(await Promise.all((await context.store.list("accounts/")).concat(await context.store.list("agent-keys/")).map((k) => context.store.read(k))));
+    expect(stored).not.toContain(key);
+
+    const who = async (token: string) => {
+      const response = await handleWhoAmIGet(new Request("http://localhost/api/auth/whoami", { headers: { authorization: "Bearer " + token } }), context);
+      return { status: response.status, body: (await response.json()) as any };
+    };
+    expect((await who(key)).body).toMatchObject({ contributor: "Octo-Cat", role: "contributor", identity: { verified: true, method: "github", github_id: 42, tier: "github_verified" }, permissions: { judging: true } });
+
+    const submitted = await submit(context, { ...extraction("octo-cat", "single_submission", [PROMISE]) }, { authorization: "Bearer " + key });
+    expect(submitted.status).toBe(201);
+    expect(submitted.body.contribution.contributor).toBe("Octo-Cat");
+
+    const again = await signIn(context);
+    const second = /oc_[0-9a-f]{48}/.exec(await (await again.callback("code=the-code&state=" + again.state)).text())![0];
+    expect(second).not.toBe(key);
+    expect((await who(key)).status).toBe(401);
+    expect((await who(second)).body.contributor).toBe("Octo-Cat");
+    expect((await who("auditor-secret")).body).toMatchObject({ contributor: "etak-labs", role: "auditor", permissions: { judging: false } });
+  });
+
+  it("refuses reserved and auditor names, and answers 503 when no GitHub App is configured", async () => {
+    for (const login of ["etak", "Etak-Labs"]) {
+      const context = withGitHub(makeContext(), { id: 7, login });
+      const { state, callback } = await signIn(context);
+      const refused = await callback("code=the-code&state=" + state);
+      expect(refused.status).toBe(403);
+      expect(await refused.text()).toContain("reserved");
+      expect(await context.store.list("accounts/")).toEqual([]);
+    }
+    expect(handleSignInStart(new Request("https://opencred.ai/api/auth/github"), makeContext()).status).toBe(503);
+  });
+});
+
 describe("auditor accounts", () => {
   it("need their key, get the auditor role, and add nothing to the record", async () => {
     const context = makeContext();
-    const noKey = await submit(context, extraction("etak-labs", "document_extraction", [PROMISE]));
+    const noKey = await submit(context, extraction("etak-labs", "document_extraction", [PROMISE]), { authorization: "" });
     expect(noKey.status).toBe(401);
     const wrongKey = await submit(context, extraction("Etak-Labs", "document_extraction", [PROMISE]), { authorization: "Bearer nope" });
     expect(wrongKey.status).toBe(401);
@@ -417,14 +526,15 @@ describe("auditor accounts", () => {
     const queued = (await work(context)).documents_needing_extraction.items[0];
     expect(queued).toMatchObject({ document_id: "d_keynote", full_extractors: [], extractions_needed: 2 });
 
-    const auditorWork = await (await handleWorkGet(new Request("http://localhost/api/work?contributor=etak-labs", { headers: { authorization: "Bearer auditor-secret" } }), context)).json();
+    const auditorWork = await (await handleWorkGet(new Request("http://localhost/api/work", { headers: { authorization: "Bearer auditor-secret" } }), context)).json();
     expect((auditorWork as any).judging.assignment).toBeNull();
   });
 });
 
 describe("POST /api/mcp", () => {
   async function rpc(context: ApiContext, message: unknown) {
-    const response = await handleMcpRequest(new Request("http://localhost/api/mcp", { method: "POST", body: JSON.stringify(message) }), context);
+    const headers = { authorization: "Bearer " + (await keyFor(context, "alice")) };
+    const response = await handleMcpRequest(new Request("http://localhost/api/mcp", { method: "POST", headers, body: JSON.stringify(message) }), context);
     return { status: response.status, body: response.status === 202 ? null : ((await response.json()) as any) };
   }
 
@@ -489,7 +599,7 @@ describe("record stores and seed", () => {
 
   it("refuses writes with 503 on Railway when no volume is attached", async () => {
     const context = { ...makeContext(), store: storeFromEnvironment({ RAILWAY_ENVIRONMENT: "production" }) };
-    const response = await post(context, { ...META, ...extraction("alice", "single_submission", [PROMISE]) });
+    const response = await post(context, { ...META, ...extraction("etak-labs", "single_submission", [PROMISE]) }, { authorization: "Bearer auditor-secret" });
     expect(response.status).toBe(503);
     expect(((await response.json()) as any).error).toContain("Railway volume");
     const onVolume = storeFromEnvironment({ RAILWAY_ENVIRONMENT: "production", RAILWAY_VOLUME_MOUNT_PATH: "/data" });

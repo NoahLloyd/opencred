@@ -74,6 +74,7 @@ function setup(documents: Document[], fetchMs = 500) {
     seed: async () => seed,
     methodVersion: "mv_0123456789abcdef",
     auditorKeys: new Map(),
+    github: null,
     clock,
     randomHex: () => "00",
     randomIndex: () => 0,

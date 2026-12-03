@@ -102,7 +102,13 @@ function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "fail
     calls.push({ method, url, headers: init?.headers ?? {}, body });
     const parsed = new URL(url);
     const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
-    if (parsed.pathname === "/api/work") return json(work(parsed.searchParams.get("contributor") ? (options.assignment ?? null) : null));
+    const key = /^Bearer (.+)$/.exec(init?.headers?.Authorization ?? "")?.[1];
+    if (parsed.pathname === "/api/auth/whoami") {
+      if (key === "secret-key") return json({ contributor: "etak-labs", role: "auditor", identity: { verified: true, method: "auditor_key" } });
+      if (key?.startsWith("key-")) return json({ contributor: key.slice(4), role: "contributor", identity: { verified: true, method: "github" } });
+      return json({ error: "That key is not valid" }, 401);
+    }
+    if (parsed.pathname === "/api/work") return json(work(key ? (options.assignment ?? null) : null));
     if (parsed.pathname === "/api/claims/c_claim1") return json(claimContext);
     if (parsed.pathname === "/api/claims/c_claim1/evidence") return json(evidence);
     if (parsed.pathname === "/api/contributions" && method === "POST") {
@@ -123,7 +129,7 @@ function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "fail
               ...(options.errors ? { errors: options.errors } : {}),
             },
           },
-          identity: { verified: false, method: "self_declared" },
+          identity: { verified: true, method: "github" },
           records: { persons: [], documents: [], claims: [], evidence: n > 0 ? ["e_x_0"] : [] },
         },
         201
@@ -194,8 +200,9 @@ function harness(answers: (string | null)[] = [], fetch?: CliDeps["fetch"], env:
   return { deps, out, err, asked, configDir, text: () => out.join("\n"), errors: () => err.join("\n") };
 }
 
-async function signIn(h: ReturnType<typeof harness>, handle = "alice", extra: string[] = []) {
-  expect(await main(["signin", "--handle", handle, ...extra], h.deps)).toBe(0);
+async function signIn(h: ReturnType<typeof harness>, handle = "alice", key = "key-" + handle) {
+  h.deps.fetch ??= mockApi().fetch;
+  expect(await main(["signin", "--api", API, "--key", key], h.deps)).toBe(0);
 }
 
 describe("opencred run: picking work", () => {
@@ -235,7 +242,7 @@ describe("opencred run: picking work", () => {
     expect(body.method_version).toBe(repoMethodVersion);
     expect(body.payload.claim_id).toBe("c_claim1");
     expect(body.payload.criteria_id).toBe("cr_claim1");
-    expect(post.headers.Authorization).toBeUndefined();
+    expect(post.headers.Authorization).toBe("Bearer key-alice");
   });
 
   it("shows the check results: quotes dropped, notes hidden, accepted", async () => {
@@ -249,7 +256,7 @@ describe("opencred run: picking work", () => {
     expect(code).toBe(0);
     const text = h.text();
     expect(text).toContain("Harness:     fake-agent fake-agent 1.2.3");
-    expect(text).toContain("Contributor: alice (self-declared, unverified)");
+    expect(text).toContain("Contributor: alice, verified GitHub account");
     expect(text).toContain("Quotes:      1 of 2 verified word for word; 1 dropped");
     expect(text).toContain("#2 not found on opencred's copy of the page (closest match 82% similar)");
     expect(text).toContain("Notes:       1 hidden from judges");
@@ -281,7 +288,7 @@ describe("opencred run: picking work", () => {
 });
 
 describe("opencred run: random judging", () => {
-  const assignment = { id: "as_1", contributor: "alice", claim_id: "c_claim1", criteria_id: "cr_claim1", assigned_at: "2026-12-03T00:00:00.000Z", identity: { verified: false, method: "self_declared" } };
+  const assignment = { id: "as_1", contributor: "alice", claim_id: "c_claim1", criteria_id: "cr_claim1", assigned_at: "2026-12-03T00:00:00.000Z", identity: { verified: true, method: "github" } };
 
   it("takes the assignment the API draws and judges only that claim on the pooled evidence", async () => {
     const api = mockApi({ assignment });
@@ -293,7 +300,7 @@ describe("opencred run: random judging", () => {
     expect(h.errors()).toBe("");
     expect(code).toBe(0);
     const workCall = api.calls.find((c) => c.url.includes("/api/work"))!;
-    expect(new URL(workCall.url).searchParams.get("contributor")).toBe("alice");
+    expect(workCall.headers.Authorization).toBe("Bearer key-alice");
     expect(h.text()).toContain("Assigned at random: claim c_claim1 under criteria cr_claim1.");
     const task = JSON.parse(agent.ran()!.input.slice(agent.ran()!.input.lastIndexOf("\n\n{") + 2)) as Record<string, any>;
     expect(task.evidence[0].id).toBe("e_one");
@@ -330,7 +337,7 @@ describe("opencred run: random judging", () => {
 
 describe("opencred run: local checks before submitting", () => {
   it("rejects output that does not match the step's output schema and submits nothing", async () => {
-    const api = mockApi({ assignment: { id: "as_1", contributor: "alice", claim_id: "c_claim1", criteria_id: "cr_claim1", assigned_at: "x", identity: { verified: false, method: "self_declared" } } });
+    const api = mockApi({ assignment: { id: "as_1", contributor: "alice", claim_id: "c_claim1", criteria_id: "cr_claim1", assigned_at: "x", identity: { verified: true, method: "github" } } });
     const h = harness([], api.fetch);
     await signIn(h);
     const agent = fakeAgent(JSON.stringify({ ...promptExample("verdict"), grade: "probably" }));
@@ -382,38 +389,54 @@ describe("opencred run: local checks before submitting", () => {
 });
 
 describe("identity", () => {
-  it("refuses to run before a handle is stored", async () => {
+  it("refuses to run before a key is stored, and says where to sign in", async () => {
     const h = harness([], mockApi().fetch);
     expect(await main(["run", "--api", API, "--model", "m1"], h.deps)).toBe(1);
     expect(h.errors()).toContain("not signed in");
+    expect(h.errors()).toContain(API + "/api/auth/github");
   });
 
-  it("stores the handle owner-readable only and marks it unverified", async () => {
-    const h = harness();
+  it("stores the key owner-readable only, under the account the API reports", async () => {
+    const h = harness([], mockApi().fetch, { OPENCRED_API_URL: API });
     await signIn(h, "bob-smith");
     const path = join(h.configDir, "config.json");
-    expect(JSON.parse(readFileSync(path, "utf8")).handle).toBe("bob-smith");
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ key: "key-bob-smith", handle: "bob-smith", method: "github" });
     if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
-    expect(h.text()).toContain("self-declared and unverified");
+    expect(h.text()).toContain("Signed in as bob-smith (verified GitHub account)");
     expect(await main(["whoami"], h.deps)).toBe(0);
-    expect(h.out.at(-1)).toBe("bob-smith (self-declared, unverified)");
+    expect(h.out.at(-1)).toBe("bob-smith (verified GitHub account)");
+    expect(await main(["signout"], h.deps)).toBe(0);
+    expect(JSON.parse(readFileSync(path, "utf8")).key).toBeUndefined();
   });
 
-  it("rejects handles the API would reject", async () => {
-    const h = harness();
-    expect(await main(["signin", "--handle=bad-"], h.deps)).toBe(1);
-    expect(await main(["signin", "--handle", "opencred"], h.deps)).toBe(1);
-    expect(h.errors()).toContain("reserved");
+  it("asks for the key after pointing at the sign-in page, and rejects a key the API does not know", async () => {
+    const h = harness(["key-carol"], mockApi().fetch);
+    expect(await main(["signin", "--api", API], h.deps)).toBe(0);
+    expect(h.text()).toContain(API + "/api/auth/github");
+    expect(h.text()).toContain("Signed in as carol");
+    const bad = harness([], mockApi().fetch);
+    expect(await main(["signin", "--api", API, "--key", "nope"], bad.deps)).toBe(1);
+    expect(bad.errors()).toContain("not valid");
+  });
+
+  it("uses OPENCRED_KEY over the stored key and asks the API whose it is", async () => {
+    const api = mockApi();
+    const h = harness([], api.fetch, { OPENCRED_KEY: "key-dana" });
+    const agent = fakeAgent(JSON.stringify(promptExample("research")));
+    expect(await main(["run", "--api", API, "--model", "m1", "--step", "research", "--yes", ...agent.flags], h.deps)).toBe(0);
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.headers.Authorization).toBe("Bearer key-dana");
+    expect((post.body as Record<string, unknown>).contributor).toBe("dana");
   });
 
   it("sends an auditor key as a bearer token", async () => {
     const api = mockApi();
     const h = harness([], api.fetch);
-    await signIn(h, "etak-labs", ["--auditor-key", "secret-key"]);
+    await signIn(h, "etak-labs", "secret-key");
     const agent = fakeAgent(JSON.stringify(promptExample("research")));
     expect(await main(["run", "--api", API, "--model", "m1", "--step", "research", "--yes", ...agent.flags], h.deps)).toBe(0);
     expect(api.calls.find((c) => c.method === "POST")!.headers.Authorization).toBe("Bearer secret-key");
-    expect(resolveIdentity({ storedHandle: "etak-labs", storedAuditorKey: "k" })).toMatchObject({ method: "auditor_key" });
+    expect(resolveIdentity({ storedKey: "k", storedHandle: "etak-labs", storedMethod: "auditor_key" }, API)).toMatchObject({ method: "auditor_key", handle: "etak-labs" });
   });
 
   it("takes the API URL from OPENCRED_API_URL when no flag is given", async () => {

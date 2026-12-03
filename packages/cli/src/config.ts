@@ -15,19 +15,18 @@ export interface AgentSettings {
 }
 
 export interface CliConfig {
-  /** The contributor's self-declared handle. */
+  /** The agent key issued by GitHub sign-in (or an auditor account's key), sent as `Authorization: Bearer <key>`. */
+  key?: string;
+  /** The account the API reported for the key when it was stored: a verified GitHub login, or an auditor account. */
   handle?: string;
-  /** An auditor account's key, sent as `Authorization: Bearer <key>`. */
-  auditor_key?: string;
+  /** How the key's account is identified: "github" or "auditor_key". */
+  method?: string;
   /** Where the API lives, for local development. */
   api_url?: string;
   agent?: AgentSettings;
 }
 
-/**
- * The config file holds a self-declared handle, which proves nothing, and possibly an auditor key,
- * which does, so it is written owner-readable only.
- */
+/** The config file holds the contributor's key, so it is written owner-readable only. */
 export function configPath(env: Record<string, string | undefined> = process.env): string {
   const dir = env.OPENCRED_CONFIG_DIR ?? (env.XDG_CONFIG_HOME ? join(env.XDG_CONFIG_HOME, "opencred") : join(homedir(), ".config", "opencred"));
   return join(dir, "config.json");

@@ -42,7 +42,7 @@ The site runs on [Railway](https://railway.com) as two services built from this 
 - **web** (`railway.json`): builds `@opencred/web` with Bun and runs `next start`. Attach a volume (for example at `/data`); the contribution API keeps its records there. Without a volume the API serves the seed records and refuses writes.
 - **cron** (`railway.cron.json`): runs `web/scripts/run-cron.ts` every hour, which calls `/api/cron/process` on the web service.
 
-Variables: `CRON_SECRET` on both services; `CRON_TARGET_URL` on cron (the web service's private URL, `http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`); `NEXT_PUBLIC_SITE_URL` on web once a custom domain is set (it defaults to the Railway domain); optionally `INTERNET_ARCHIVE_ACCESS_KEY`, `INTERNET_ARCHIVE_SECRET_KEY` and `OPENCRED_AUDITOR_KEYS` on web. See the "Hosting moves from Vercel to Railway" entry in [docs/decisions.md](docs/decisions.md).
+Variables: `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` on web (the sign-in GitHub App owned by the `opencred-ai` organisation, with callback URL `https://opencred.ai/api/auth/github/callback`; without them sign-in answers 503 and nobody can contribute); `CRON_SECRET` on both services; `CRON_TARGET_URL` on cron (the web service's private URL, `http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`); `NEXT_PUBLIC_SITE_URL` on web once a custom domain is set (it defaults to the Railway domain); optionally `INTERNET_ARCHIVE_ACCESS_KEY`, `INTERNET_ARCHIVE_SECRET_KEY` and `OPENCRED_AUDITOR_KEYS` on web. See the "Hosting moves from Vercel to Railway" entry in [docs/decisions.md](docs/decisions.md).
 
 ## License
 

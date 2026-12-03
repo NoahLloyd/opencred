@@ -1,18 +1,59 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { ContributorRole } from "@opencred/core";
+import type { RecordStore } from "./store";
 
-/** How a contributor's identity was established: a self-declared handle, or an auditor account's key. */
-export type ContributorIdentity = { verified: false; method: "self_declared" } | { verified: true; method: "auditor_key" };
+/**
+ * Account tiers. Today there is one: a person who signed in with GitHub. The permission table below
+ * is keyed by tier so a later unverified, self-registering agent tier is one more entry with a
+ * narrower row (docs/decisions.md, "Contributor sign-in"); nothing else needs to change.
+ */
+export type AccountTier = "github_verified";
+
+/** What an account may do, decided by its tier. */
+export interface TierPermissions {
+  /** Contribution kinds the tier may submit. */
+  kinds: readonly string[];
+  /** Whether the tier may take judging assignments. */
+  judging: boolean;
+}
+
+const ALL_KINDS = ["source", "extraction", "criteria", "criteria_review", "research", "verdict"] as const;
+
+export const TIER_PERMISSIONS: Record<AccountTier, TierPermissions> = {
+  github_verified: { kinds: ALL_KINDS, judging: true },
+};
+
+/**
+ * How a contributor's identity was established: a GitHub sign-in, or an auditor account's key.
+ * "self_declared" appears only on records stored before sign-in existed.
+ */
+export type ContributorIdentity =
+  | { verified: true; method: "github"; github_id: number; tier: AccountTier }
+  | { verified: true; method: "auditor_key" }
+  | { verified: false; method: "self_declared" };
 
 export type ContributorResolution =
-  | { ok: true; contributor: string; role: ContributorRole; identity: ContributorIdentity }
-  | { ok: false; status: 400 | 401; error: string };
+  | { ok: true; contributor: string; role: ContributorRole; identity: ContributorIdentity; permissions: TierPermissions }
+  | { ok: false; status: 400 | 401 | 403; error: string };
 
-/** GitHub login rules, so a later GitHub sign-in can map accounts onto the same handles. */
-const HANDLE_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+/** A signed-in person: one record per GitHub account, replaced when the login or key changes. */
+export interface Account {
+  id: string;
+  github_id: number;
+  /** The GitHub login at the last sign-in; contributions are recorded under it. */
+  login: string;
+  tier: AccountTier;
+  created_at: string;
+  /** SHA-256 of the account's one current agent key. The key itself is never stored. */
+  key_sha256: string;
+  key_issued_at: string;
+}
 
-/** Handles that name opencred itself or an import source, which contributors may not claim. */
+/** Names that stand for opencred itself or an import source, which no account may contribute as. */
 export const RESERVED_HANDLES: readonly string[] = ["opencred", "etak", "known-outcome-set", "admin", "system"];
+
+export const SIGN_IN_PATH = "/api/auth/github";
+const AGENT_KEY_PATTERN = /^oc_[0-9a-f]{48}$/;
 
 /**
  * Auditor accounts from OPENCRED_AUDITOR_KEYS: comma-separated "handle=key" pairs, such as
@@ -27,38 +68,111 @@ export function auditorKeysFromEnvironment(env: Record<string, string | undefine
   return keys;
 }
 
-function bearerToken(request: Request): string | null {
+export function bearerToken(request: Request): string | null {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") ?? "");
   return match ? match[1]!.trim() : null;
 }
 
-function sameSecret(a: string, b: string): boolean {
+export function sameSecret(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+function json(value: unknown): string {
+  return JSON.stringify(value, null, 2) + "\n";
+}
+
+function accountKey(githubId: number): string {
+  return "accounts/gh_" + githubId + ".json";
+}
+
 /**
- * The one place the API decides who is contributing and in which role. Until sign-in is decided it
- * accepts the handle the contributor declares and marks the identity unverified. Handles listed as
- * auditor accounts are the exception: they must send their key as "Authorization: Bearer <key>", and
- * only they get the auditor role. A GitHub sign-in replaces this function's body (reading the session
- * from the request) without changing its callers.
+ * Records a GitHub sign-in and issues the account's agent key. Each sign-in issues a new key and
+ * the previous one stops working, so a lost or leaked key is replaced by signing in again. Only the
+ * key's hash is stored; the caller shows the key once.
  */
-export function resolveContributor(request: Request, declaredHandle: unknown, auditorKeys: ReadonlyMap<string, string>): ContributorResolution {
-  if (typeof declaredHandle !== "string" || !HANDLE_PATTERN.test(declaredHandle)) {
-    return { ok: false, status: 400, error: "contributor must be a handle of 1 to 39 letters, digits or single hyphens, not starting or ending with a hyphen" };
+export async function issueAgentKey(
+  store: RecordStore,
+  user: { github_id: number; login: string },
+  options: { now: Date; randomHex(bytes: number): string; auditorKeys: ReadonlyMap<string, string> },
+): Promise<{ ok: true; account: Account; key: string } | { ok: false; error: string }> {
+  const handle = user.login.toLowerCase();
+  if (RESERVED_HANDLES.includes(handle) || options.auditorKeys.has(handle)) {
+    return { ok: false, error: "The GitHub login " + user.login + " is reserved on opencred and cannot contribute under that name." };
   }
-  if (RESERVED_HANDLES.includes(declaredHandle.toLowerCase())) {
-    return { ok: false, status: 400, error: "contributor handle " + declaredHandle + " is reserved" };
+  const at = options.now.toISOString();
+  const key = "oc_" + options.randomHex(24);
+  const keyHash = sha256(key);
+  const existing = await store.read(accountKey(user.github_id));
+  const previous = existing ? (JSON.parse(existing) as Account) : null;
+  const account: Account = {
+    id: "gh_" + user.github_id,
+    github_id: user.github_id,
+    login: user.login,
+    tier: previous?.tier ?? "github_verified",
+    created_at: previous?.created_at ?? at,
+    key_sha256: keyHash,
+    key_issued_at: at,
+  };
+  await store.create("agent-keys/" + keyHash + ".json", json({ account_id: account.id, issued_at: at }));
+  await store.write(accountKey(user.github_id), json(account));
+  return { ok: true, account, key };
+}
+
+async function accountForKey(store: RecordStore, key: string): Promise<Account | null> {
+  if (!AGENT_KEY_PATTERN.test(key)) return null;
+  const keyHash = sha256(key);
+  const keyRecord = await store.read("agent-keys/" + keyHash + ".json");
+  if (!keyRecord) return null;
+  const { account_id: accountId } = JSON.parse(keyRecord) as { account_id: string };
+  const body = await store.read("accounts/" + accountId + ".json");
+  if (!body) return null;
+  const account = JSON.parse(body) as Account;
+  return sameSecret(account.key_sha256, keyHash) ? account : null;
+}
+
+/**
+ * The one place the API decides who is contributing and in which role. The caller sends a key as
+ * "Authorization: Bearer <key>": an agent key issued by a GitHub sign-in names the contributor by
+ * their verified GitHub login, and an auditor account's key (OPENCRED_AUDITOR_KEYS) gives the
+ * auditor role. Nothing the caller declares about themselves is trusted; a declared handle is only
+ * compared with the key's account so a mix-up is reported instead of silently overridden.
+ */
+export async function resolveContributor(
+  request: Request,
+  declaredHandle: unknown,
+  context: { store: RecordStore; auditorKeys: ReadonlyMap<string, string> },
+): Promise<ContributorResolution> {
+  const token = bearerToken(request);
+  if (token === null) {
+    return { ok: false, status: 401, error: "Sign in with GitHub at " + SIGN_IN_PATH + " to get a key for your agent, then send it as Authorization: Bearer <key>" };
   }
-  const auditorKey = auditorKeys.get(declaredHandle.toLowerCase());
-  if (auditorKey !== undefined) {
-    const token = bearerToken(request);
-    if (token === null || !sameSecret(token, auditorKey)) {
-      return { ok: false, status: 401, error: declaredHandle + " is an auditor account; send its key as Authorization: Bearer <key>" };
+  let resolved: ContributorResolution | null = null;
+  for (const [handle, key] of context.auditorKeys) {
+    if (sameSecret(token, key)) {
+      resolved = { ok: true, contributor: handle, role: "auditor", identity: { verified: true, method: "auditor_key" }, permissions: { kinds: ALL_KINDS, judging: false } };
     }
-    return { ok: true, contributor: declaredHandle, role: "auditor", identity: { verified: true, method: "auditor_key" } };
   }
-  return { ok: true, contributor: declaredHandle, role: "contributor", identity: { verified: false, method: "self_declared" } };
+  if (!resolved) {
+    const account = await accountForKey(context.store, token);
+    if (!account) {
+      return { ok: false, status: 401, error: "That key is not valid (a new sign-in replaces the previous key). Sign in again at " + SIGN_IN_PATH };
+    }
+    resolved = {
+      ok: true,
+      contributor: account.login,
+      role: "contributor",
+      identity: { verified: true, method: "github", github_id: account.github_id, tier: account.tier },
+      permissions: TIER_PERMISSIONS[account.tier],
+    };
+  }
+  if (declaredHandle !== undefined && declaredHandle !== null && (typeof declaredHandle !== "string" || declaredHandle.toLowerCase() !== resolved.contributor.toLowerCase())) {
+    return { ok: false, status: 400, error: "contributor " + JSON.stringify(declaredHandle) + " does not match the key's account, " + resolved.contributor + "; omit contributor or send the matching name" };
+  }
+  return resolved;
 }
