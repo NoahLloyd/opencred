@@ -1,5 +1,4 @@
 import {
-  formatShortDate,
   getAllSubjects,
   getOrderedSubScores,
   getSubjectBySlug,
@@ -10,7 +9,6 @@ import {
 } from "@/components/home-shell";
 import { LiveHomeShell } from "@/components/live-home-shell";
 import { sortDirectory, toDirectorySubject } from "@/lib/directory";
-import type { SearchableClaim } from "@/components/search-command-modal";
 import type { TimelinePerson } from "@/components/timeline-feed";
 
 const FEATURED_POSTS: Record<
@@ -261,26 +259,11 @@ export default function HomePage() {
     allSubjects.map(toDirectorySubject),
   );
 
-  const searchableClaims: SearchableClaim[] = [];
-  for (const s of allSubjects) {
-    for (const claim of s.claims.slice(0, 6)) {
-      searchableClaims.push({
-        id: claim.id,
-        subjectSlug: s.slug,
-        subjectName: s.name,
-        quote: claim.quote || claim.proposition,
-        saidOnLabel: formatShortDate(claim.said_on),
-        outcome: claim.outcome,
-      });
-    }
-  }
-
   return (
     <LiveHomeShell
       featuredPeople={featuredPeople}
       activityRows={activityRows}
       subjects={directorySubjects}
-      searchableClaims={searchableClaims}
       activeAgentCount={42}
     />
   );
