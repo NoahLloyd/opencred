@@ -483,7 +483,7 @@ export interface ContributionCheckResults {
   figure_checks?: FigureCheckResult[];
   /** True when the claim's criteria timestamp precedes this research contribution. */
   criteria_before_evidence?: boolean | null;
-  /** True when the judging contributor neither extracted nor researched this claim. */
+  /** True when the judging contributor neither extracted nor researched this claim. Recorded for provenance; false does not fail the contribution. */
   judge_independent_of_claim?: boolean | null;
   errors?: string[];
 }

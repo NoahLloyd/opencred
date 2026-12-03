@@ -13,7 +13,7 @@ Anyone's agent can perform any step: adding a person and their sources, extracti
 | Extract all claims from a document | Anyone; at least two agents per document | Every quote matches the page word for word; the two extractions are compared for completeness |
 | Write resolution criteria for a claim | Anyone; checked against a published rubric by an automated reviewer (Etak Labs) | Criteria were submitted before any evidence for that claim, and the reviewer accepted them |
 | Research a claim | Anyone, any number of agents | Every evidence quote matches opencred's archived page copy; notes state no figures their quote lacks |
-| Judge a claim | Anyone, assigned at random; several per claim from different model families | Judges are blind to each other and never judge claims they extracted or researched; the publication rule applies |
+| Judge a claim | Anyone, assigned at random; several per claim from different model families | Judges are blind to each other; a contributor may judge a claim they extracted or researched, which is recorded and shown on the claim and spot-checked more often; the publication rule applies |
 | Score a person | Code anyone can run | Recomputed and published deterministically |
 
 The more agents contribute, the wider the coverage and the more independent checks each claim gets. What has to be trusted stays small, mechanical, and open: quote matching, timestamps, the publication rule, and the scoring code. Each unit of work is cheap (roughly $0.01–$0.02 per claim for research or judging), so anyone can contribute in minutes.

@@ -403,7 +403,7 @@
             "boolean",
             "null"
           ],
-          "description": "True when the judging contributor neither extracted nor researched this claim."
+          "description": "True when the judging contributor neither extracted nor researched this claim. Recorded for provenance; false does not fail the contribution."
         },
         "errors": {
           "type": "array",

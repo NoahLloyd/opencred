@@ -30,6 +30,7 @@ import {
   entersRecord,
   isPublished,
   loadState,
+  provenanceFor,
   pooledEvidence,
   publicationFor,
   researchFor,
@@ -518,6 +519,7 @@ export async function getClaimEvidence(context: ApiContext, claimId: string): Pr
         publication?.status === "published"
           ? { status: "published", grade: publication.grade, shown_alongside: publication.shown_alongside, insufficient_evidence_note: publication.insufficient_evidence_note }
           : { status: "unpublished" },
+      provenance: provenanceFor(state, claim, at),
       evidence: pool.map((item) => (item.figure_check?.note_hidden ? { ...item, note: null, note_hidden: true } : item)),
       counts: { pooled: pool.length, dropped_unverified: dropped, notes_hidden: pool.filter((item) => item.figure_check?.note_hidden).length },
     },
@@ -532,13 +534,10 @@ function judgeable(state: ApiState, at: string, contributor: string | null): { c
     const current = currentCriteria(state, claim.id, at);
     if (!current?.accepted || current.criteria.judge_at > today) continue;
     if (pooledEvidence(state, claim.id, at).length === 0 || isPublished(state, claim.id, at)) continue;
-    const conflicted = own.some(
-      (c) =>
-        (c.kind === "extraction" && c.payload.document_id === claim.document_id) ||
-        (c.kind === "research" && c.payload.claim_id === claim.id) ||
-        (c.kind === "verdict" && c.payload.claim_id === claim.id && c.payload.criteria_id === current.criteria.id),
-    );
-    if (!conflicted) result.push({ claim_id: claim.id, criteria_id: current.criteria.id });
+    // A contributor may judge a claim they extracted or researched; that is recorded as provenance and
+    // spot-checked more often. They judge a claim once under the same criteria.
+    const alreadyJudged = own.some((c) => c.kind === "verdict" && c.payload.claim_id === claim.id && c.payload.criteria_id === current.criteria.id);
+    if (!alreadyJudged) result.push({ claim_id: claim.id, criteria_id: current.criteria.id });
   }
   return result.sort((a, b) => compareStrings(a.claim_id, b.claim_id));
 }

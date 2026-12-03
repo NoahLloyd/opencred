@@ -121,7 +121,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  *   quote_checks is in the order of the quotes in the payload; an unverified quote drops its item.
  * - figure check: every evidence note against its quote, in evidence order; a failed note is hidden.
  * - criteria before evidence (research): see checkCriteriaBeforeEvidence in @opencred/core.
- * - judge independence (verdict): see checkJudgeIndependence in @opencred/core.
+ * - judge independence (verdict): recorded, never a failure; see checkJudgeIndependence in @opencred/core.
  *
  * status is "failed" when the schema check, criteria-before-evidence or judge independence fails, or
  * when a contribution with quotes has none that verify; otherwise "passed".
@@ -211,7 +211,7 @@ export class ContributionVerifier {
         ? checkJudgeIndependence(contribution, claim, await this.records.listContributionsForClaim(claim))
         : { passed: false, reason: `claim ${contribution.payload.claim_id} not found` };
       results.judge_independent_of_claim = rule.passed;
-      if (!rule.passed) {
+      if (!claim) {
         ruleFailed = true;
         errors.push(`judge independence: ${rule.reason}`);
       }

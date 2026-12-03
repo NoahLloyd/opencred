@@ -1,10 +1,12 @@
 import {
+  claimProvenance,
   criteriaReviewerSlotFor,
   criteriaSlotDecisions,
   decidePublication,
   isCriteriaAcceptedAt,
   isSpotCheckAuditor,
   type Claim,
+  type ClaimProvenance,
   type Contribution,
   type Criteria,
   type CriteriaReview,
@@ -239,3 +241,17 @@ export function publicationFor(state: ApiState, claimId: string, at: string): Pu
 export function isPublished(state: ApiState, claimId: string, at: string): boolean {
   return publicationFor(state, claimId, at)?.status === "published";
 }
+
+/**
+ * Who did which steps on a claim: its document's extractors, its criteria writers, and the
+ * researchers and judges under its current criteria's claim. Judges are named only once the claim
+ * has published, so the provenance never shows who is on an open panel.
+ */
+export function provenanceFor(state: ApiState, claim: Claim, at: string): ClaimProvenance {
+  const published = isPublished(state, claim.id, at);
+  const contributions = state.contributions
+    .map((stored) => stored.contribution)
+    .filter((c) => published || c.kind !== "verdict");
+  return claimProvenance(claim, contributions);
+}
+

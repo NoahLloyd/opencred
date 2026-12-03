@@ -148,7 +148,7 @@ async function pickTarget(values: Record<string, unknown>, identity: Identity, a
   const work = await api.work(1);
   const assignment = work.judging.assignment;
   if (!assignment) {
-    io.out("No claim is waiting for a judge you may take (you never judge claims you extracted or researched). Try again later.");
+    io.out("No claim is waiting for a judge you may take. Try again later.");
     return null;
   }
   io.out("Assigned at random: claim " + assignment.claim_id + " under criteria " + assignment.criteria_id + ".");
