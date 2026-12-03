@@ -192,6 +192,8 @@ export interface PublicLinks {
   x_handle?: string | null;
   /** LinkedIn profile or company path slug (e.g. 'company/givewell'). */
   linkedin_slug?: string | null;
+  /** Bluesky handle without leading '@' (e.g. 'garymarcus.bsky.social' or a custom domain). */
+  bluesky_handle?: string | null;
   /** Primary official website URL. */
   website?: HttpUrl | null;
   /** Wikipedia page URL, if one exists. */

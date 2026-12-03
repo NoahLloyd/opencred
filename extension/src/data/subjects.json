@@ -5,6 +5,7 @@
     "role": "Executive Chair, Amazon",
     "x_handle": "JeffBezos",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 74.81617647058825,
     "confidence": "low",
     "interval_80": [
@@ -65,6 +66,7 @@
     "role": "President, Anthropic",
     "x_handle": "DanielaAmodei",
     "linkedin_slug": "daniela-amodei-049b9537",
+    "bluesky_handle": null,
     "score": 73.63281250000001,
     "confidence": "low",
     "interval_80": [
@@ -125,6 +127,7 @@
     "role": "CEO, Microsoft",
     "x_handle": "satyanadella",
     "linkedin_slug": "satyanadella",
+    "bluesky_handle": null,
     "score": 74.27536231884059,
     "confidence": "low",
     "interval_80": [
@@ -194,6 +197,7 @@
     "role": "Chair, Berkshire Hathaway",
     "x_handle": "WarrenBuffett",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 73.72881355932203,
     "confidence": "low",
     "interval_80": [
@@ -272,6 +276,7 @@
     "role": "Roboticist, MIT Emeritus",
     "x_handle": "rodneyabrooks",
     "linkedin_slug": "rodney-brooks-38a627",
+    "bluesky_handle": "rodneyabrooks.bsky.social",
     "score": 73.24218750000001,
     "confidence": "low",
     "interval_80": [
@@ -341,6 +346,7 @@
     "role": "CEO, Meta",
     "x_handle": "finkd",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 73.46153846153847,
     "confidence": "low",
     "interval_80": [
@@ -410,6 +416,7 @@
     "role": "CEO, OpenAI",
     "x_handle": "sama",
     "linkedin_slug": "sam-altman-02685360",
+    "bluesky_handle": null,
     "score": 73.6220472440945,
     "confidence": "low",
     "interval_80": [
@@ -488,6 +495,7 @@
     "role": "CEO, Google DeepMind",
     "x_handle": "demishassabis",
     "linkedin_slug": "demis-hassabis",
+    "bluesky_handle": null,
     "score": 72.42063492063494,
     "confidence": "low",
     "interval_80": [
@@ -557,6 +565,7 @@
     "role": "Economist, Marginal Revolution",
     "x_handle": "tylercowen",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 72.08029197080295,
     "confidence": "low",
     "interval_80": [
@@ -617,6 +626,7 @@
     "role": "Cognitive Scientist & Author",
     "x_handle": "GaryMarcus",
     "linkedin_slug": "gary-marcus-11357717",
+    "bluesky_handle": "garymarcus.bsky.social",
     "score": 72.90209790209795,
     "confidence": "low",
     "interval_80": [
@@ -686,6 +696,7 @@
     "role": "Statistician, Silver Bulletin",
     "x_handle": "NateSilver538",
     "linkedin_slug": null,
+    "bluesky_handle": "natesilver.bsky.social",
     "score": 70.16129032258067,
     "confidence": "low",
     "interval_80": [
@@ -764,6 +775,7 @@
     "role": "AI Researcher, NYU",
     "x_handle": "ylecun",
     "linkedin_slug": "yann-lecun",
+    "bluesky_handle": "yann-lecun.bsky.social",
     "score": 69.55645161290327,
     "confidence": "low",
     "interval_80": [
@@ -833,6 +845,7 @@
     "role": "Founder, Bridgewater",
     "x_handle": "RayDalio",
     "linkedin_slug": "raydalio",
+    "bluesky_handle": null,
     "score": 69.84732824427482,
     "confidence": "low",
     "interval_80": [
@@ -902,6 +915,7 @@
     "role": "Co-founder, Microsoft",
     "x_handle": "BillGates",
     "linkedin_slug": "williamhgates",
+    "bluesky_handle": "billgates.bsky.social",
     "score": 68.40000000000002,
     "confidence": "low",
     "interval_80": [
@@ -971,6 +985,7 @@
     "role": "Host, Mad Money",
     "x_handle": "jimcramer",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 55.55555555555555,
     "confidence": "low",
     "interval_80": [
@@ -1031,6 +1046,7 @@
     "role": "Writer, Astral Codex Ten",
     "x_handle": "slatestarcodex",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 68.59504132231406,
     "confidence": "low",
     "interval_80": [
@@ -1100,6 +1116,7 @@
     "role": "CEO, Pershing Square",
     "x_handle": "BillAckman",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 68.52517985611513,
     "confidence": "low",
     "interval_80": [
@@ -1169,6 +1186,7 @@
     "role": "Charity Evaluator",
     "x_handle": "GiveWell",
     "linkedin_slug": "company/givewell",
+    "bluesky_handle": null,
     "score": 62.301587301587304,
     "confidence": "low",
     "interval_80": [
@@ -1238,6 +1256,7 @@
     "role": "Co-founder, MIRI",
     "x_handle": "ESYudkowsky",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 67.37288135593224,
     "confidence": "low",
     "interval_80": [
@@ -1307,6 +1326,7 @@
     "role": "Psychologist, Harvard",
     "x_handle": "sapinker",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 67.80575539568353,
     "confidence": "low",
     "interval_80": [
@@ -1367,6 +1387,7 @@
     "role": "Author & Risk Analyst",
     "x_handle": "nntaleb",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 66.79104477611945,
     "confidence": "low",
     "interval_80": [
@@ -1427,6 +1448,7 @@
     "role": "Founder, Scion Asset Mgmt",
     "x_handle": "michaeljburry",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 66.15044247787614,
     "confidence": "low",
     "interval_80": [
@@ -1496,6 +1518,7 @@
     "role": "CEO, NVIDIA",
     "x_handle": null,
     "linkedin_slug": "jenhsunhuang",
+    "bluesky_handle": null,
     "score": 67.00680272108849,
     "confidence": "low",
     "interval_80": [
@@ -1556,6 +1579,7 @@
     "role": "CEO, Anthropic",
     "x_handle": "DarioAmodei",
     "linkedin_slug": "dario-amodei-3934934",
+    "bluesky_handle": null,
     "score": 67.09558823529416,
     "confidence": "low",
     "interval_80": [
@@ -1625,6 +1649,7 @@
     "role": "Co-founder, Founders Fund",
     "x_handle": "peterthiel",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 63.15789473684215,
     "confidence": "low",
     "interval_80": [
@@ -1685,6 +1710,7 @@
     "role": "Investor & Author",
     "x_handle": "balajis",
     "linkedin_slug": "balajisrinivasan",
+    "bluesky_handle": null,
     "score": 65.00000000000004,
     "confidence": "low",
     "interval_80": [
@@ -1754,6 +1780,7 @@
     "role": "Founder, Khosla Ventures",
     "x_handle": "vkhosla",
     "linkedin_slug": "vinodkhosla",
+    "bluesky_handle": null,
     "score": 62.50000000000003,
     "confidence": "low",
     "interval_80": [
@@ -1823,6 +1850,7 @@
     "role": "Renewable Energy",
     "x_handle": "Orsted",
     "linkedin_slug": "company/orsted",
+    "bluesky_handle": null,
     "score": 60.507246376811594,
     "confidence": "low",
     "interval_80": [
@@ -1901,6 +1929,7 @@
     "role": "Co-founder, a16z",
     "x_handle": "pmarca",
     "linkedin_slug": "pmarca",
+    "bluesky_handle": null,
     "score": 62.58620689655181,
     "confidence": "low",
     "interval_80": [
@@ -1970,6 +1999,7 @@
     "role": "Co-founder, GMO",
     "x_handle": null,
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 60.840707964601826,
     "confidence": "low",
     "interval_80": [
@@ -2039,6 +2069,7 @@
     "role": "Author & Futurist",
     "x_handle": null,
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 60.16949152542378,
     "confidence": "low",
     "interval_80": [
@@ -2108,6 +2139,7 @@
     "role": "Economist, NYU",
     "x_handle": "Nouriel",
     "linkedin_slug": "nourielroubini",
+    "bluesky_handle": null,
     "score": 58.72641509433967,
     "confidence": "low",
     "interval_80": [
@@ -2177,6 +2209,7 @@
     "role": "CEO, xAI & Tesla",
     "x_handle": "elonmusk",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 55.78358208955228,
     "confidence": "low",
     "interval_80": [

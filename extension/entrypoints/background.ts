@@ -83,6 +83,10 @@ export default defineBackground(() => {
         typeof current.enabledLinkedIn === 'boolean'
           ? current.enabledLinkedIn
           : DEFAULT_SETTINGS.enabledLinkedIn,
+      enabledBluesky:
+        typeof current.enabledBluesky === 'boolean'
+          ? current.enabledBluesky
+          : DEFAULT_SETTINGS.enabledBluesky,
     });
     void refreshSubjectsIfStale();
   };

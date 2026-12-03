@@ -188,6 +188,7 @@ function merge(base: Subject | null, live: LivePerson, imported: readonly Checke
     avatar: base?.avatar ?? null,
     x_handle: base?.x_handle ?? person.public_links?.x_handle ?? null,
     linkedin_slug: base?.linkedin_slug ?? person.public_links?.linkedin_slug ?? null,
+    bluesky_handle: base?.bluesky_handle ?? person.public_links?.bluesky_handle ?? null,
     report_id: base?.report_id ?? "",
     etak_url: base?.etak_url ?? "",
     generated_at: at,
@@ -263,7 +264,7 @@ export async function resolveLiveSubjectParam(rawParam: string, sources?: LiveSo
   if (!cleaned) return null;
   const bySlug = subjects.find((subject) => subject.slug.toLowerCase() === cleaned);
   if (bySlug) return { subject: bySlug, isAlias: rawParam !== bySlug.slug };
-  const byHandle = subjects.find((subject) => subject.x_handle?.toLowerCase() === cleaned || subject.linkedin_slug?.toLowerCase() === cleaned);
+  const byHandle = subjects.find((subject) => subject.x_handle?.toLowerCase() === cleaned || subject.linkedin_slug?.toLowerCase() === cleaned || subject.bluesky_handle?.toLowerCase() === cleaned);
   return byHandle ? { subject: byHandle, isAlias: true } : null;
 }
 
@@ -276,6 +277,7 @@ export async function getLiveSlimSubjects(sources?: LiveSources): Promise<SlimSu
     group: s.group,
     avatar: s.avatar,
     x_handle: s.x_handle,
+    bluesky_handle: s.bluesky_handle ?? null,
     score: s.score,
     interval_80: s.interval_80,
     confidence: s.confidence,

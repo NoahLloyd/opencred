@@ -114,6 +114,7 @@ export interface Subject {
   avatar: string | null;
   x_handle: string | null;
   linkedin_slug: string | null;
+  bluesky_handle?: string | null;
   score: number;
   interval_80: [number, number];
   confidence: string;
@@ -137,6 +138,7 @@ export interface SlimSubject {
   group: SubjectGroup;
   avatar: string | null;
   x_handle: string | null;
+  bluesky_handle?: string | null;
   score: number;
   interval_80: [number, number];
   confidence: string;
@@ -161,6 +163,9 @@ for (const subject of subjects) {
   if (subject.linkedin_slug) {
     byHandle.set(subject.linkedin_slug.toLowerCase(), subject);
   }
+  if (subject.bluesky_handle) {
+    byHandle.set(subject.bluesky_handle.toLowerCase(), subject);
+  }
 }
 
 export function getAllSubjects(): Subject[] {
@@ -176,6 +181,7 @@ export function getSlimSubjects(): SlimSubject[] {
     group: s.group,
     avatar: s.avatar,
     x_handle: s.x_handle,
+    bluesky_handle: s.bluesky_handle ?? null,
     score: s.score,
     interval_80: s.interval_80,
     confidence: s.confidence,
