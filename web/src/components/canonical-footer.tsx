@@ -16,7 +16,7 @@ function getDisplayRunHost(): string {
 function getCopyRunCommand(): string {
   const base =
     SITE_URL && !SITE_URL.includes("localhost") ? SITE_URL : CANONICAL_URL;
-  return `Read ${base}/run.txt and do one piece of opencred work.`;
+  return `Read ${base}/run.txt and check open claims.`;
 }
 
 function CopyGlyph({ copied }: { copied: boolean }) {

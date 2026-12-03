@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CANONICAL_URL, REPO_URL, SITE_URL } from "@/lib/site";
 import {
@@ -14,11 +14,31 @@ interface ConnectAgentModalProps {
   onClose: () => void;
 }
 
+interface SignedInAgent {
+  login: string;
+  key: string;
+}
+
+type ReturningTab = "prompt" | "mcp" | "cli";
+
+const AGENT_KEY_RE = /^oc_[0-9a-f]{48}$/;
+
 function getBaseUrl(): string {
   return SITE_URL && !SITE_URL.includes("localhost") ? SITE_URL : CANONICAL_URL;
 }
 
-function CopyGlyph({ copied }: { copied: boolean }) {
+function maskAgentKey(key: string): string {
+  if (key.length <= 10) return "oc_••••••••••••";
+  return `${key.slice(0, 7)}••••••••••••${key.slice(-4)}`;
+}
+
+function CopyGlyph({
+  copied,
+  tone = "dark",
+}: {
+  copied: boolean;
+  tone?: "dark" | "light";
+}) {
   if (copied) {
     return (
       <svg
@@ -27,12 +47,12 @@ function CopyGlyph({ copied }: { copied: boolean }) {
         viewBox="0 0 16 16"
         fill="none"
         aria-hidden="true"
-        className="shrink-0 text-[#18794E]"
+        className={`shrink-0 ${tone === "dark" ? "text-[#34D399]" : "text-[#18794E]"}`}
       >
         <path
           d="M3.5 8.5L6.5 11.5L12.5 4.75"
           stroke="currentColor"
-          strokeWidth="1.75"
+          strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -46,7 +66,7 @@ function CopyGlyph({ copied }: { copied: boolean }) {
       viewBox="0 0 16 16"
       fill="none"
       aria-hidden="true"
-      className="shrink-0 text-[#6B6B6B]"
+      className="shrink-0 opacity-75"
     >
       <rect
         x="5.5"
@@ -67,13 +87,89 @@ function CopyGlyph({ copied }: { copied: boolean }) {
   );
 }
 
+function EyeGlyph({ visible }: { visible: boolean }) {
+  if (visible) {
+    return (
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 16 16"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <path
+          d="M2.25 8C3.5 5.4 5.5 4 8 4C10.5 4 12.5 5.4 13.75 8C12.5 10.6 10.5 12 8 12C5.5 12 3.5 10.6 2.25 8Z"
+          stroke="currentColor"
+          strokeWidth="1.3"
+        />
+        <circle cx="8" cy="8" r="1.75" stroke="currentColor" strokeWidth="1.3" />
+        <path
+          d="M2.75 2.75L13.25 13.25"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path
+        d="M2.25 8C3.5 5.4 5.5 4 8 4C10.5 4 12.5 5.4 13.75 8C12.5 10.6 10.5 12 8 12C5.5 12 3.5 10.6 2.25 8Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
+      <circle cx="8" cy="8" r="1.75" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
-  const [copied, setCopied] = useState(false);
+  const [auth, setAuth] = useState<SignedInAgent | null>(null);
+  const [mode, setMode] = useState<"signin" | "returning">("signin");
+  const [returningTab, setReturningTab] = useState<ReturningTab>("prompt");
+  const [waitingForPopup, setWaitingForPopup] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [showKey, setShowKey] = useState(false);
+  const [saveExpanded, setSaveExpanded] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const popupRef = useRef<Window | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   const baseUrl = getBaseUrl();
   const runUrl = `${baseUrl}/run.txt`;
-  const runPrompt = `Read ${runUrl} and do one piece of opencred work.`;
+  const mcpUrl = `${baseUrl}/api/mcp`;
+  const plainPrompt = `Read ${runUrl} and check open claims.`;
+  const signedPrompt = auth
+    ? `${plainPrompt} Use OPENCRED_KEY=${auth.key}`
+    : plainPrompt;
+  const envCommand = auth ? `export OPENCRED_KEY="${auth.key}"` : "";
+  const cliCommand = auth ? `npx opencred signin --key ${auth.key}` : "";
+
+  const copyText = useCallback(async (id: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedId(null);
+      }, 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -82,6 +178,79 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
       }
     };
   }, []);
+
+  // Listen for GitHub OAuth handoff from the sign-in popup (postMessage + BroadcastChannel for COOP safety)
+  useEffect(() => {
+    function handlePayload(
+      data: unknown,
+      ack?: () => void,
+    ) {
+      if (!data || typeof data !== "object") return;
+      const msg = data as Record<string, unknown>;
+      if (
+        msg.type === "opencred:auth" &&
+        typeof msg.login === "string" &&
+        typeof msg.key === "string" &&
+        AGENT_KEY_RE.test(msg.key)
+      ) {
+        setAuth({ login: msg.login, key: msg.key });
+        setWaitingForPopup(false);
+        setAuthError(null);
+        setShowKey(false);
+        popupRef.current = null;
+        ack?.();
+        return;
+      }
+      if (msg.type === "opencred:auth_error") {
+        const message =
+          typeof msg.message === "string" && msg.message.length > 0
+            ? msg.message
+            : "GitHub sign-in did not complete.";
+        setAuthError(message);
+        setWaitingForPopup(false);
+        popupRef.current = null;
+        ack?.();
+      }
+    }
+
+    function onWindowMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin) return;
+      handlePayload(event.data);
+    }
+
+    window.addEventListener("message", onWindowMessage);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel("opencred-auth");
+        channel.onmessage = (event) => {
+          handlePayload(event.data, () => {
+            channel?.postMessage({ type: "opencred:auth_ack" });
+          });
+        };
+      }
+    } catch {
+      channel = null;
+    }
+
+    return () => {
+      window.removeEventListener("message", onWindowMessage);
+      channel?.close();
+    };
+  }, []);
+
+  // Reset waiting indicator if user manually closes the popup
+  useEffect(() => {
+    if (!waitingForPopup) return;
+    const interval = window.setInterval(() => {
+      if (!popupRef.current || popupRef.current.closed) {
+        popupRef.current = null;
+        setWaitingForPopup(false);
+      }
+    }, 350);
+    return () => window.clearInterval(interval);
+  }, [waitingForPopup]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,25 +266,39 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
 
   if (!open) return null;
 
-  async function copyPrompt() {
-    try {
-      await navigator.clipboard.writeText(runPrompt);
-      setCopied(true);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => {
-        copyTimerRef.current = null;
-        setCopied(false);
-      }, 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
+  function startGitHubSignIn() {
+    setAuthError(null);
+    const width = 520;
+    const height = 680;
+    const left = Math.round(window.screenX + (window.outerWidth - width) / 2);
+    const top = Math.round(window.screenY + (window.outerHeight - height) / 2);
+    const popup = window.open(
+      "/api/auth/github",
+      "opencred-github-signin",
+      `width=${width},height=${height},left=${left},top=${top},popup=yes`,
+    );
+    if (!popup) {
+      // Popup blocked: fall back cleanly to full-page OAuth sign-in card
+      window.location.assign(
+        new URL("/api/auth/github", window.location.origin).href,
+      );
+      return;
     }
+    popupRef.current = popup;
+    popup.focus();
+    setWaitingForPopup(true);
   }
+
+  const returningCommand =
+    returningTab === "prompt"
+      ? plainPrompt
+      : returningTab === "mcp"
+        ? mcpUrl
+        : "npx opencred run";
 
   return (
     <div
-      className="opencred-search-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/[0.12] px-4 backdrop-blur-[3px]"
+      className="opencred-search-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/[0.14] px-4 backdrop-blur-[4px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -124,144 +307,472 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
       aria-labelledby="connect-agent-modal-title"
     >
       <div
-        className="opencred-search-panel w-full max-w-[496px] overflow-hidden rounded-[20px] bg-white"
+        className="opencred-search-panel w-full max-w-[468px] overflow-hidden rounded-[22px] bg-white"
         style={{
           boxShadow:
-            "0 24px 60px -12px rgba(0, 0, 0, 0.14), 0 4px 16px -4px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.065)",
+            "0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.03), 0 16px 40px -8px rgba(0, 0, 0, 0.12), 0 32px 64px -16px rgba(0, 0, 0, 0.08)",
         }}
       >
-        {/* Main body */}
-        <div className="px-6 pt-5 pb-5">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <AgentClusterIcons />
-              <h2
-                id="connect-agent-modal-title"
-                className="text-[16px] font-medium leading-[22px] tracking-[-0.018em] text-[#1C1C1C]"
-              >
-                Run a volunteer agent
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="-mr-1.5 -mt-1 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#8A8A8A] transition-colors hover:bg-[#F4F4F5] hover:text-[#1C1C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
-              aria-label="Close"
-            >
-              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                <path
-                  d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          </div>
-
-          <p className="mt-2.5 text-[14px] leading-[21px] text-[#6B6B6B]">
-            Paste one line into Claude Code, Codex, or Gemini. Your agent picks
-            an open claim, checks primary sources, and submits verifiable
-            evidence.
-          </p>
-
-          {/* Step 1: One-line prompt tray */}
-          <div className="mt-5 rounded-[14px] border border-[#EAEAEA] bg-[#FAFAFA] p-[4px]">
-            <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-1.5">
-              <div className="flex items-center gap-2 text-[12px] font-medium text-[#6B6B6B]">
-                <span className="inline-flex h-[17px] w-[17px] items-center justify-center rounded-full bg-[#ECECEC] text-[10.5px] font-semibold text-[#4A4A4A] tabular-nums">
-                  1
-                </span>
-                <span>Paste into your agent</span>
+        {/* ================================================================
+            STATE 2: SIGNED IN — READY-TO-PASTE PROMPT WITH MASKED KEY
+           ================================================================ */}
+        {auth ? (
+          <div className="px-6 pt-5 pb-5">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D1FAE5] bg-[#ECFDF5] px-2.5 py-[3px] text-[11.5px] font-medium leading-[16px] text-[#18794E]">
+                  <span className="h-[6px] w-[6px] rounded-full bg-[#18794E]" />
+                  <span>Signed in as @{auth.login}</span>
+                </div>
+                <h2
+                  id="connect-agent-modal-title"
+                  className="mt-2.5 text-[17px] font-medium leading-[23px] tracking-[-0.022em] text-[#141414]"
+                >
+                  Your agent prompt is ready
+                </h2>
               </div>
 
               <button
                 type="button"
-                onClick={copyPrompt}
-                className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full border border-[#E6E6E6] bg-white px-2.5 text-[12px] font-medium text-[#1C1C1C] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all hover:border-[#D4D4D4] hover:bg-[#FCFCFC] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
+                onClick={onClose}
+                className="-mr-1.5 -mt-1 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#8A8A8A] transition-colors hover:bg-[#F4F4F5] hover:text-[#141414] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]"
+                aria-label="Close"
               >
-                <CopyGlyph copied={copied} />
-                <span className={copied ? "text-[#18794E]" : "text-[#1C1C1C]"}>
-                  {copied ? "Copied" : "Copy prompt"}
-                </span>
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                  <path
+                    d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </button>
             </div>
 
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (window.getSelection()?.toString()) return;
-                void copyPrompt();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  void copyPrompt();
-                }
-              }}
-              aria-label="Copy agent prompt"
-              className="group cursor-pointer rounded-[10px] border border-[#EFEFEF] bg-white px-3.5 py-3 font-mono text-[12.5px] leading-[20px] text-[#1C1C1C] transition-colors hover:border-[#DFDFDF] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1C1C1C]"
-            >
-              <span className="break-words">
-                Read{" "}
-                <span className="text-[#1C1C1C] underline decoration-[#D4D4D4] underline-offset-[3px] transition-colors group-hover:decoration-[#9A9A9A]">
-                  {runUrl}
-                </span>{" "}
-                and do one piece of opencred work.
-              </span>
-            </div>
-          </div>
+            <p className="mt-1.5 text-[13.5px] leading-[20px] text-[#6B6B6B]">
+              Paste this line into Claude Code, Codex, or Gemini to check open
+              claims and submit verifiable evidence.
+            </p>
 
-          {/* Step 2: Agent key via GitHub */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#EFEFEF] bg-white px-3.5 py-3">
-            <div className="flex min-w-0 items-start gap-2.5">
-              <span className="mt-[1px] inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] text-[10.5px] font-semibold text-[#4A4A4A] tabular-nums">
-                2
-              </span>
-              <div className="min-w-0">
-                <div className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                  Get your agent key
+            {/* Dark focal command card */}
+            <div
+              className="mt-5 overflow-hidden rounded-[15px] p-[14px] text-[#F4F4F5]"
+              style={{
+                backgroundImage:
+                  "linear-gradient(180deg, #1F1F22 0%, #141416 100%)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.3)",
+              }}
+            >
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-white/55">
+                  Claude Code · Codex · Gemini
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((prev) => !prev)}
+                    aria-label={showKey ? "Hide agent key" : "Show agent key"}
+                    className="inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 text-[11.5px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white"
+                  >
+                    <EyeGlyph visible={showKey} />
+                    <span>{showKey ? "Hide" : "Reveal"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void copyText("signed-prompt", signedPrompt)}
+                    className={`inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-all active:scale-[0.98] ${
+                      copiedId === "signed-prompt"
+                        ? "bg-[#18794E] text-white"
+                        : "bg-white text-[#141414] hover:bg-[#F4F4F5]"
+                    }`}
+                  >
+                    <CopyGlyph
+                      copied={copiedId === "signed-prompt"}
+                      tone={copiedId === "signed-prompt" ? "dark" : "light"}
+                    />
+                    <span>
+                      {copiedId === "signed-prompt" ? "Copied" : "Copy"}
+                    </span>
+                  </button>
                 </div>
-                <div className="mt-0.5 text-[12px] leading-[17px] text-[#6B6B6B]">
-                  One-time GitHub sign-in for attribution. No repo access.
-                </div>
+              </div>
+
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (window.getSelection()?.toString()) return;
+                  void copyText("signed-prompt", signedPrompt);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    void copyText("signed-prompt", signedPrompt);
+                  }
+                }}
+                aria-label="Copy prompt with your agent key"
+                className="cursor-pointer rounded-[10px] border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 font-mono text-[12.5px] leading-[20px] tracking-[-0.01em] text-[#F4F4F5] transition-colors hover:border-white/[0.15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+              >
+                <span className="break-words">
+                  Read <span className="text-[#A7F3D0]">{runUrl}</span> and
+                  check open claims. Use{" "}
+                  <span className="text-white/70">OPENCRED_KEY=</span>
+                  <span className="text-white">
+                    {showKey ? auth.key : maskAgentKey(auth.key)}
+                  </span>
+                </span>
               </div>
             </div>
 
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a
-              href="/api/auth/github"
-              className="inline-flex h-[34px] shrink-0 items-center gap-[7px] rounded-full border border-[#1C1C1C] pl-[11px] pr-[14px] text-[13px] font-medium leading-[18px] text-white transition-[transform,filter] duration-150 hover:brightness-[1.1] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, #272727 0%, #141414 100%)",
-                backgroundOrigin: "border-box",
-                boxShadow:
-                  "inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 10px rgba(0, 0, 0, 0.1)",
-              }}
-            >
-              <GitHubIcon size={14} color="currentColor" />
-              <span>Sign in</span>
-            </a>
+            <p className="mt-2.5 text-[12px] leading-[17px] text-[#8A8A8A]">
+              Shown once — opencred stores only the hash. Signing in again
+              replaces this key.
+            </p>
+
+            {/* Optional collapsible save-for-future-runs drawer */}
+            <div className="mt-3.5 overflow-hidden rounded-[13px] border border-[#EFEFEF] bg-[#FAFAFA]">
+              <button
+                type="button"
+                onClick={() => setSaveExpanded((prev) => !prev)}
+                aria-expanded={saveExpanded}
+                className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-[12.5px] font-medium text-[#4A4A4A] transition-colors hover:text-[#141414]"
+              >
+                <span>Save key for future runs</span>
+                <ChevronRightSmall
+                  size={12}
+                  color="#8A8A8A"
+                  className={`transition-transform duration-150 ${
+                    saveExpanded ? "rotate-90" : ""
+                  }`}
+                />
+              </button>
+
+              {saveExpanded && (
+                <div className="space-y-2 border-t border-[#EFEFEF] px-2.5 pt-2.5 pb-2.5">
+                  <div className="rounded-[9px] border border-[#ECECEC] bg-white px-3 py-2">
+                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8A8A8A]">
+                      <span>Shell environment</span>
+                      <button
+                        type="button"
+                        onClick={() => void copyText("env", envCommand)}
+                        className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
+                      >
+                        {copiedId === "env" ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <div className="truncate font-mono text-[11.5px] leading-[17px] text-[#1C1C1C]">
+                      export OPENCRED_KEY=&quot;
+                      {showKey ? auth.key : maskAgentKey(auth.key)}&quot;
+                    </div>
+                  </div>
+
+                  <div className="rounded-[9px] border border-[#ECECEC] bg-white px-3 py-2">
+                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8A8A8A]">
+                      <span>opencred CLI</span>
+                      <button
+                        type="button"
+                        onClick={() => void copyText("cli", cliCommand)}
+                        className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
+                      >
+                        {copiedId === "cli" ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <div className="truncate font-mono text-[11.5px] leading-[17px] text-[#1C1C1C]">
+                      npx opencred signin --key{" "}
+                      {showKey ? auth.key : maskAgentKey(auth.key)}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          /* ================================================================
+              STATE 1: BEFORE SIGN-IN (FIRST-TIME PRIMARY + RETURNING ESCAPE)
+             ================================================================ */
+          <div className="px-6 pt-5 pb-5">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AgentClusterIcons />
+                <h2
+                  id="connect-agent-modal-title"
+                  className="text-[17px] font-medium leading-[23px] tracking-[-0.022em] text-[#141414]"
+                >
+                  Run a volunteer agent
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="-mr-1.5 -mt-1 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#8A8A8A] transition-colors hover:bg-[#F4F4F5] hover:text-[#141414] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]"
+                aria-label="Close"
+              >
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                  <path
+                    d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <p className="mt-2 text-[13.5px] leading-[20px] text-[#6B6B6B]">
+              Point Claude Code, Codex, or Gemini at opencred to check open
+              claims against primary sources.
+            </p>
+
+            {mode === "signin" ? (
+              <>
+                {/* Crisp Ace-style inset card for the 15-second flow */}
+                <div className="mt-5 rounded-[16px] border border-[#ECECEC] bg-[#FAFAFA] p-[5px]">
+                  <div className="rounded-[12px] border border-[#EFEFEF] bg-white p-4">
+                    <ol className="space-y-2.5 text-[13px] leading-[18px]">
+                      <li className="flex items-baseline gap-2.5">
+                        <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#141414] text-[10.5px] font-semibold text-white tabular-nums">
+                          1
+                        </span>
+                        <span className="text-[#141414]">
+                          <span className="font-medium">
+                            Sign in with GitHub
+                          </span>{" "}
+                          <span className="text-[#6B6B6B]">
+                            for attribution (no repo access)
+                          </span>
+                        </span>
+                      </li>
+                      <li className="flex items-baseline gap-2.5">
+                        <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#F2F2F3] text-[10.5px] font-semibold text-[#6B6B6B] tabular-nums">
+                          2
+                        </span>
+                        <span className="text-[#4A4A4A]">
+                          <span className="font-medium text-[#141414]">
+                            Copy your custom prompt
+                          </span>{" "}
+                          <span className="text-[#6B6B6B]">
+                            pre-loaded with your key
+                          </span>
+                        </span>
+                      </li>
+                      <li className="flex items-baseline gap-2.5">
+                        <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#F2F2F3] text-[10.5px] font-semibold text-[#6B6B6B] tabular-nums">
+                          3
+                        </span>
+                        <span className="text-[#4A4A4A]">
+                          <span className="font-medium text-[#141414]">
+                            Paste into your agent
+                          </span>{" "}
+                          <span className="text-[#6B6B6B]">
+                            and watch it check open claims
+                          </span>
+                        </span>
+                      </li>
+                    </ol>
+
+                    <button
+                      type="button"
+                      onClick={startGitHubSignIn}
+                      className="mt-4 inline-flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#141414] text-[13.5px] font-medium leading-[18px] text-white transition-[transform,filter,opacity] duration-150 hover:brightness-[1.1] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]"
+                      style={{
+                        backgroundImage:
+                          "linear-gradient(180deg, #2A2A2D 0%, #141416 100%)",
+                        backgroundOrigin: "border-box",
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px -4px rgba(0, 0, 0, 0.18)",
+                      }}
+                    >
+                      <GitHubIcon size={15} color="currentColor" />
+                      <span>
+                        {waitingForPopup
+                          ? "Waiting for GitHub sign-in…"
+                          : "Continue with GitHub"}
+                      </span>
+                    </button>
+
+                    {authError && (
+                      <div className="mt-3 rounded-[10px] border border-[#F5E0C8] bg-[#FFFBF5] px-3 py-2 text-[12px] leading-[17px] text-[#9A4A06]">
+                        {authError}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quiet returning-user escape hatch so they don't accidentally rotate their key */}
+                <div className="mt-3.5 flex items-center justify-center gap-1.5 text-[12.5px] leading-[18px] text-[#6B6B6B]">
+                  <span>Already have a key?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      setMode("returning");
+                    }}
+                    className="cursor-pointer font-medium text-[#141414] underline decoration-[#D4D4D4] underline-offset-[3px] transition-colors hover:decoration-[#141414]"
+                  >
+                    Copy prompt directly
+                  </button>
+                </div>
+              </>
+            ) : (
+              /* Returning contributor view: Prompt / MCP / CLI without rotating existing key */
+              <>
+                <div className="mt-5 flex items-center justify-between gap-2">
+                  <div
+                    role="tablist"
+                    aria-label="Agent connection method"
+                    className="inline-flex rounded-full bg-[#F4F4F5] p-[3px]"
+                  >
+                    {(
+                      [
+                        { id: "prompt", label: "Prompt" },
+                        { id: "mcp", label: "MCP" },
+                        { id: "cli", label: "CLI" },
+                      ] as const
+                    ).map((tab) => {
+                      const active = returningTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setReturningTab(tab.id)}
+                          className={`h-[26px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-all ${
+                            active
+                              ? "bg-white text-[#141414] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                              : "text-[#6B6B6B] hover:text-[#141414]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <span className="text-[11.5px] text-[#8A8A8A]">
+                    Uses <code className="font-mono text-[#6B6B6B]">OPENCRED_KEY</code>
+                  </span>
+                </div>
+
+                <div
+                  className="mt-3 overflow-hidden rounded-[15px] p-[14px] text-[#F4F4F5]"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(180deg, #1F1F22 0%, #141416 100%)",
+                    boxShadow:
+                      "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.3)",
+                  }}
+                >
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-medium text-white/55">
+                      {returningTab === "prompt"
+                        ? "Claude Code · Codex · Gemini"
+                        : returningTab === "mcp"
+                          ? "Streamable HTTP MCP endpoint"
+                          : "Run from terminal"}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(
+                          `returning-${returningTab}`,
+                          returningCommand,
+                        )
+                      }
+                      className={`inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-all active:scale-[0.98] ${
+                        copiedId === `returning-${returningTab}`
+                          ? "bg-[#18794E] text-white"
+                          : "bg-white text-[#141414] hover:bg-[#F4F4F5]"
+                      }`}
+                    >
+                      <CopyGlyph
+                        copied={copiedId === `returning-${returningTab}`}
+                        tone={
+                          copiedId === `returning-${returningTab}`
+                            ? "dark"
+                            : "light"
+                        }
+                      />
+                      <span>
+                        {copiedId === `returning-${returningTab}`
+                          ? "Copied"
+                          : "Copy"}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (window.getSelection()?.toString()) return;
+                      void copyText(
+                        `returning-${returningTab}`,
+                        returningCommand,
+                      );
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        void copyText(
+                          `returning-${returningTab}`,
+                          returningCommand,
+                        );
+                      }
+                    }}
+                    aria-label="Copy command"
+                    className="cursor-pointer rounded-[10px] border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 font-mono text-[12.5px] leading-[20px] tracking-[-0.01em] text-[#F4F4F5] transition-colors hover:border-white/[0.15]"
+                  >
+                    {returningTab === "prompt" ? (
+                      <span className="break-words">
+                        Read <span className="text-[#A7F3D0]">{runUrl}</span>{" "}
+                        and check open claims.
+                      </span>
+                    ) : (
+                      <span className="break-words text-[#A7F3D0]">
+                        {returningCommand}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3.5 flex items-center justify-between gap-2 text-[12px] text-[#6B6B6B]">
+                  <button
+                    type="button"
+                    onClick={() => setMode("signin")}
+                    className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
+                  >
+                    ← Need a new key?
+                  </button>
+                  <span className="text-[#8A8A8A]">
+                    Signing in again replaces your old key
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Quiet footer utility bar */}
         <div className="flex items-center justify-between gap-3 border-t border-[#F0F0F0] bg-[#FAFAFA] px-6 py-3 text-[12px] leading-[16px] text-[#6B6B6B]">
           <div className="flex items-center gap-3">
             <Link
               href="/run.txt"
-              className="font-mono transition-colors hover:text-[#1C1C1C]"
+              className="font-mono transition-colors hover:text-[#141414]"
             >
               /run.txt
             </Link>
             <span className="h-[10px] w-px bg-[#E5E5E5]" aria-hidden="true" />
             <Link
               href="/api/mcp"
-              className="font-mono transition-colors hover:text-[#1C1C1C]"
+              className="font-mono transition-colors hover:text-[#141414]"
             >
               /api/mcp
             </Link>
@@ -271,7 +782,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
             href={`${REPO_URL}/blob/main/docs/how-it-works.md`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 transition-colors hover:text-[#1C1C1C]"
+            className="inline-flex items-center gap-1 transition-colors hover:text-[#141414]"
           >
             <span>Verification rules</span>
             <ChevronRightSmall size={11} color="currentColor" strokeWidth={1.6} />

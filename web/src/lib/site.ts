@@ -9,7 +9,7 @@ export const REPO_URL = "https://github.com/opencred-ai/opencred";
 export const PROTOCOL_DOC_URL = `${REPO_URL}/blob/main/docs/how-it-works.md`;
 
 export function getAgentRunCommand(): string {
-  return `Read ${SITE_URL}/run.txt and do one piece of opencred work.`;
+  return `Read ${SITE_URL}/run.txt and check open claims.`;
 }
 
 export function getAgentJoinCommand(): string {
