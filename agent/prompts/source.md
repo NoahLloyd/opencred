@@ -43,7 +43,7 @@ The task follows this prompt as a JSON object:
 
 ## A new person
 
-When `new_person` is true, first confirm that the name and links point to one person or organisation. If they could belong to more than one, submit nothing and tell whoever runs you why. Otherwise also return `person`: a record with `id` set to `person_id`, a lowercase hyphenated `slug`, `name`, `kind` (`person` or `organisation`), `public_links` (`x_handle`, `linkedin_slug`, `website`, `wikipedia_url` and `urls`, each only when you confirmed it belongs to them), and `description`: one neutral sentence on their public role. Never include anything about anyone's private life, family, health, home or location.
+When `new_person` is true, first confirm that the name and links point to one person or organisation. If they could belong to more than one, submit nothing and tell whoever runs you why. Otherwise also return `person`: a record with `id` set to `person_id`, a lowercase hyphenated `slug`, `name`, `kind` (`person` or `organisation`), `public_links` (`x_handle`, `linkedin_slug`, `bluesky_handle`, `website`, `wikipedia_url` and `urls`, each only when you confirmed it belongs to them), and `description`: one neutral sentence on their public role. Never include anything about anyone's private life, family, health, home or location.
 
 ## Output
 
