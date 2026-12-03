@@ -181,12 +181,12 @@ export const IMMUTABLE_RECORD_PREFIXES = ["contributions/", "claims/", "evidence
 
 export class StorageNotConfiguredError extends Error {
   constructor() {
-    super("Storage is not configured: set BLOB_READ_WRITE_TOKEN (a private Vercel Blob store) to accept contributions on Vercel");
+    super("Storage is not configured: attach a Railway volume (or set OPENCRED_DATA_DIR to a persistent directory) to accept contributions on Railway");
     this.name = "StorageNotConfiguredError";
   }
 }
 
-/** A store that reads nothing and refuses writes, for a Vercel deployment with no Blob token. */
+/** A store that reads nothing and refuses writes, for a Railway deployment with no persistent storage. */
 class UnconfiguredRecordStore implements RecordStore {
   async read(): Promise<string | null> {
     return null;
@@ -203,13 +203,18 @@ class UnconfiguredRecordStore implements RecordStore {
 }
 
 /**
- * The store for this process: Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise files under
- * OPENCRED_DATA_DIR (default ".opencred-data" in the working directory). On Vercel the file system is
- * read-only, so without a token the API serves the seed records and refuses writes.
+ * The store for this process. Files under OPENCRED_DATA_DIR, or under the mount path of the Railway
+ * volume attached to the service (RAILWAY_VOLUME_MOUNT_PATH), are the default. A private Vercel Blob
+ * store is used only while BLOB_READ_WRITE_TOKEN is set, which exists to copy records off Vercel (see
+ * web/scripts/copy-blob-records.ts). On Railway without a volume the container disk is wiped on every
+ * deploy, so the API serves the seed records and refuses writes rather than lose them. Locally the
+ * default directory is ".opencred-data" in the working directory.
  */
 export function storeFromEnvironment(env: Record<string, string | undefined> = process.env): RecordStore {
   const token = env.BLOB_READ_WRITE_TOKEN;
   if (token) return new VercelBlobRecordStore(token, IMMUTABLE_RECORD_PREFIXES);
-  if (env.VERCEL) return new UnconfiguredRecordStore();
-  return new FileSystemRecordStore(env.OPENCRED_DATA_DIR || join(process.cwd(), ".opencred-data"));
+  const dir = env.OPENCRED_DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (dir) return new FileSystemRecordStore(dir);
+  if (env.RAILWAY_ENVIRONMENT) return new UnconfiguredRecordStore();
+  return new FileSystemRecordStore(join(process.cwd(), ".opencred-data"));
 }

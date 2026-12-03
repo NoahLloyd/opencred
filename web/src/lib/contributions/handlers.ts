@@ -76,7 +76,7 @@ function bearerMatches(request: Request, secret: string): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** Vercel cron calls this with "Authorization: Bearer $CRON_SECRET"; without CRON_SECRET configured it refuses every call. */
+/** The Railway cron service (web/scripts/run-cron.ts) calls this with "Authorization: Bearer $CRON_SECRET"; without CRON_SECRET configured it refuses every call. */
 export async function handleCronGet(request: Request, context: ApiContext, secret: string | undefined): Promise<Response> {
   const headers = { "Cache-Control": "no-store" };
   if (!secret) return jsonResponse({ error: "CRON_SECRET is not configured" }, 503, headers);
