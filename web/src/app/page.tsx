@@ -2,14 +2,14 @@ import {
   formatShortDate,
   getAllSubjects,
   getSubjectBySlug,
-  normalizeConfidence,
 } from "@/lib/subjects";
 import {
-  HomeShell,
   type AgentActivityRow,
   type DirectorySubject,
   type FeaturedPersonPill,
 } from "@/components/home-shell";
+import { LiveHomeShell } from "@/components/live-home-shell";
+import { sortDirectory, toDirectorySubject } from "@/lib/directory";
 import type { SearchableClaim } from "@/components/search-command-modal";
 
 const FEATURED_SLUGS = [
@@ -125,37 +125,7 @@ export default function HomePage() {
     });
   }
 
-  const directorySubjects: DirectorySubject[] = allSubjects
-    .slice()
-    .sort((a, b) => b.n_resolved - a.n_resolved || b.score - a.score)
-    .map((s) => {
-      const factual = s.sub_scores.factual;
-      const prediction = s.sub_scores.prediction;
-      const promise = s.sub_scores.promise;
-      return {
-        slug: s.slug,
-        name: s.name,
-        role: s.role,
-        group: s.group,
-        avatar: s.avatar,
-        x_handle: s.x_handle,
-        score: s.score,
-        confidence: s.confidence,
-        n_resolved: s.n_resolved,
-        factualScore:
-          factual && normalizeConfidence(factual.confidence) !== "low"
-            ? factual.score
-            : null,
-        predictionsScore:
-          prediction && normalizeConfidence(prediction.confidence) !== "low"
-            ? prediction.score
-            : null,
-        promisesScore:
-          promise && normalizeConfidence(promise.confidence) !== "low"
-            ? promise.score
-            : null,
-      };
-    });
+  const directorySubjects: DirectorySubject[] = sortDirectory(allSubjects.map(toDirectorySubject));
 
   const searchableClaims: SearchableClaim[] = [];
   for (const s of allSubjects) {
@@ -172,7 +142,7 @@ export default function HomePage() {
   }
 
   return (
-    <HomeShell
+    <LiveHomeShell
       featuredPeople={featuredPeople}
       activityRows={activityRows}
       subjects={directorySubjects}

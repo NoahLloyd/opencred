@@ -14,7 +14,7 @@ import {
   type VerdictGrade,
 } from "@opencred/core";
 import { isVerdictDisagreement, loadSpotCheckComparisons } from "./contributions/oversight";
-import { loadEtakSeed, type SeedRecords } from "./contributions/seed";
+import { loadEtakSeed, seedFilePath, type SeedRecords } from "./contributions/seed";
 import { currentCriteria, judgementsFor, loadState, pooledEvidence, publicationFor, type ApiState } from "./contributions/state";
 import { StorageNotConfiguredError, storeFromEnvironment, type RecordStore } from "./contributions/store";
 import {
@@ -46,7 +46,7 @@ let etakGrades: Promise<Map<string, VerdictGrade>> | null = null;
 /** The imported Etak verdict grade of each seed claim, read once per server instance. */
 function loadEtakGrades(): Promise<Map<string, VerdictGrade>> {
   etakGrades ??= (async () => {
-    const verdicts = JSON.parse((await gunzipAsync(await readFile(ETAK_VERDICTS))).toString("utf8")) as { claim_id: string; grade: VerdictGrade }[];
+    const verdicts = JSON.parse((await gunzipAsync(await readFile(seedFilePath(ETAK_VERDICTS)))).toString("utf8")) as { claim_id: string; grade: VerdictGrade }[];
     return new Map(verdicts.map((verdict) => [verdict.claim_id, verdict.grade]));
   })().catch((error: unknown) => {
     etakGrades = null;

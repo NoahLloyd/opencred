@@ -2,6 +2,9 @@
 import { describe, expect, it } from "bun:test";
 import { GET as getSubjects } from "../src/app/api/subjects/route";
 import { GET as getSubject } from "../src/app/api/subjects/[slug]/route";
+import { seedFilePath } from "../src/lib/contributions/seed";
+import { sortDirectory, toDirectorySubject } from "../src/lib/directory";
+import { getSlimSubjects } from "../src/lib/subjects";
 
 const RANGE_KEYS = ["confidence", "inputs", "midpoint", "range"];
 const INPUT_KEYS = ["model_families", "n_resolved", "spot_checks_passed", "verdicts_per_claim", "weighted_claims"];
@@ -47,5 +50,28 @@ describe("subjects API score ranges", () => {
     const response = await getSubject(new Request("http://localhost/api/subjects/" + first.slug), { params: Promise.resolve({ slug: first.slug }) });
     const subject = (await response.json()) as Record<string, any>;
     expect(subject.score_ranges).toEqual(first.score_ranges);
+  });
+});
+
+describe("bundled record files", () => {
+  it("locates a record file from a file URL and from a page bundle's served asset path", () => {
+    expect(seedFilePath(new URL("file:///srv/app/data/etak/persons.json.gz"))).toBe("/srv/app/data/etak/persons.json.gz");
+    const served = { href: "/_next/static/media/persons.json.abc123.gz" } as unknown as URL;
+    expect(seedFilePath(served)).toBe(process.cwd() + "/.next/static/media/persons.json.abc123.gz");
+    expect(() => seedFilePath({ href: "https://example.org/persons.json.gz" } as unknown as URL)).toThrow();
+  });
+});
+
+describe("home page directory", () => {
+  it("lists subjects by resolved claims, hiding sub-scores at low confidence", () => {
+    const directory = sortDirectory(getSlimSubjects().map(toDirectorySubject));
+    expect(directory.length).toBe(getSlimSubjects().length);
+    for (let i = 1; i < directory.length; i++) expect(directory[i - 1]!.n_resolved).toBeGreaterThanOrEqual(directory[i]!.n_resolved);
+    const lowSub = getSlimSubjects().find((s) => Object.values(s.sub_scores).some((sub) => sub?.confidence === "low"));
+    if (lowSub) {
+      const row = toDirectorySubject(lowSub);
+      const hidden = [row.factualScore, row.predictionsScore, row.promisesScore].filter((value) => value === null);
+      expect(hidden.length).toBeGreaterThan(0);
+    }
   });
 });
