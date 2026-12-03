@@ -244,12 +244,24 @@ const DEEP_VIEW_STYLES = `
   padding: 24px 16px;
   pointer-events: auto;
   opacity: 0;
-  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  will-change: opacity;
+  transition:
+    opacity 155ms cubic-bezier(0.32, 0.72, 0, 1),
+    backdrop-filter 155ms cubic-bezier(0.32, 0.72, 0, 1),
+    -webkit-backdrop-filter 155ms cubic-bezier(0.32, 0.72, 0, 1);
   background: var(--oc-backdrop);
 }
 
 .oc-backdrop[data-open="true"] {
   opacity: 1;
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    backdrop-filter 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    -webkit-backdrop-filter 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .oc-backdrop[data-theme="light"] {
@@ -335,12 +347,32 @@ const DEEP_VIEW_STYLES = `
   flex-direction: row;
   overflow: hidden;
   color: var(--oc-ink-1);
-  transform: translateY(6px) scale(0.992);
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.972);
+  will-change: transform, opacity;
+  transition:
+    transform 155ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 135ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .oc-backdrop[data-open="true"] .oc-window {
-  transform: translateY(0) scale(1);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 230ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-backdrop,
+  .oc-backdrop[data-open="true"],
+  .oc-window,
+  .oc-backdrop[data-open="true"] .oc-window {
+    transition: none;
+    transform: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* Left full-height sidebar */
@@ -1337,7 +1369,9 @@ export class DeepViewController {
   private offlineError = false;
   private restoreFocusTo: HTMLElement | null = null;
   private prevBodyOverflow: string | null = null;
+  private prevBodyPaddingRight: string | null = null;
   private prevHtmlOverflow: string | null = null;
+  private closeTimer: number | null = null;
   private openRequestSeq = 0;
 
   public isOwnNode(node: Node | null): boolean {
@@ -1464,9 +1498,26 @@ export class DeepViewController {
     }
   }
 
+  private clearCloseTimer(): void {
+    if (this.closeTimer !== null) {
+      window.clearTimeout(this.closeTimer);
+      this.closeTimer = null;
+    }
+  }
+
+  private prefersReducedMotion(): boolean {
+    return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  }
+
   private lockScroll(): void {
     if (this.prevBodyOverflow === null && document.body) {
+      const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
       this.prevBodyOverflow = document.body.style.overflow;
+      this.prevBodyPaddingRight = document.body.style.paddingRight;
+      if (scrollbarWidth > 0) {
+        const currentPad = parseFloat(window.getComputedStyle(document.body).paddingRight) || 0;
+        document.body.style.paddingRight = `${currentPad + scrollbarWidth}px`;
+      }
       document.body.style.overflow = 'hidden';
     }
     if (this.prevHtmlOverflow === null && document.documentElement) {
@@ -1478,7 +1529,9 @@ export class DeepViewController {
   private unlockScroll(): void {
     if (this.prevBodyOverflow !== null && document.body) {
       document.body.style.overflow = this.prevBodyOverflow;
+      document.body.style.paddingRight = this.prevBodyPaddingRight ?? '';
       this.prevBodyOverflow = null;
+      this.prevBodyPaddingRight = null;
     }
     if (this.prevHtmlOverflow !== null && document.documentElement) {
       document.documentElement.style.overflow = this.prevHtmlOverflow;
@@ -1500,6 +1553,7 @@ export class DeepViewController {
   };
 
   public open(options: DeepViewOpenOptions): void {
+    this.clearCloseTimer();
     this.ensureMounted();
     if (!this.backdrop || !this.windowEl) return;
 
@@ -1519,6 +1573,7 @@ export class DeepViewController {
 
     this.isOpen = true;
     this.backdrop.setAttribute('data-theme', this.surface);
+    this.backdrop.style.pointerEvents = 'auto';
     this.backdrop.style.display = 'flex';
     this.backdrop.setAttribute('data-open', 'false');
     this.lockScroll();
@@ -1528,29 +1583,34 @@ export class DeepViewController {
     document.addEventListener('keyup', this.handleGlobalKeyDown, true);
     document.addEventListener('keypress', this.handleGlobalKeyDown, true);
 
+    // Commit initial off-frame keyframe before toggling data-open so the entry transition never skips.
+    void this.backdrop.offsetWidth;
     window.requestAnimationFrame(() => {
       if (this.isOpen && this.backdrop) {
         this.backdrop.setAttribute('data-open', 'true');
+        const closeBtn = this.shadow?.querySelector<HTMLButtonElement>('[data-oc-close="1"]');
+        closeBtn?.focus({ preventScroll: true });
       }
-    });
-
-    // Focus the close button or dialog cleanly for keyboard users.
-    window.requestAnimationFrame(() => {
-      const closeBtn = this.shadow?.querySelector<HTMLButtonElement>('[data-oc-close="1"]');
-      closeBtn?.focus({ preventScroll: true });
     });
 
     // Fetch full live record (all claims, rationales, criteria, evidence, avatar) if not already fresh.
     const seq = ++this.openRequestSeq;
     if (!cached) {
-      void this.loadFullDetail(options.subject.slug, seq, false);
+      void this.loadFullDetail(options.subject.slug, seq, false, false);
     }
   }
 
-  private async loadFullDetail(slug: string, seq: number, force: boolean): Promise<void> {
+  private async loadFullDetail(
+    slug: string,
+    seq: number,
+    force: boolean,
+    renderLoading = true,
+  ): Promise<void> {
     this.loadingDetail = true;
     this.offlineError = false;
-    this.render();
+    if (renderLoading) {
+      this.render();
+    }
 
     const result = await fetchSubjectDetail(slug, { force });
     if (!this.isOpen || seq !== this.openRequestSeq) return;
@@ -1573,23 +1633,47 @@ export class DeepViewController {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.openRequestSeq += 1;
+    this.clearCloseTimer();
     document.removeEventListener('keydown', this.handleGlobalKeyDown, true);
     document.removeEventListener('keyup', this.handleGlobalKeyDown, true);
     document.removeEventListener('keypress', this.handleGlobalKeyDown, true);
-    this.unlockScroll();
-    if (this.backdrop) {
-      this.backdrop.setAttribute('data-open', 'false');
-      this.backdrop.style.display = 'none';
-    }
+
     const target = this.restoreFocusTo;
     this.restoreFocusTo = null;
     if (target && target.isConnected) {
       target.focus({ preventScroll: true });
     }
+
+    if (!this.backdrop) {
+      this.unlockScroll();
+      return;
+    }
+
+    // Immediately let clicks pass through to the page behind while the exit animation plays.
+    this.backdrop.style.pointerEvents = 'none';
+    this.backdrop.setAttribute('data-open', 'false');
+
+    const finishClose = () => {
+      this.closeTimer = null;
+      if (this.isOpen) return;
+      if (this.backdrop) {
+        this.backdrop.style.display = 'none';
+      }
+      this.unlockScroll();
+    };
+
+    if (this.prefersReducedMotion()) {
+      finishClose();
+    } else {
+      this.closeTimer = window.setTimeout(finishClose, 165);
+    }
   }
 
   public destroy(): void {
+    this.clearCloseTimer();
     this.close();
+    this.clearCloseTimer();
+    this.unlockScroll();
     if (this.host) {
       this.host.remove();
     }

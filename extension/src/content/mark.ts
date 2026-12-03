@@ -71,7 +71,6 @@ export function createInlineMark(
       border-radius: 999px;
     }
     button:hover {
-      transform: scale(1.06);
       box-shadow: 0 0 0 3px ${hoverRing};
     }
     button:focus-visible {

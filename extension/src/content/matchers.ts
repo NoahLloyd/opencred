@@ -340,11 +340,20 @@ function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): v
     const nextMarginLeft = nextStyle ? parseFloat(nextStyle.marginLeft) || 0 : 0;
 
     const badgeEl = prevEl ? findXRightmostBadge(prevEl) : null;
+    const isOrgImgBadge = badgeEl?.tagName.toLowerCase() === 'img';
     let extraPrevTrailing = 0;
     if (prevEl) {
       const prevRect = prevEl.getBoundingClientRect();
       if (prevRect.width > 0) {
-        const visualAnchor = badgeEl ?? prevEl.querySelector('a[href]');
+        let visualAnchor: Element | null = badgeEl ?? prevEl.querySelector('a[href]');
+        // If the org badge <img> sits inside a bordered square frame (X's affiliation box),
+        // measure from that visible frame's right edge rather than inside its border.
+        if (isOrgImgBadge && badgeEl?.parentElement && prevEl.contains(badgeEl.parentElement)) {
+          const frameStyle = window.getComputedStyle(badgeEl.parentElement);
+          if ((parseFloat(frameStyle.borderRightWidth) || 0) > 0) {
+            visualAnchor = badgeEl.parentElement;
+          }
+        }
         if (visualAnchor) {
           const anchorRect = visualAnchor.getBoundingClientRect();
           if (anchorRect.width > 0) {
@@ -374,15 +383,14 @@ function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): v
       }
     }
 
-    // Target tight, even optical gaps matching X's own badge cadence:
-    // ~3px after verified/affiliate badge, ~4px after plain text name, ~4px before @handle.
-    const targetLeftGap = badgeEl ? 3 : 4;
-    const targetRightGap = 4;
+    // Match X's own badge cadence: ~4.4px after square org frame, ~4px after circular check, ~4.5px after plain name.
+    const targetLeftGap = isOrgImgBadge ? 4.4 : badgeEl ? 4.0 : 4.5;
+    const targetRightGap = 4.5;
 
     const rawLeft = targetLeftGap - prevMarginRight - extraPrevTrailing - colGap;
     const rawRight = nextEl ? targetRightGap - nextMarginLeft - extraNextLeading - colGap : 0;
-    const marginLeft = Math.round(Math.max(-4, Math.min(6, rawLeft)) * 10) / 10;
-    const marginRight = nextEl ? Math.round(Math.max(-4, Math.min(6, rawRight)) * 10) / 10 : 0;
+    const marginLeft = Math.round(Math.max(-4, Math.min(7, rawLeft)) * 10) / 10;
+    const marginRight = nextEl ? Math.round(Math.max(-4, Math.min(7, rawRight)) * 10) / 10 : 0;
 
     mark.style.marginLeft = `${marginLeft}px`;
     mark.style.marginRight = `${marginRight}px`;

@@ -1,16 +1,42 @@
 import { formatIntegerScore } from '../lib/format';
 import {
   createStageMarkSvg,
+  formatClaimCount,
   normalizeConfidence,
+  orderedSubScores,
+  scoreTextColor,
   type SurfaceTheme,
 } from '../lib/score';
 import { prefetchSubjectDetail } from '../lib/storage';
-import type { Subject } from '../lib/types';
+import type { SubScoreKey, Subject } from '../lib/types';
 import type { DeepViewController } from './deep-view';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const INSPECTOR_WIDTH = 224;
 const VIEWPORT_MARGIN = 12;
-const PILL_ENTER_DELAY_MS = 70;
-const PILL_LEAVE_DELAY_MS = 120;
+const INSPECTOR_GAP = 8;
+const HOVER_ENTER_DELAY_MS = 75;
+const HOVER_LEAVE_DELAY_MS = 160;
+const HIDE_ANIMATION_MS = 120;
+
+function createChevronSvg(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'oc-chev');
+  svg.setAttribute('viewBox', '0 0 12 12');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', 'M4.5 2.5L8 6L4.5 9.5');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.45');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  return svg;
+}
 
 const POPOVER_STYLES = `
 :host {
@@ -30,93 +56,278 @@ const POPOVER_STYLES = `
   box-sizing: border-box;
 }
 
-/* --- Hover Inline Pill Expand --- */
-.oc-pill {
-  all: unset;
-  box-sizing: border-box;
+/* --- Hover V1: Floating Linear Inspector --- */
+.oc-inspector-wrap {
   position: fixed;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 7px 0 4px;
-  border-radius: 999px;
-  cursor: pointer;
-  pointer-events: auto;
-  white-space: nowrap;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  width: ${INSPECTOR_WIDTH}px;
+  pointer-events: none;
   opacity: 0;
-  transform: scale(0.94);
-  transform-origin: left center;
-  transition: opacity 100ms cubic-bezier(0.16, 1, 0.3, 1), transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
-  background: var(--oc-pill-bg);
-  color: var(--oc-ink-1);
-  border: 1px solid var(--oc-pill-border);
-  box-shadow: var(--oc-pill-shadow);
+  transform: translate3d(0, 5px, 0) scale(0.982);
+  transform-origin: bottom left;
+  will-change: opacity, transform;
+  transition:
+    opacity 115ms cubic-bezier(0.32, 0.72, 0, 1),
+    transform 115ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.oc-pill[data-open="true"] {
+.oc-inspector-wrap[data-placement="bottom"] {
+  transform: translate3d(0, -5px, 0) scale(0.982);
+  transform-origin: top left;
+}
+
+.oc-inspector-wrap[data-open="true"] {
   opacity: 1;
-  transform: scale(1);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 170ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.oc-pill:focus-visible {
-  outline: 2px solid var(--oc-focus);
-  outline-offset: 1px;
+/* Invisible hover bridge between the ring and the inspector so moving upward never drops hover. */
+.oc-inspector-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: ${INSPECTOR_GAP + 6}px;
+  bottom: -${INSPECTOR_GAP + 6}px;
+  pointer-events: auto;
 }
 
-.oc-pill[data-theme="light"] {
-  --oc-pill-bg: #FFFFFF;
-  --oc-pill-border: #E2E2E4;
-  --oc-pill-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+.oc-inspector-wrap[data-placement="bottom"]::after {
+  bottom: auto;
+  top: -${INSPECTOR_GAP + 6}px;
+}
+
+.oc-inspector-wrap[data-open="false"]::after {
+  pointer-events: none;
+}
+
+.oc-inspector {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--oc-bg);
+  border: 1px solid var(--oc-border);
+  box-shadow: var(--oc-shadow);
+  color: var(--oc-ink-1);
+}
+
+.oc-inspector-wrap[data-open="false"] .oc-inspector {
+  pointer-events: none;
+}
+
+.oc-inspector[data-theme="light"] {
+  --oc-bg: #FFFFFF;
+  --oc-border: #E6E6E8;
+  --oc-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 28px rgba(0, 0, 0, 0.09);
   --oc-ink-1: #1C1C1C;
+  --oc-ink-2: #4A4A4A;
   --oc-ink-3: #6B6B6B;
-  --oc-sep: #E6E6E8;
-  --oc-focus: rgba(28, 28, 28, 0.30);
+  --oc-ink-4: #8A8A8A;
+  --oc-hairline: #EFEFEF;
+  --oc-hover: #F5F5F6;
+  --oc-track: #EAEAEA;
+  --oc-span: #B8B8BE;
+  --oc-focus: rgba(28, 28, 28, 0.28);
 }
 
-.oc-pill[data-theme="dark"] {
-  --oc-pill-bg: #18181B;
-  --oc-pill-border: rgba(255, 255, 255, 0.14);
-  --oc-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.55);
+.oc-inspector[data-theme="dark"] {
+  --oc-bg: #161618;
+  --oc-border: rgba(255, 255, 255, 0.10);
+  --oc-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.45);
   --oc-ink-1: #F2F2F2;
+  --oc-ink-2: #D4D4D8;
   --oc-ink-3: #9A9AA3;
-  --oc-sep: rgba(255, 255, 255, 0.14);
+  --oc-ink-4: #8A8A93;
+  --oc-hairline: rgba(255, 255, 255, 0.08);
+  --oc-hover: rgba(255, 255, 255, 0.06);
+  --oc-track: rgba(255, 255, 255, 0.12);
+  --oc-span: rgba(255, 255, 255, 0.34);
   --oc-focus: rgba(255, 255, 255, 0.32);
 }
 
-.oc-pill-sep {
-  width: 1px;
-  height: 10px;
-  background: var(--oc-sep);
-  margin: 0 1px;
+.oc-insp-head {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--oc-hairline);
+  transition: background-color 100ms ease;
 }
 
-.oc-pill-range {
-  font-size: 11.5px;
-  font-weight: 400;
+.oc-insp-head:hover,
+.oc-insp-head:focus-visible {
+  background: var(--oc-hover);
+  outline: none;
+}
+
+.oc-insp-head:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--oc-focus);
+}
+
+.oc-insp-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oc-insp-score {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--oc-ink-1);
+}
+
+.oc-insp-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
   color: var(--oc-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-chev {
+  color: var(--oc-ink-4);
+  transition: transform 110ms ease, color 110ms ease;
+}
+
+.oc-insp-head:hover .oc-chev {
+  color: var(--oc-ink-1);
+  transform: translateX(1.5px);
+}
+
+.oc-insp-body {
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.oc-insp-row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 5.5px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  line-height: 1.25;
+  transition: background-color 100ms ease;
+}
+
+.oc-insp-row:hover,
+.oc-insp-row:focus-visible {
+  background: var(--oc-hover);
+  outline: none;
+}
+
+.oc-insp-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--oc-focus);
+}
+
+.oc-insp-label {
+  color: var(--oc-ink-3);
+  font-weight: 400;
+}
+
+.oc-insp-val {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--oc-ink-1);
+}
+
+.oc-insp-range-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 7px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.oc-insp-range-btn:hover,
+.oc-insp-range-btn:focus-visible {
+  background: var(--oc-hover);
+  outline: none;
+}
+
+.oc-insp-range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-insp-range-track {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--oc-track);
+}
+
+.oc-insp-range-span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--oc-span);
+}
+
+.oc-insp-range-point {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 8px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: var(--oc-ink-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-inspector-wrap,
+  .oc-inspector-wrap[data-open="true"] {
+    transition: none;
+    transform: none;
+  }
 }
 `;
 
 export class PopoverController {
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
-  private pill: HTMLButtonElement | null = null;
+  private inspectorWrap: HTMLDivElement | null = null;
+  private inspector: HTMLDivElement | null = null;
 
   private activeTrigger: HTMLElement | null = null;
   private activeSubject: Subject | null = null;
   private activeSurface: SurfaceTheme = 'dark';
 
-  private pillVisible = false;
+  private visible = false;
   private hoveringTrigger = false;
-  private hoveringPill = false;
+  private hoveringInspector = false;
+  private openedFromHoverCard = false;
   private enterTimer: number | null = null;
   private leaveTimer: number | null = null;
+  private hideTimer: number | null = null;
   private listenersBound = false;
   private deepView: DeepViewController | null = null;
 
@@ -138,13 +349,13 @@ export class PopoverController {
   public setSurface(surface: SurfaceTheme): void {
     this.activeSurface = surface;
     this.deepView?.setSurface(surface);
-    if (this.activeSubject && this.activeTrigger && this.pillVisible) {
-      this.populatePill(this.activeSubject, surface);
+    if (this.activeSubject && this.activeTrigger && this.visible) {
+      this.populateInspector(this.activeSubject, surface);
     }
   }
 
   private ensureMounted(): void {
-    if (this.host && this.host.isConnected && this.pill) {
+    if (this.host && this.host.isConnected && this.inspectorWrap && this.inspector) {
       return;
     }
 
@@ -160,58 +371,58 @@ export class PopoverController {
     style.textContent = POPOVER_STYLES;
     shadow.appendChild(style);
 
-    const pill = document.createElement('button');
-    pill.type = 'button';
-    pill.className = 'oc-pill';
-    pill.style.display = 'none';
-    pill.setAttribute('aria-haspopup', 'dialog');
+    const inspectorWrap = document.createElement('div');
+    inspectorWrap.className = 'oc-inspector-wrap';
+    inspectorWrap.style.display = 'none';
+    inspectorWrap.setAttribute('data-open', 'false');
 
-    pill.addEventListener('mouseenter', () => {
-      this.hoveringPill = true;
+    inspectorWrap.addEventListener('mouseenter', () => {
+      this.hoveringInspector = true;
       this.clearLeaveTimer();
     });
-    pill.addEventListener('mouseleave', (event) => {
+    inspectorWrap.addEventListener('mouseleave', (event) => {
       const next = event.relatedTarget as Node | null;
       if (next && next === this.activeTrigger) return;
-      this.hoveringPill = false;
+      this.hoveringInspector = false;
       if (!this.hoveringTrigger) {
-        this.scheduleHidePill();
-      }
-    });
-    pill.addEventListener('pointerdown', (event) => {
-      event.stopPropagation();
-    });
-    pill.addEventListener('mousedown', (event) => {
-      event.stopPropagation();
-    });
-    pill.addEventListener('mouseup', (event) => {
-      event.stopPropagation();
-    });
-    pill.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (this.activeTrigger && !this.activeTrigger.isConnected && this.activeSubject) {
-        const replacement = this.findNearestMarkForSlug(
-          this.activeSubject.slug,
-          pill.getBoundingClientRect(),
-        );
-        if (replacement) {
-          this.activeTrigger = replacement;
-        }
-      }
-      if (this.activeSubject) {
-        this.openDeepView(this.activeTrigger, this.activeSubject, this.activeSurface);
-      } else {
-        this.hideImmediate();
+        this.scheduleHide();
       }
     });
 
-    shadow.appendChild(pill);
+    const inspector = document.createElement('div');
+    inspector.className = 'oc-inspector';
+    inspector.setAttribute('role', 'dialog');
+    inspector.setAttribute('aria-label', 'opencred score breakdown');
+
+    inspector.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+    });
+    inspector.addEventListener('mousedown', (event) => {
+      event.stopPropagation();
+    });
+    inspector.addEventListener('mouseup', (event) => {
+      event.stopPropagation();
+    });
+    inspector.addEventListener('keydown', (event: KeyboardEvent) => {
+      event.stopPropagation();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        const trigger = this.activeTrigger;
+        this.hideImmediate();
+        if (trigger && trigger.isConnected) {
+          trigger.focus({ preventScroll: true });
+        }
+      }
+    });
+
+    inspectorWrap.appendChild(inspector);
+    shadow.appendChild(inspectorWrap);
     (document.documentElement || document.body).appendChild(host);
 
     this.host = host;
     this.shadow = shadow;
-    this.pill = pill;
+    this.inspectorWrap = inspectorWrap;
+    this.inspector = inspector;
     this.bindGlobalListeners();
   }
 
@@ -227,13 +438,13 @@ export class PopoverController {
 
   private handleKeyDown = (event: KeyboardEvent): void => {
     if (this.deepView?.isModalOpen()) return;
-    if (event.key === 'Escape' && this.pillVisible) {
+    if (event.key === 'Escape' && this.visible) {
       this.hideImmediate();
     }
   };
 
   private handleOutsidePointerDown = (event: PointerEvent): void => {
-    if (!this.pillVisible) return;
+    if (!this.visible) return;
     if (this.deepView?.isModalOpen()) return;
     const path = event.composedPath();
     if (this.host && (event.target === this.host || path.includes(this.host))) return;
@@ -247,17 +458,21 @@ export class PopoverController {
   };
 
   private handleViewportChange = (): void => {
-    if (!this.activeTrigger || !this.pillVisible) return;
+    if (!this.activeTrigger || !this.visible) return;
     if (!this.activeTrigger.isConnected) {
+      if (this.openedFromHoverCard && this.hoveringInspector) {
+        return;
+      }
       this.hideImmediate();
       return;
     }
     const rect = this.activeTrigger.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > window.innerHeight || rect.width === 0) {
+      if (this.openedFromHoverCard && this.hoveringInspector) return;
       this.hideImmediate();
       return;
     }
-    this.positionPill(rect);
+    this.positionInspector(rect);
   };
 
   private clearEnterTimer(): void {
@@ -274,111 +489,279 @@ export class PopoverController {
     }
   }
 
-  private populatePill(subject: Subject, surface: SurfaceTheme): void {
-    if (!this.pill) return;
-    const confidence = normalizeConfidence(subject.confidence);
-    this.pill.replaceChildren();
-    this.pill.setAttribute('data-theme', surface);
-    this.pill.setAttribute(
-      'aria-label',
-      `${subject.name}, opencred score ${formatIntegerScore(subject.score)}. Click to view full record`,
-    );
-
-    this.pill.appendChild(createStageMarkSvg(subject.score, 14, surface, confidence));
-    const scoreEl = document.createElement('span');
-    scoreEl.textContent = formatIntegerScore(subject.score);
-    this.pill.appendChild(scoreEl);
-
-    if (
-      confidence === 'medium' &&
-      Array.isArray(subject.interval_80) &&
-      subject.interval_80.length === 2 &&
-      Number.isFinite(subject.interval_80[0]) &&
-      Number.isFinite(subject.interval_80[1])
-    ) {
-      const sep = document.createElement('span');
-      sep.className = 'oc-pill-sep';
-      sep.setAttribute('aria-hidden', 'true');
-      this.pill.appendChild(sep);
-
-      const rangeEl = document.createElement('span');
-      rangeEl.className = 'oc-pill-range';
-      rangeEl.textContent = `${Math.round(subject.interval_80[0])} to ${Math.round(subject.interval_80[1])}`;
-      this.pill.appendChild(rangeEl);
+  private clearHideTimer(): void {
+    if (this.hideTimer !== null) {
+      window.clearTimeout(this.hideTimer);
+      this.hideTimer = null;
     }
   }
 
-  private positionPill(rect: DOMRect): void {
-    if (!this.pill) return;
-    const pillHeight = 22;
-    const rawLeft = rect.left - 5;
-    const pillRect = this.pill.getBoundingClientRect();
-    const pillWidth = pillRect.width || 46;
-    const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - pillWidth - VIEWPORT_MARGIN);
-    const left = Math.max(VIEWPORT_MARGIN, Math.min(rawLeft, maxLeft));
-    const top = Math.round(rect.top + rect.height / 2 - pillHeight / 2);
-
-    this.pill.style.left = `${Math.round(left)}px`;
-    this.pill.style.top = `${top}px`;
-  }
-
-  private showPill(trigger: HTMLElement, subject: Subject, surface: SurfaceTheme): void {
-    if (!trigger.isConnected) return;
-    this.ensureMounted();
-    if (!this.pill) return;
-
-    this.activeTrigger = trigger;
-    this.activeSubject = subject;
-    this.activeSurface = surface;
-    this.pillVisible = true;
-
-    // Warm full person detail on hover so clicking opens Deep View immediately.
-    prefetchSubjectDetail(subject.slug);
-
-    this.populatePill(subject, surface);
-    this.pill.style.display = 'inline-flex';
-    this.pill.setAttribute('data-open', 'false');
-    this.positionPill(trigger.getBoundingClientRect());
-
-    window.requestAnimationFrame(() => {
-      if (this.pillVisible && this.pill) {
-        this.pill.setAttribute('data-open', 'true');
-      }
-    });
-  }
-
-  private scheduleHidePill(): void {
-    this.clearLeaveTimer();
-    this.leaveTimer = window.setTimeout(() => {
-      this.leaveTimer = null;
-      if (!this.hoveringTrigger && !this.hoveringPill) {
-        this.hideImmediate();
-      }
-    }, PILL_LEAVE_DELAY_MS);
-  }
-
-  private openDeepView(trigger: HTMLElement | null, subject: Subject, surface: SurfaceTheme): void {
+  private openDeepViewFor(
+    trigger: HTMLElement | null,
+    subject: Subject,
+    surface: SurfaceTheme,
+    category: SubScoreKey | null,
+  ): void {
     if (!this.deepView) return;
     const restoreFocusTo = trigger && trigger.isConnected ? trigger : null;
     this.hideImmediate();
     this.deepView.open({
       subject,
       surface,
-      initialCategory: null,
+      initialCategory: category,
       restoreFocusTo,
     });
   }
 
+  private populateInspector(subject: Subject, surface: SurfaceTheme): void {
+    if (!this.inspector) return;
+    const confidence = normalizeConfidence(subject.confidence);
+    this.inspector.replaceChildren();
+    this.inspector.setAttribute('data-theme', surface);
+    this.inspector.setAttribute('aria-label', `${subject.name} opencred score breakdown`);
+
+    // Header button: [ring] 58  |  94 claims ›  -> opens Deep View unfiltered
+    const headBtn = document.createElement('button');
+    headBtn.type = 'button';
+    headBtn.className = 'oc-insp-head';
+    headBtn.setAttribute('data-oc-open-deep', 'all');
+
+    const headLeft = document.createElement('span');
+    headLeft.className = 'oc-insp-head-left';
+    headLeft.appendChild(createStageMarkSvg(subject.score, 15, surface, confidence));
+    const scoreEl = document.createElement('span');
+    scoreEl.className = 'oc-insp-score';
+    scoreEl.textContent = formatIntegerScore(subject.score);
+    headLeft.appendChild(scoreEl);
+
+    const headRight = document.createElement('span');
+    headRight.className = 'oc-insp-head-right';
+    const claimsEl = document.createElement('span');
+    claimsEl.textContent = formatClaimCount(subject.n_resolved);
+    headRight.appendChild(claimsEl);
+    headRight.appendChild(createChevronSvg());
+
+    headBtn.appendChild(headLeft);
+    headBtn.appendChild(headRight);
+    headBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openDeepViewFor(this.activeTrigger, subject, surface, null);
+    });
+    this.inspector.appendChild(headBtn);
+
+    // Body: Category rows (Factual / Promises / Predictions) OR 80% range track for medium-confidence single-type
+    const subs = orderedSubScores(subject.sub_scores, { excludeLowConfidence: true }).filter(
+      (item) => item.key !== 'guidance',
+    );
+    const singleSub = subs.length === 1 ? subs[0] : undefined;
+    const redundantSingleSub =
+      singleSub && Math.abs(singleSub.value - subject.score) < 0.5 ? singleSub : null;
+    const visibleSubs = redundantSingleSub ? [] : subs;
+
+    const hasInterval =
+      Array.isArray(subject.interval_80) &&
+      subject.interval_80.length === 2 &&
+      Number.isFinite(subject.interval_80[0]) &&
+      Number.isFinite(subject.interval_80[1]);
+
+    if (visibleSubs.length > 0 || (confidence === 'medium' && hasInterval)) {
+      const body = document.createElement('div');
+      body.className = 'oc-insp-body';
+
+      if (visibleSubs.length > 0) {
+        for (const item of visibleSubs) {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'oc-insp-row';
+          row.setAttribute('data-oc-open-deep', item.key);
+
+          const label = document.createElement('span');
+          label.className = 'oc-insp-label';
+          label.textContent = item.label;
+
+          const val = document.createElement('span');
+          val.className = 'oc-insp-val';
+          val.style.color = scoreTextColor(item.value, surface);
+          val.textContent = formatIntegerScore(item.value);
+
+          row.appendChild(label);
+          row.appendChild(val);
+          row.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.openDeepViewFor(this.activeTrigger, subject, surface, item.key);
+          });
+          body.appendChild(row);
+        }
+      } else if (hasInterval && subject.interval_80) {
+        const low = Math.max(0, Math.min(100, subject.interval_80[0]));
+        const high = Math.max(low, Math.min(100, subject.interval_80[1]));
+        const point = Math.max(0, Math.min(100, subject.score));
+
+        const rangeBtn = document.createElement('button');
+        rangeBtn.type = 'button';
+        rangeBtn.className = 'oc-insp-range-btn';
+        rangeBtn.setAttribute('data-oc-open-deep', 'all');
+
+        const rHead = document.createElement('div');
+        rHead.className = 'oc-insp-range-head';
+        const rLabel = document.createElement('span');
+        rLabel.className = 'oc-insp-label';
+        rLabel.textContent = '80% range';
+        const rVal = document.createElement('span');
+        rVal.className = 'oc-insp-val';
+        rVal.textContent = `${Math.round(low)} to ${Math.round(high)}`;
+        rHead.appendChild(rLabel);
+        rHead.appendChild(rVal);
+
+        const track = document.createElement('div');
+        track.className = 'oc-insp-range-track';
+        const span = document.createElement('div');
+        span.className = 'oc-insp-range-span';
+        span.style.left = `${low}%`;
+        span.style.width = `${Math.max(4, high - low)}%`;
+        const pt = document.createElement('div');
+        pt.className = 'oc-insp-range-point';
+        pt.style.left = `${point}%`;
+        track.appendChild(span);
+        track.appendChild(pt);
+
+        rangeBtn.appendChild(rHead);
+        rangeBtn.appendChild(track);
+        rangeBtn.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.openDeepViewFor(this.activeTrigger, subject, surface, null);
+        });
+        body.appendChild(rangeBtn);
+      }
+
+      this.inspector.appendChild(body);
+    }
+  }
+
+  private positionInspector(rect: DOMRect): void {
+    if (!this.inspectorWrap) return;
+    const inspHeight = this.inspectorWrap.offsetHeight || 136;
+
+    // Prefer floating ABOVE the ring so the post text below stays 100% readable.
+    const spaceAbove = rect.top - VIEWPORT_MARGIN;
+    const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN;
+    const placeAbove = spaceAbove >= inspHeight + INSPECTOR_GAP || spaceAbove >= spaceBelow;
+
+    const top = placeAbove
+      ? Math.max(VIEWPORT_MARGIN, rect.top - inspHeight - INSPECTOR_GAP)
+      : Math.min(window.innerHeight - inspHeight - INSPECTOR_GAP, rect.bottom + INSPECTOR_GAP);
+
+    // Align the 15px ring inside the header on the exact same vertical axis as the 15px inline mark,
+    // measuring the actual unscaled inner offset so alignment stays exact across Retina DPR and zoom levels.
+    const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - INSPECTOR_WIDTH - VIEWPORT_MARGIN);
+    let innerOffset = 13;
+    const cardRing = this.inspector?.querySelector<SVGSVGElement>('.oc-insp-head-left svg');
+    if (cardRing) {
+      const wrapRect = this.inspectorWrap.getBoundingClientRect();
+      const ringRect = cardRing.getBoundingClientRect();
+      const scale =
+        this.inspectorWrap.offsetWidth > 0 && wrapRect.width > 0
+          ? wrapRect.width / this.inspectorWrap.offsetWidth
+          : 1;
+      if (ringRect.width > 0 && scale > 0) {
+        innerOffset = (ringRect.left - wrapRect.left) / scale;
+      }
+    }
+    const left = Math.max(VIEWPORT_MARGIN, Math.min(rect.left - innerOffset, maxLeft));
+
+    this.inspectorWrap.setAttribute('data-placement', placeAbove ? 'top' : 'bottom');
+    this.inspectorWrap.style.left = `${left}px`;
+    this.inspectorWrap.style.top = `${top}px`;
+  }
+
+  private showInspector(trigger: HTMLElement, subject: Subject, surface: SurfaceTheme): void {
+    if (!trigger.isConnected) return;
+    const rect = trigger.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+
+    this.clearHideTimer();
+    this.ensureMounted();
+    if (!this.inspectorWrap || !this.inspector) return;
+
+    this.activeTrigger = trigger;
+    this.activeSubject = subject;
+    this.activeSurface = surface;
+    this.openedFromHoverCard = Boolean(trigger.closest('[data-testid="HoverCard"]'));
+    this.visible = true;
+
+    // Prefetch full person detail on hover so clicking opens Deep View immediately.
+    prefetchSubjectDetail(subject.slug);
+
+    this.populateInspector(subject, surface);
+    this.inspectorWrap.style.display = 'block';
+    this.inspectorWrap.setAttribute('data-open', 'false');
+    this.positionInspector(rect);
+    void this.inspectorWrap.offsetWidth;
+
+    window.requestAnimationFrame(() => {
+      if (this.visible && this.inspectorWrap) {
+        this.inspectorWrap.setAttribute('data-open', 'true');
+      }
+    });
+  }
+
+  private hideAnimated(): void {
+    this.clearEnterTimer();
+    this.clearLeaveTimer();
+    this.clearHideTimer();
+    this.visible = false;
+    this.hoveringTrigger = false;
+    this.hoveringInspector = false;
+    this.openedFromHoverCard = false;
+
+    if (!this.inspectorWrap) {
+      this.activeTrigger = null;
+      this.activeSubject = null;
+      return;
+    }
+
+    this.inspectorWrap.setAttribute('data-open', 'false');
+    const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const finish = () => {
+      this.hideTimer = null;
+      if (this.visible) return;
+      this.activeTrigger = null;
+      this.activeSubject = null;
+      if (this.inspectorWrap) {
+        this.inspectorWrap.style.display = 'none';
+      }
+    };
+
+    if (reduced) {
+      finish();
+    } else {
+      this.hideTimer = window.setTimeout(finish, HIDE_ANIMATION_MS);
+    }
+  }
+
+  private scheduleHide(): void {
+    this.clearLeaveTimer();
+    this.leaveTimer = window.setTimeout(() => {
+      this.leaveTimer = null;
+      if (!this.hoveringTrigger && !this.hoveringInspector) {
+        this.hideAnimated();
+      }
+    }, HOVER_LEAVE_DELAY_MS);
+  }
+
   private findNearestMarkForSlug(slug: string, refRect: DOMRect): HTMLElement | null {
-    const marks = document.querySelectorAll<HTMLElement>(`span[data-opencred-mark="1"]`);
+    const marks = document.querySelectorAll<HTMLElement>('span[data-opencred-mark="1"]');
     let best: HTMLElement | null = null;
-    let bestDist = 48; // Must be near the same spot (remounted in place, not a distant tweet)
+    let bestDist = 180;
     for (const mark of marks) {
       if (mark.getAttribute('data-opencred-slug') !== slug) continue;
       if (!mark.isConnected) continue;
       const r = mark.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
-      const dist = Math.hypot(r.left - refRect.left, r.top - refRect.top);
+      const dist = Math.hypot(r.left - refRect.left, r.top - refRect.bottom);
       if (dist < bestDist) {
         bestDist = dist;
         best = mark;
@@ -388,10 +771,10 @@ export class PopoverController {
   }
 
   public syncAfterRemount(subjectLookup: (slug: string) => Subject | undefined): void {
-    if (!this.activeSubject || !this.pillVisible) return;
+    if (!this.activeSubject || !this.visible) return;
     if (this.activeTrigger && this.activeTrigger.isConnected) return;
 
-    const refRect = this.pill?.getBoundingClientRect();
+    const refRect = this.inspectorWrap?.getBoundingClientRect();
     const replacement = refRect
       ? this.findNearestMarkForSlug(this.activeSubject.slug, refRect)
       : null;
@@ -406,8 +789,8 @@ export class PopoverController {
       this.activeSubject = fresh;
     }
     const rect = replacement.getBoundingClientRect();
-    this.populatePill(this.activeSubject, this.activeSurface);
-    this.positionPill(rect);
+    this.populateInspector(this.activeSubject, this.activeSurface);
+    this.positionInspector(rect);
   }
 
   public onTriggerEnter(trigger: HTMLElement, subject: Subject, surface: SurfaceTheme): void {
@@ -416,12 +799,12 @@ export class PopoverController {
     this.hoveringTrigger = true;
     this.clearLeaveTimer();
     this.clearEnterTimer();
-    if (this.pillVisible && this.activeTrigger === trigger) return;
+    if (this.visible && this.activeTrigger === trigger) return;
 
     this.enterTimer = window.setTimeout(() => {
       this.enterTimer = null;
-      this.showPill(trigger, subject, surface);
-    }, PILL_ENTER_DELAY_MS);
+      this.showInspector(trigger, subject, surface);
+    }, HOVER_ENTER_DELAY_MS);
   }
 
   public onTriggerLeave(trigger: HTMLElement): void {
@@ -430,21 +813,21 @@ export class PopoverController {
     }
     this.clearEnterTimer();
     if (this.activeTrigger !== trigger) return;
-    this.scheduleHidePill();
+    this.scheduleHide();
   }
 
   public onTriggerFocus(trigger: HTMLElement, subject: Subject, surface: SurfaceTheme): void {
     if (this.deepView?.isModalOpen()) return;
     this.clearEnterTimer();
     this.clearLeaveTimer();
-    this.showPill(trigger, subject, surface);
+    this.showInspector(trigger, subject, surface);
   }
 
   public onTriggerBlur(trigger: HTMLElement): void {
     if (this.activeTrigger !== trigger) return;
     window.requestAnimationFrame(() => {
-      if (!this.hoveringPill && !this.hoveringTrigger) {
-        this.scheduleHidePill();
+      if (!this.hoveringInspector && !this.hoveringTrigger) {
+        this.scheduleHide();
       }
     });
   }
@@ -455,21 +838,23 @@ export class PopoverController {
 
   public onTriggerClick(trigger: HTMLElement, subject: Subject, surface: SurfaceTheme): void {
     if (this.deepView?.isModalOpen()) return;
-    this.openDeepView(trigger, subject, surface);
+    this.openDeepViewFor(trigger, subject, surface, null);
   }
 
   public hideImmediate(): void {
     this.clearEnterTimer();
     this.clearLeaveTimer();
-    this.pillVisible = false;
+    this.clearHideTimer();
+    this.visible = false;
     this.hoveringTrigger = false;
-    this.hoveringPill = false;
+    this.hoveringInspector = false;
+    this.openedFromHoverCard = false;
     this.activeTrigger = null;
     this.activeSubject = null;
 
-    if (this.pill) {
-      this.pill.setAttribute('data-open', 'false');
-      this.pill.style.display = 'none';
+    if (this.inspectorWrap) {
+      this.inspectorWrap.setAttribute('data-open', 'false');
+      this.inspectorWrap.style.display = 'none';
     }
   }
 
@@ -487,6 +872,7 @@ export class PopoverController {
     }
     this.host = null;
     this.shadow = null;
-    this.pill = null;
+    this.inspectorWrap = null;
+    this.inspector = null;
   }
 }
