@@ -70,6 +70,8 @@ function InlineScoreTrigger({
   person,
   expanded,
   placement,
+  marginLeft,
+  marginRight,
   onActivate,
   onDeactivate,
   onNavigate,
@@ -77,6 +79,8 @@ function InlineScoreTrigger({
   person: TimelinePerson;
   expanded: boolean;
   placement: "above" | "below";
+  marginLeft: number;
+  marginRight: number;
   onActivate: () => void;
   onDeactivate: () => void;
   onNavigate: () => void;
@@ -87,6 +91,10 @@ function InlineScoreTrigger({
     <span
       data-timeline-popover-control=""
       className="relative inline-flex shrink-0 items-center"
+      style={{
+        marginLeft: `${marginLeft}px`,
+        marginRight: `${marginRight}px`,
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType !== "touch") {
           onActivate();
@@ -103,16 +111,12 @@ function InlineScoreTrigger({
         }
       }}
     >
-      {/* Single morphing trigger: quiet 15px ring at rest -> blooms smoothly into 22px white score pill */}
+      {/* Single morphing trigger: quiet 15px ring at rest (0px horizontal padding so gaps match the extension) -> blooms smoothly into 22px white score pill */}
       <button
         type="button"
         onClick={(event) => {
           event.stopPropagation();
-          if (expanded) {
-            onNavigate();
-          } else {
-            onActivate();
-          }
+          onNavigate();
         }}
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) {
@@ -121,17 +125,16 @@ function InlineScoreTrigger({
         }}
         aria-label={`${person.name}, opencred score ${rounded}`}
         aria-expanded={expanded}
-        className="inline-flex h-[22px] cursor-pointer items-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
+        className="relative inline-flex h-[22px] cursor-pointer items-center rounded-full after:absolute after:-inset-x-[4px] after:inset-y-0 after:rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
         style={{
-          paddingLeft: expanded ? "4px" : "2px",
-          paddingRight: expanded ? "8px" : "2px",
+          paddingLeft: expanded ? "5px" : "0px",
+          paddingRight: expanded ? "8px" : "0px",
           backgroundColor: expanded ? "#FFFFFF" : "rgba(255, 255, 255, 0)",
-          borderColor: expanded ? "#E2E2E2" : "rgba(226, 226, 226, 0)",
           boxShadow: expanded
-            ? "0 1px 4px rgba(0, 0, 0, 0.08)"
-            : "0 0 0 rgba(0, 0, 0, 0)",
+            ? "inset 0 0 0 1px #E2E2E2, 0 1px 4px rgba(0, 0, 0, 0.08)"
+            : "inset 0 0 0 1px rgba(226, 226, 226, 0), 0 0 0 rgba(0, 0, 0, 0)",
           transitionProperty:
-            "padding-left, padding-right, background-color, border-color, box-shadow",
+            "padding-left, padding-right, background-color, box-shadow",
           transitionDuration: "220ms",
           transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
         }}
@@ -416,20 +419,24 @@ export function TimelineFeed({
                         size={38}
                       />
                       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                        <div className="flex h-[22px] items-center gap-[4px]">
+                        <div className="flex h-[22px] items-center">
                           <span className="truncate text-[14.5px] font-semibold leading-[20px] text-[#1C1C1C]">
                             {person.name}
                           </span>
-                          <XVerifiedBadge size={16} />
+                          <span className="ml-[2.5px] inline-flex shrink-0 items-center">
+                            <XVerifiedBadge size={16} />
+                          </span>
                           <InlineScoreTrigger
                             person={person}
                             expanded={selected}
                             placement={idx === 0 ? "below" : "above"}
+                            marginLeft={2.5}
+                            marginRight={4.2}
                             onActivate={() => onActivateSlug(person.slug)}
                             onDeactivate={() => onDeactivateSlug(person.slug)}
                             onNavigate={() => router.push(`/${person.slug}`)}
                           />
-                          <span className="truncate pl-[3px] text-[14px] leading-[20px] text-[#737373]">
+                          <span className="truncate text-[14px] leading-[20px] text-[#737373]">
                             @{person.xHandle} · {person.xPost.date}
                           </span>
                         </div>
@@ -531,7 +538,7 @@ export function TimelineFeed({
                           size={38}
                         />
                         <div className="flex min-w-0 flex-1 flex-col">
-                          <div className="flex h-[20px] items-center gap-[5px]">
+                          <div className="flex h-[20px] items-center">
                             <span className="truncate text-[13.5px] font-semibold leading-[18px] text-[#1C1C1C]">
                               {person.name}
                             </span>
@@ -539,11 +546,13 @@ export function TimelineFeed({
                               person={person}
                               expanded={selected}
                               placement={idx === 0 ? "below" : "above"}
+                              marginLeft={4.2}
+                              marginRight={4.5}
                               onActivate={() => onActivateSlug(person.slug)}
                               onDeactivate={() => onDeactivateSlug(person.slug)}
                               onNavigate={() => router.push(`/${person.slug}`)}
                             />
-                            <span className="pl-[2px] text-[12px] leading-[16px] text-[#6B6B6B]">
+                            <span className="text-[12px] leading-[16px] text-[#6B6B6B]">
                               • {person.linkedinDegree}
                             </span>
                           </div>
@@ -674,7 +683,7 @@ export function TimelineFeed({
                         size={38}
                       />
                       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                        <div className="flex h-[22px] items-center gap-[5px]">
+                        <div className="flex h-[22px] items-center">
                           <span className="truncate text-[14px] font-semibold leading-[20px] text-[#1C1C1C]">
                             {person.name}
                           </span>
@@ -682,11 +691,13 @@ export function TimelineFeed({
                             person={person}
                             expanded={selected}
                             placement={idx === 0 ? "below" : "above"}
+                            marginLeft={3.5}
+                            marginRight={4.2}
                             onActivate={() => onActivateSlug(person.slug)}
                             onDeactivate={() => onDeactivateSlug(person.slug)}
                             onNavigate={() => router.push(`/${person.slug}`)}
                           />
-                          <span className="truncate pl-[2px] text-[13px] leading-[20px] text-[#6B6B6B]">
+                          <span className="truncate text-[13px] leading-[20px] text-[#6B6B6B]">
                             @{person.bskyHandle} · {person.blueskyPost.date}
                           </span>
                         </div>
