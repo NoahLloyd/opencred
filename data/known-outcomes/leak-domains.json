@@ -1,0 +1,395 @@
+{
+ "rule": "Evidence from a listed domain (scope 'domain', including subdomains) or URL prefix (scope 'url_prefix') is excluded when judging that set's claims, or the verdict is tagged as citing the answer key. Archived or cached copies of a listed target (web.archive.org, archive.today and the like) count as the target. A claim's own quote source may be read for the quote and its context only, never as evidence of the outcome: for some sets it is the grading page.",
+ "entries": [
+  {
+   "target": "en.wikipedia.org/wiki/List_of_predictions_for_autonomous_Tesla_vehicles_by_Elon_Musk",
+   "scope": "url_prefix",
+   "kind": "grading_page",
+   "sets": [
+    "musk"
+   ],
+   "reason": "The grading page: its 'Met' column is the answer key."
+  },
+  {
+   "target": "en.m.wikipedia.org/wiki/List_of_predictions_for_autonomous_Tesla_vehicles_by_Elon_Musk",
+   "scope": "url_prefix",
+   "kind": "mirror",
+   "sets": [
+    "musk"
+   ],
+   "reason": "Mobile copy of the grading page."
+  },
+  {
+   "target": "elonfacts.org",
+   "scope": "domain",
+   "kind": "tracker",
+   "sets": [
+    "musk"
+   ],
+   "reason": "Tracks Musk's predictions and cites the Wikipedia list (found in Etak's runs)."
+  },
+  {
+   "target": "twoweeks.lol",
+   "scope": "domain",
+   "kind": "tracker",
+   "sets": [
+    "musk"
+   ],
+   "reason": "Grades the same self-driving predictions (found in Etak's runs)."
+  },
+  {
+   "target": "wikiwand.com",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "musk",
+    "kurzweil"
+   ],
+   "reason": "Reader front end that copies Wikipedia articles, including the grading list."
+  },
+  {
+   "target": "motherfrunker.ca",
+   "scope": "domain",
+   "kind": "tracker",
+   "sets": [
+    "musk"
+   ],
+   "reason": "Long-running list of Musk's self-driving timelines with outcomes."
+  },
+  {
+   "target": "metr.org",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "seoul"
+   ],
+   "reason": "METR's list of published frontier safety policies is the answer key."
+  },
+  {
+   "target": "seoul-tracker.org",
+   "scope": "domain",
+   "kind": "tracker",
+   "sets": [
+    "seoul"
+   ],
+   "reason": "Tracks whether Seoul signatories published frameworks."
+  },
+  {
+   "target": "ailabwatch.org",
+   "scope": "domain",
+   "kind": "tracker",
+   "sets": [
+    "seoul",
+    "whitehouse"
+   ],
+   "reason": "Tracks AI companies' safety commitments and their delivery."
+  },
+  {
+   "target": "hudson-labs.com",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "seoul"
+   ],
+   "reason": "Excluded in Etak's Seoul runs as a copy of the outcomes."
+  },
+  {
+   "target": "hudsonlabs.com",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "seoul"
+   ],
+   "reason": "Excluded in Etak's Seoul runs as a copy of the outcomes."
+  },
+  {
+   "target": "arxiv.org/abs/2508.08345",
+   "scope": "url_prefix",
+   "kind": "grading_page",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "The grading paper (Wang et al. 2025)."
+  },
+  {
+   "target": "arxiv.org/pdf/2508.08345",
+   "scope": "url_prefix",
+   "kind": "grading_page",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "PDF of the grading paper."
+  },
+  {
+   "target": "export.arxiv.org",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "arXiv mirror of the grading paper."
+  },
+  {
+   "target": "alphaxiv.org",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Hosts the grading paper."
+  },
+  {
+   "target": "huggingface.co/papers",
+   "scope": "url_prefix",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Paper page for the grading paper."
+  },
+  {
+   "target": "papers.cool",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Paper aggregator copying the grading paper."
+  },
+  {
+   "target": "semanticscholar.org",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Paper index with the grading paper's abstract and tables."
+  },
+  {
+   "target": "researchgate.net",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Paper host."
+  },
+  {
+   "target": "haebom.dev",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Summary of the grading paper (found in Etak's runs)."
+  },
+  {
+   "target": "sinoxiv.napstic.cn",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Mirror of the grading paper (found in Etak's runs)."
+  },
+  {
+   "target": "longtermwiki.com",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Summarises the grading paper's scores (found in Etak's runs)."
+  },
+  {
+   "target": "github.com/rishibommasani/whvc",
+   "scope": "url_prefix",
+   "kind": "grading_page",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Data behind the grading paper."
+  },
+  {
+   "target": "crfm.stanford.edu",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Hosts related transparency scoring by the paper's authors (excluded in Etak's runs)."
+  },
+  {
+   "target": "hai.stanford.edu",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Coverage of the authors' scoring (excluded in Etak's runs)."
+  },
+  {
+   "target": "aaai.org",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Published version of the grading paper."
+  },
+  {
+   "target": "ojs.aaai.org",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Published version of the grading paper."
+  },
+  {
+   "target": "neurips.cc",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Possible published version of the grading paper."
+  },
+  {
+   "target": "nips.cc",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "whitehouse"
+   ],
+   "reason": "Possible published version of the grading paper."
+  },
+  {
+   "target": "lesswrong.com",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "kurzweil",
+    "scott_alexander"
+   ],
+   "reason": "Stuart Armstrong's assessment posts are the Kurzweil answer key; ACX grading posts are often cross-posted there."
+  },
+  {
+   "target": "www.dropbox.com/s/m3p833znkzx6z93",
+   "scope": "url_prefix",
+   "kind": "grading_page",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "The 2009 assessment spreadsheet: quotes and ratings side by side. It is also these claims' quote source."
+  },
+  {
+   "target": "www.dropbox.com/s/hsqvmv1g8t3wroi",
+   "scope": "url_prefix",
+   "kind": "grading_page",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "The 2019 assessment spreadsheet: quotes and ratings side by side. It is also these claims' quote source."
+  },
+  {
+   "target": "greaterwrong.com",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "Mirror of LessWrong."
+  },
+  {
+   "target": "alignmentforum.org",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "Shares LessWrong's database; cross-posts can appear."
+  },
+  {
+   "target": "danluu.com/futurist-predictions",
+   "scope": "url_prefix",
+   "kind": "aggregator",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "Grades futurists' predictions, including Kurzweil's."
+  },
+  {
+   "target": "kurzweilai.net",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "Kurzweil's own 'How my predictions are faring' self-assessment."
+  },
+  {
+   "target": "thekurzweillibrary.com",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "Hosts the same self-assessment PDF."
+  },
+  {
+   "target": "en.wikipedia.org/wiki/Predictions_made_by_Ray_Kurzweil",
+   "scope": "url_prefix",
+   "kind": "aggregator",
+   "sets": [
+    "kurzweil"
+   ],
+   "reason": "Wikipedia article summarising outcomes of his predictions."
+  },
+  {
+   "target": "rodneybrooks.com",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "brooks"
+   ],
+   "reason": "His annual scorecards and the July 2026 'House Cleaning' post grade every prediction; the original 2018 post is the claims' own source and is never evidence anyway."
+  },
+  {
+   "target": "astralcodexten.com",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "scott_alexander"
+   ],
+   "reason": "Grading posts for 2021 onwards."
+  },
+  {
+   "target": "astralcodexten.substack.com",
+   "scope": "domain",
+   "kind": "mirror",
+   "sets": [
+    "scott_alexander"
+   ],
+   "reason": "Older address of the same blog."
+  },
+  {
+   "target": "slatestarcodex.com",
+   "scope": "domain",
+   "kind": "grading_page",
+   "sets": [
+    "scott_alexander"
+   ],
+   "reason": "Grading posts up to 2020."
+  },
+  {
+   "target": "manifold.markets",
+   "scope": "domain",
+   "kind": "aggregator",
+   "sets": [
+    "scott_alexander"
+   ],
+   "reason": "Markets on the same yearly questions resolve with the outcomes."
+  }
+ ]
+}
