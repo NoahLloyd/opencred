@@ -49,7 +49,7 @@ export function RunAgentButton({ subjectName }: RunAgentButtonProps) {
       type="button"
       onClick={handleCopy}
       title={`Copy prompt to verify a claim by ${subjectName}`}
-      className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-white/[0.1] bg-[#101014] px-3 text-[12.5px] font-medium text-[#F4F4F6] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-white/[0.18] hover:bg-[#16161D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 cursor-pointer"
+      className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-white/[0.10] bg-[#111215] px-3 text-[12.5px] font-medium text-[#F7F8F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-white/[0.18] hover:bg-[#16181D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 cursor-pointer"
     >
       {copied ? (
         <>

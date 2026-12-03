@@ -10,6 +10,31 @@ export type ClaimOutcome =
   | "mostly_false"
   | "false";
 export type StatusTone = "high" | "mid" | "low";
+export type ConfidenceLevel = "high" | "medium" | "low";
+
+export function normalizeConfidence(value?: string | null): ConfidenceLevel {
+  const lowered = value?.trim().toLowerCase();
+  if (lowered === "low") return "low";
+  if (lowered === "medium") return "medium";
+  return "high";
+}
+
+export function formatConfidenceLabel(level: ConfidenceLevel): string {
+  switch (level) {
+    case "low":
+      return "Low confidence";
+    case "medium":
+      return "Medium confidence";
+    case "high":
+      return "High confidence";
+  }
+}
+
+export function formatRange(interval: [number, number]): string {
+  const low = Math.round(interval[0]);
+  const high = Math.round(interval[1]);
+  return `${low} to ${high}`;
+}
 
 export interface EvidenceItem {
   title: string;
@@ -255,12 +280,19 @@ export const SUB_SCORE_ORDER: { key: SubScoreKey; label: string }[] = [
 ];
 
 export function getOrderedSubScores(
-  subScores: Partial<Record<SubScoreKey, SubScore>>
+  subScores: Partial<Record<SubScoreKey, SubScore>>,
+  options?: { excludeLowConfidence?: boolean }
 ): { key: SubScoreKey; label: string; data: SubScore }[] {
   const result: { key: SubScoreKey; label: string; data: SubScore }[] = [];
   for (const item of SUB_SCORE_ORDER) {
     const data = subScores[item.key];
     if (data) {
+      if (
+        options?.excludeLowConfidence &&
+        normalizeConfidence(data.confidence) === "low"
+      ) {
+        continue;
+      }
       result.push({ key: item.key, label: item.label, data });
     }
   }

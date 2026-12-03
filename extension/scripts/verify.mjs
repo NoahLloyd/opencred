@@ -269,67 +269,7 @@ function buildXFixtureHtml() {
         <div class="x-tab">Following</div>
       </div>
 
-      <article class="x-tweet">
-        <img class="x-avatar" src="/avatars/dario-amodei.jpg" alt="Dario Amodei" />
-        <div class="x-tweet-body">
-          <div class="x-user-header" data-testid="User-Name">
-            <div class="x-name-group">
-              <div class="x-rnw-col">
-                <a class="x-name-link" href="/DarioAmodei" role="link">
-                  <span>Dario Amodei</span>
-                  <svg viewBox="0 0 22 22" width="16" height="16" fill="#1D9BF0" aria-label="Verified account"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>
-                </a>
-              </div>
-            </div>
-            <div class="x-handle-row">
-              <a href="/DarioAmodei" role="link"><span>@DarioAmodei</span></a>
-              <span>·</span>
-              <a href="/DarioAmodei/status/1901"><time>3h</time></a>
-            </div>
-          </div>
-          <p class="x-text">We are publishing new empirical evaluations on long-horizon coding reliability and interpretability today. Careful measurement matters much more than hype as systems get more capable.
-
-Full methodology and raw traces are open for anyone to reproduce and challenge.</p>
-          <div class="x-actions">
-            <span class="x-action">412</span>
-            <span class="x-action">1.8K</span>
-            <span class="x-action">14.2K</span>
-            <span class="x-action">1.1M</span>
-          </div>
-        </div>
-      </article>
-
-      <article class="x-tweet">
-        <img class="x-avatar" src="/avatars/elon-musk.jpg" alt="Elon Musk" />
-        <div class="x-tweet-body">
-          <div class="x-user-header" data-testid="User-Name">
-            <div class="x-name-group">
-              <div class="x-rnw-col">
-                <a class="x-name-link" href="/elonmusk" role="link">
-                  <span>Elon Musk</span>
-                  <svg viewBox="0 0 22 22" width="16" height="16" fill="#1D9BF0" aria-label="Verified account"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>
-                </a>
-              </div>
-            </div>
-            <div class="x-handle-row">
-              <a href="/elonmusk" role="link"><span>@elonmusk</span></a>
-              <span>·</span>
-              <a href="/elonmusk/status/1902"><time>5h</time></a>
-            </div>
-          </div>
-          <p class="x-text">Unsupervised FSD rollout in Austin is scaling rapidly. Fleet miles per intervention just hit an order of magnitude improvement over last quarter.
-
-Cybercab production line tooling is ahead of schedule for next year.</p>
-          <div class="x-actions">
-            <span class="x-action">8.4K</span>
-            <span class="x-action">12.1K</span>
-            <span class="x-action">94.6K</span>
-            <span class="x-action">18.3M</span>
-          </div>
-        </div>
-      </article>
-
-      <article class="x-tweet">
+      <article class="x-tweet" data-test-tweet="sam">
         <img class="x-avatar" src="/avatars/sam-altman.jpg" alt="Sam Altman" />
         <div class="x-tweet-body">
           <div class="x-user-header" data-testid="User-Name">
@@ -344,15 +284,99 @@ Cybercab production line tooling is ahead of schedule for next year.</p>
             <div class="x-handle-row">
               <a href="/sama" role="link"><span>@sama</span></a>
               <span>·</span>
-              <a href="/sama/status/1903"><time>7h</time></a>
+              <a href="/sama/status/1901"><time>2h</time></a>
             </div>
           </div>
-          <p class="x-text">Shipping faster inference across the API today. Reasoning models at a fraction of last year's latency unlocks a totally different class of developer tools.</p>
+          <p class="x-text">Shipping faster inference across the API today. Reasoning models at a fraction of last year's latency unlock a totally different class of developer tools.</p>
           <div class="x-actions">
             <span class="x-action">1.2K</span>
             <span class="x-action">2.9K</span>
             <span class="x-action">23.4K</span>
             <span class="x-action">4.7M</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="x-tweet" data-test-tweet="thiel">
+        <img class="x-avatar" src="/avatars/peter-thiel.jpg" alt="Peter Thiel" />
+        <div class="x-tweet-body">
+          <div class="x-user-header" data-testid="User-Name">
+            <div class="x-name-group">
+              <div class="x-rnw-col">
+                <a class="x-name-link" href="/peterthiel" role="link">
+                  <span>Peter Thiel</span>
+                  <svg viewBox="0 0 22 22" width="16" height="16" fill="#1D9BF0" aria-label="Verified account"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="x-handle-row">
+              <a href="/peterthiel" role="link"><span>@peterthiel</span></a>
+              <span>·</span>
+              <a href="/peterthiel/status/1902"><time>4h</time></a>
+            </div>
+          </div>
+          <p class="x-text">Competition is for losers. Real progress comes from vertical breakthroughs that move from zero to one rather than copying what already works.</p>
+          <div class="x-actions">
+            <span class="x-action">642</span>
+            <span class="x-action">1.4K</span>
+            <span class="x-action">11.8K</span>
+            <span class="x-action">1.9M</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="x-tweet" data-test-tweet="cramer">
+        <img class="x-avatar" src="/avatars/jim-cramer.jpg" alt="Jim Cramer" />
+        <div class="x-tweet-body">
+          <div class="x-user-header" data-testid="User-Name">
+            <div class="x-name-group">
+              <div class="x-rnw-col">
+                <a class="x-name-link" href="/jimcramer" role="link">
+                  <span>Jim Cramer</span>
+                  <svg viewBox="0 0 22 22" width="16" height="16" fill="#1D9BF0" aria-label="Verified account"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="x-handle-row">
+              <a href="/jimcramer" role="link"><span>@jimcramer</span></a>
+              <span>·</span>
+              <a href="/jimcramer/status/1903"><time>5h</time></a>
+            </div>
+          </div>
+          <p class="x-text">Semiconductor demand is broadening beyond hyperscalers right into the close. Watch the guidance numbers tonight on Mad Money.</p>
+          <div class="x-actions">
+            <span class="x-action">930</span>
+            <span class="x-action">480</span>
+            <span class="x-action">4.1K</span>
+            <span class="x-action">812K</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="x-tweet" data-test-tweet="elon">
+        <img class="x-avatar" src="/avatars/elon-musk.jpg" alt="Elon Musk" />
+        <div class="x-tweet-body">
+          <div class="x-user-header" data-testid="User-Name">
+            <div class="x-name-group">
+              <div class="x-rnw-col">
+                <a class="x-name-link" href="/elonmusk" role="link">
+                  <span>Elon Musk</span>
+                  <svg viewBox="0 0 22 22" width="16" height="16" fill="#1D9BF0" aria-label="Verified account"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="x-handle-row">
+              <a href="/elonmusk" role="link"><span>@elonmusk</span></a>
+              <span>·</span>
+              <a href="/elonmusk/status/1904"><time>6h</time></a>
+            </div>
+          </div>
+          <p class="x-text">Unsupervised FSD rollout in Austin is scaling rapidly. Cybercab production line tooling is ahead of schedule for next year.</p>
+          <div class="x-actions">
+            <span class="x-action">8.4K</span>
+            <span class="x-action">12.1K</span>
+            <span class="x-action">94.6K</span>
+            <span class="x-action">18.3M</span>
           </div>
         </div>
       </article>
@@ -858,6 +882,26 @@ async function getPopoverCdpState(cdp) {
     ? findCdpNodes(card, (n) => (getCdpAttr(n, 'class') || '').includes('oc-seg')).length
     : 0;
 
+  const intervalCount = card
+    ? findCdpNodes(card, (n) => getCdpAttr(n, 'class') === 'oc-bar-interval').length
+    : 0;
+
+  const barLabels = card
+    ? findCdpNodes(card, (n) => getCdpAttr(n, 'class') === 'oc-bar-label').map((el) =>
+        collectCdpText(el).trim(),
+      )
+    : [];
+
+  const scoreInline = card
+    ? findCdpNodes(card, (n) => getCdpAttr(n, 'class') === 'oc-score-inline')[0] || null
+    : null;
+  const stageRing = scoreInline
+    ? findCdpNodes(scoreInline, (n) => n.localName === 'circle' && getCdpAttr(n, 'r') === '5.5')[0] || null
+    : null;
+  const stageWedge = scoreInline
+    ? findCdpNodes(scoreInline, (n) => n.localName === 'path' || (n.localName === 'circle' && getCdpAttr(n, 'r') === '3.5'))[0] || null
+    : null;
+
   return {
     isVisible,
     isOpen,
@@ -868,7 +912,38 @@ async function getPopoverCdpState(cdp) {
     cardBox,
     bridgeBox,
     segmentsCount,
+    intervalCount,
+    barLabels,
+    stageMarkDashArray: stageRing ? getCdpAttr(stageRing, 'stroke-dasharray') : null,
+    stageMarkPathLength: stageRing ? getCdpAttr(stageRing, 'pathLength') : null,
+    stageMarkDashOffset: stageRing ? getCdpAttr(stageRing, 'stroke-dashoffset') : null,
+    stageMarkWedgeOpacity: stageWedge ? getCdpAttr(stageWedge, 'fill-opacity') : null,
   };
+}
+
+async function getInlineMarkSvgStates(cdp) {
+  const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+  const tweets = findCdpNodes(root, (n) => n.localName === 'article' && getCdpAttr(n, 'data-test-tweet'));
+  return tweets.map((tweet) => {
+    const key = getCdpAttr(tweet, 'data-test-tweet');
+    const buttons = findCdpNodes(tweet, (n) => n.localName === 'button' && getCdpAttr(n, 'aria-haspopup') === 'dialog');
+    const button = buttons[0] || null;
+    const ring = button
+      ? findCdpNodes(button, (n) => n.localName === 'circle' && getCdpAttr(n, 'r') === '5.5')[0] || null
+      : null;
+    const wedge = button
+      ? findCdpNodes(button, (n) => n.localName === 'path' || (n.localName === 'circle' && getCdpAttr(n, 'r') === '3.5'))[0] || null
+      : null;
+    return {
+      key,
+      markCount: buttons.length,
+      ariaLabel: button ? getCdpAttr(button, 'aria-label') : null,
+      dashArray: ring ? getCdpAttr(ring, 'stroke-dasharray') : null,
+      pathLength: ring ? getCdpAttr(ring, 'pathLength') : null,
+      dashOffset: ring ? getCdpAttr(ring, 'stroke-dashoffset') : null,
+      wedgeOpacity: wedge ? getCdpAttr(wedge, 'fill-opacity') : null,
+    };
+  });
 }
 
 async function waitForPopoverOpen(cdp, timeoutMs = 3000) {
@@ -929,18 +1004,23 @@ async function run() {
       await page.goto('https://x.com/home', { waitUntil: 'load' });
       await page.addScriptTag({ path: CONTENT_SCRIPT_PATH });
 
-      // Wait for all 3 marks to mount cleanly OUTSIDE the RNW flex-column wrappers as direct children of [data-testid="User-Name"]
+      // Wait for high/medium marks (Sam, Peter Thiel, Elon) to mount cleanly, while Jim Cramer (low) mounts 0 marks.
       await page.waitForFunction(() => {
-        const containers = Array.from(document.querySelectorAll('[data-testid="User-Name"]'));
-        return containers.length === 3 && containers.every((c) => c.querySelectorAll(':scope > span').length === 1);
+        const sam = document.querySelector('[data-test-tweet="sam"] [data-testid="User-Name"] > span');
+        const thiel = document.querySelector('[data-test-tweet="thiel"] [data-testid="User-Name"] > span');
+        const elon = document.querySelector('[data-test-tweet="elon"] [data-testid="User-Name"] > span');
+        return Boolean(sam && thiel && elon);
       }, { timeout: 5000 });
+      await page.waitForTimeout(120);
 
       const xAudit = await page.evaluate(() => {
         const MARK_PX = 15;
         const RING_INSET = (0.75 / 14) * MARK_PX;
-        const containers = Array.from(document.querySelectorAll('[data-testid="User-Name"]'));
+        const tweets = Array.from(document.querySelectorAll('article[data-test-tweet]'));
         const attrStamped = document.querySelectorAll('[data-opencred-mark], [data-opencred-mounted], [data-opencred-slug]').length;
-        const perTweet = containers.map((el) => {
+        const perTweet = tweets.map((tweet) => {
+          const key = tweet.getAttribute('data-test-tweet');
+          const el = tweet.querySelector('[data-testid="User-Name"]');
           const anchor = el.querySelector('.x-name-link');
           const nameSpan = anchor?.querySelector('span');
           const checkSvg = anchor?.querySelector('svg');
@@ -948,14 +1028,17 @@ async function run() {
           const handleAnchor = el.querySelector('.x-handle-row a');
           const markInsideColumnWrapper = nameGroup ? nameGroup.querySelectorAll(`span[style*="${MARK_PX}px"]`).length : 0;
           const markInsideAnchor = anchor ? anchor.querySelectorAll(`:scope > span[style*="${MARK_PX}px"]`).length : 0;
+          const directMarks = Array.from(el.querySelectorAll(':scope > span')).filter(
+            (s) => s.style.width === `${MARK_PX}px` && s.style.height === `${MARK_PX}px`,
+          );
           const nextEl = nameGroup?.nextElementSibling;
           const isMarkHost = Boolean(nextEl && nextEl.tagName === 'SPAN' && nextEl.style.width === `${MARK_PX}px`);
-          const flexShrink = nextEl ? window.getComputedStyle(nextEl).flexShrink : null;
-          const hasClosedShadow = nextEl ? nextEl.shadowRoot === null : false;
+          const flexShrink = isMarkHost ? window.getComputedStyle(nextEl).flexShrink : null;
+          const hasClosedShadow = isMarkHost ? nextEl.shadowRoot === null : false;
           const nameRect = nameSpan?.getBoundingClientRect();
           const checkRect = checkSvg?.getBoundingClientRect();
           const anchorRect = anchor?.getBoundingClientRect();
-          const markRect = nextEl?.getBoundingClientRect();
+          const markRect = isMarkHost ? nextEl.getBoundingClientRect() : null;
           const handleRect = handleAnchor?.getBoundingClientRect();
           const checkCenterY = checkRect ? checkRect.top + checkRect.height / 2 : 0;
           const markCenterY = markRect ? markRect.top + markRect.height / 2 : 0;
@@ -967,7 +1050,9 @@ async function run() {
           const ringToHandlePx = markRect && handleRect ? round2(handleRect.left - (markRect.right - RING_INSET)) : null;
           const verticalCenterDeltaPx = checkRect && markRect ? round2(markCenterY - checkCenterY) : null;
           return {
+            key,
             name: nameSpan?.textContent?.trim() ?? '',
+            mountedCount: directMarks.length,
             isMarkHost,
             markInsideColumnWrapper,
             markInsideAnchor,
@@ -987,12 +1072,18 @@ async function run() {
       });
 
       assert(xAudit.attrStamped === 0, `Expected 0 data-opencred-* attrs in DOM, found ${xAudit.attrStamped}`);
-      assert(xAudit.perTweet.length === 3, `Expected 3 tweets, got ${xAudit.perTweet.length}`);
+      assert(xAudit.perTweet.length === 4, `Expected 4 tweets, got ${xAudit.perTweet.length}`);
       for (const row of xAudit.perTweet) {
+        if (row.key === 'cramer') {
+          console.log(`X MEASURE [${row.name}]: mountedCount=${row.mountedCount} (low confidence hidden)`);
+          assert(row.mountedCount === 0, `Expected 0 marks mounted for low-confidence Jim Cramer, got ${row.mountedCount}`);
+          assert(!row.isMarkHost, 'Jim Cramer must not mount a mark host');
+          continue;
+        }
         console.log(
           `X MEASURE [${row.name}]: nameToCheckPx=${row.nameToCheckPx} checkToMarkPx=${row.checkToMarkPx} checkToRingPx=${row.checkToRingPx} markToHandlePx=${row.markToHandlePx} ringToHandlePx=${row.ringToHandlePx} verticalCenterDeltaPx=${row.verticalCenterDeltaPx}`,
         );
-        assert(row.isMarkHost, 'Expected mark mounted as direct sibling after RNW column wrapper');
+        assert(row.mountedCount === 1 && row.isMarkHost, `Expected 1 mark mounted as direct sibling after RNW column wrapper for ${row.name}`);
         assert(row.markInsideColumnWrapper === 0, 'Mark must not mount inside RNW flex-direction: column wrapper');
         assert(row.markInsideAnchor === 0, 'Mark should not be mounted inside <a> on X');
         assert(row.flexShrink === '0', `Expected flex-shrink: 0 on X mark, got ${row.flexShrink}`);
@@ -1009,11 +1100,26 @@ async function run() {
         );
       }
 
-      // Hover Dario Amodei mark
-      const darioMark = page.locator('[data-testid="User-Name"] .x-name-group + span').first();
-      const darioBox = await darioMark.boundingBox();
-      assert(darioBox, 'Could not find Dario Amodei mark bounding box');
-      await page.mouse.move(darioBox.x + darioBox.width / 2, darioBox.y + darioBox.height / 2);
+      // Inspect closed Shadow DOM SVGs via CDP to verify high solid vs medium dashed vs low hidden
+      const svgStates = await getInlineMarkSvgStates(cdp);
+      const byTweetKey = Object.fromEntries(svgStates.map((s) => [s.key, s]));
+      assert(byTweetKey.sam?.markCount === 1 && byTweetKey.sam.dashArray === null && byTweetKey.sam.wedgeOpacity === null, `Expected solid ring for Sam Altman, got ${JSON.stringify(byTweetKey.sam)}`);
+      assert(
+        byTweetKey.thiel?.markCount === 1 &&
+          byTweetKey.thiel.pathLength === '16' &&
+          byTweetKey.thiel.dashArray === '1.15 0.85' &&
+          byTweetKey.thiel.dashOffset === '0.5' &&
+          byTweetKey.thiel.wedgeOpacity === '0.82',
+        `Expected dashed ring + 0.82 wedge opacity for Peter Thiel, got ${JSON.stringify(byTweetKey.thiel)}`,
+      );
+      assert(byTweetKey.cramer?.markCount === 0, `Expected 0 marks for Jim Cramer, got ${JSON.stringify(byTweetKey.cramer)}`);
+      assert(byTweetKey.elon?.markCount === 1 && byTweetKey.elon.dashArray === null && byTweetKey.elon.wedgeOpacity === null, `Expected solid ring for Elon Musk, got ${JSON.stringify(byTweetKey.elon)}`);
+
+      // Hover Peter Thiel (medium confidence) mark -> capture ext-x.png
+      const thielMark = page.locator('[data-test-tweet="thiel"] [data-testid="User-Name"] .x-name-group + span').first();
+      const thielBox = await thielMark.boundingBox();
+      assert(thielBox, 'Could not find Peter Thiel mark bounding box');
+      await page.mouse.move(thielBox.x + thielBox.width / 2, thielBox.y + thielBox.height / 2);
 
       const state = await waitForPopoverOpen(cdp);
       await page.waitForTimeout(200);
@@ -1025,20 +1131,24 @@ async function run() {
         state.cardBox && state.cardBox.width >= 264 && state.cardBox.width <= 276,
         `Expected compact popover width (264-276px), got ${state.cardBox?.width}`,
       );
-      assert(state.text.includes('Dario Amodei'), 'Dario popover missing name');
-      assert(state.text.includes('CEO, Anthropic'), 'Dario popover missing role');
-      assert(state.text.includes('72.0'), 'Dario popover missing 72.0 score');
-      assert(state.text.includes('93 claims'), 'Dario popover missing 93 claims count');
-      assert(state.text.includes('Factual'), 'Dario popover missing Factual sub-score');
-      assert(state.text.includes('Predictions'), 'Dario popover missing Predictions sub-score');
-      assert(!state.text.includes('exponential trend'), 'Dario popover must not include unrelated claim text');
-      assert(!state.text.includes('Mostly false'), 'Dario popover must not include claim outcome row');
-      assert(!state.text.includes('x.com, 2026'), 'Dario popover must not include claim source metadata');
+      assert(state.text.includes('Peter Thiel'), 'Thiel popover missing name');
+      assert(state.text.includes('Co-founder, Founders Fund'), 'Thiel popover missing role');
+      assert(state.text.includes('71.2'), 'Thiel popover missing 71.2 score');
+      assert(state.text.includes('Medium · 55 claims'), `Thiel popover missing "Medium · 55 claims", got: ${state.text}`);
+      assert(
+        state.stageMarkPathLength === '16' &&
+          state.stageMarkDashArray === '1.15 0.85' &&
+          state.stageMarkDashOffset === '0.5' &&
+          state.stageMarkWedgeOpacity === '0.82',
+        `Expected dashed StageMark in Peter Thiel popover, got dash=${state.stageMarkDashArray} opacity=${state.stageMarkWedgeOpacity}`,
+      );
+      assert(JSON.stringify(state.barLabels) === JSON.stringify(['Factual']), `Expected [Factual] bar for Thiel, got ${JSON.stringify(state.barLabels)}`);
+      assert(state.intervalCount === 1, `Expected 1 interval band in Peter Thiel popover, got ${state.intervalCount}`);
       assert(
         state.links.length === 1 &&
-          state.links[0].href === 'https://opencred.ai/dario-amodei' &&
+          state.links[0].href === 'https://opencred.ai/peter-thiel' &&
           state.links[0].text === 'View record',
-        `Expected single View record link in Dario popover, got ${JSON.stringify(state.links)}`,
+        `Expected single View record link in Thiel popover, got ${JSON.stringify(state.links)}`,
       );
 
       await page.screenshot({ path: path.join(VERIFY_DIR, 'ext-x.png') });
@@ -1046,8 +1156,8 @@ async function run() {
       // Verify transparent hover bridge: move diagonally across the 6px gap onto bridge, then into card
       assert(state.cardBox && state.bridgeBox, 'Missing cardBox or bridgeBox for hover bridge check');
       await page.mouse.move(
-        darioBox.x + darioBox.width / 2 + 24,
-        darioBox.y + darioBox.height + 3,
+        thielBox.x + thielBox.width / 2 + 24,
+        thielBox.y + thielBox.height + 3,
         { steps: 4 },
       );
       await page.waitForTimeout(180);
@@ -1066,8 +1176,49 @@ async function run() {
       const afterLeave = await getPopoverCdpState(cdp);
       assert(!afterLeave || !afterLeave.isVisible, 'Popover did not close after mouse leave');
 
+      // Hover Elon Musk mark -> verify Factual, Predictions, Promises shown and low-confidence Guidance omitted
+      const elonMark = page.locator('[data-test-tweet="elon"] [data-testid="User-Name"] .x-name-group + span').first();
+      const elonBox = await elonMark.boundingBox();
+      assert(elonBox, 'Could not find Elon Musk mark bounding box');
+      await page.mouse.move(elonBox.x + elonBox.width / 2, elonBox.y + elonBox.height / 2);
+
+      const elonState = await waitForPopoverOpen(cdp);
+      await page.waitForTimeout(150);
+      assert(elonState.text.includes('Elon Musk'), 'Elon popover missing name');
+      assert(elonState.text.includes('57.6'), 'Elon popover missing 57.6 score');
+      assert(elonState.text.includes('94 claims') && !elonState.text.includes('Medium ·'), `Expected quiet "94 claims" for high-confidence Elon, got: ${elonState.text}`);
+      assert(elonState.stageMarkDashArray === null, 'Expected solid StageMark in high-confidence Elon popover');
+      assert(
+        JSON.stringify(elonState.barLabels) === JSON.stringify(['Factual', 'Predictions', 'Promises']),
+        `Expected [Factual, Predictions, Promises] (omitting low-confidence Guidance) for Elon, got ${JSON.stringify(elonState.barLabels)}`,
+      );
+      assert(!elonState.text.includes('Guidance'), 'Elon popover must omit low-confidence Guidance sub-score');
+      assert(elonState.intervalCount === 3, `Expected 3 interval bands in Elon popover, got ${elonState.intervalCount}`);
+
+      await page.mouse.move(10, 10);
+      await page.waitForTimeout(300);
+
+      // Hover Sam Altman mark -> verify Factual shown and low-confidence Predictions/Promises omitted
+      const samMark = page.locator('[data-test-tweet="sam"] [data-testid="User-Name"] .x-name-group + span').first();
+      const samBox = await samMark.boundingBox();
+      assert(samBox, 'Could not find Sam Altman mark bounding box');
+      await page.mouse.move(samBox.x + samBox.width / 2, samBox.y + samBox.height / 2);
+
+      const samState = await waitForPopoverOpen(cdp);
+      await page.waitForTimeout(150);
+      assert(samState.text.includes('Sam Altman'), 'Sam popover missing name');
+      assert(samState.text.includes('87 claims') && !samState.text.includes('Medium ·'), `Expected quiet "87 claims" for high-confidence Sam, got: ${samState.text}`);
+      assert(
+        JSON.stringify(samState.barLabels) === JSON.stringify(['Factual']),
+        `Expected [Factual] only (omitting low-confidence Predictions & Promises) for Sam, got ${JSON.stringify(samState.barLabels)}`,
+      );
+      assert(samState.intervalCount === 1, `Expected 1 interval band in Sam popover, got ${samState.intervalCount}`);
+
+      await page.mouse.move(10, 10);
+      await page.waitForTimeout(300);
+
       // Keyboard Tab test: focus mark -> popover opens -> Tab moves focus inside popover and stays open!
-      await darioMark.focus();
+      await thielMark.focus();
       const focusedOpen = await waitForPopoverOpen(cdp);
       assert(focusedOpen.isVisible, 'Popover did not open on mark focus');
       await page.keyboard.press('Tab');
@@ -1100,10 +1251,10 @@ async function run() {
       assert(errors.length === 0, `X fixture errors: ${errors.join('; ')}`);
 
       await context.close();
-      console.log('PASS X fixture: 3 RNW flex-column marks inline beside names, 0 attrs, dark popover, hover bridge, Tab focus & Escape verified, ext-x.png saved');
+      console.log('PASS X fixture: High solid (Sam, Elon), Medium dashed (Peter Thiel), Low hidden (Jim Cramer), sub-score filtering & interval bars verified, ext-x.png saved');
     }
 
-    // 1a. High-DPI 3x Macro Crop of X inline marks (Dario, Elon, Sam)
+    // 1a. High-DPI 3x Macro Crop of X inline marks (Sam High solid, Thiel Medium dashed, Cramer Low hidden, Elon High solid)
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 3 });
       const page = await context.newPage();
@@ -1112,12 +1263,15 @@ async function run() {
       await page.addScriptTag({ path: CONTENT_SCRIPT_PATH });
 
       await page.waitForFunction(() => {
-        const containers = Array.from(document.querySelectorAll('[data-testid="User-Name"]'));
-        return containers.length === 3 && containers.every((c) => c.querySelectorAll(':scope > span').length === 1);
+        const sam = document.querySelector('[data-test-tweet="sam"] [data-testid="User-Name"] > span');
+        const thiel = document.querySelector('[data-test-tweet="thiel"] [data-testid="User-Name"] > span');
+        const elon = document.querySelector('[data-test-tweet="elon"] [data-testid="User-Name"] > span');
+        const cramer = document.querySelector('[data-test-tweet="cramer"] [data-testid="User-Name"] > span');
+        return Boolean(sam && thiel && elon && !cramer);
       }, { timeout: 5000 });
       await page.waitForTimeout(100);
 
-      // Hide tweet body/actions/tabs in the macro view so the 3 headers stack tightly for ultra-zoomed inspection
+      // Hide tweet body/actions/tabs in the macro view so all 4 headers stack tightly for ultra-zoomed inspection
       await page.addStyleTag({
         content: `
           .x-tabs, .x-text, .x-actions { display: none !important; }
@@ -1133,7 +1287,7 @@ async function run() {
         const last = headers[headers.length - 1].getBoundingClientRect();
         const x = Math.max(0, Math.floor(first.left - 16));
         const y = Math.max(0, Math.floor(first.top - 16));
-        const width = 330;
+        const width = 340;
         const height = Math.ceil(last.bottom - first.top + 32);
         return { x, y, width, height };
       });
@@ -1341,6 +1495,7 @@ async function run() {
       assert(state.text.includes('102 claims'), 'Gary popover missing 102 claims count');
       assert(state.text.includes('Factual'), 'Gary popover missing Factual sub-score');
       assert(state.text.includes('Predictions'), 'Gary popover missing Predictions sub-score');
+      assert(state.intervalCount === 2, `Expected 2 interval bands in Gary popover, got ${state.intervalCount}`);
       assert(!state.text.includes('afflict generative AI in 2025'), 'Gary popover must not include unrelated claim text');
       assert(!state.text.includes('garymarcus.substack.com'), 'Gary popover must not include claim source metadata');
       assert(
@@ -1550,6 +1705,36 @@ async function run() {
 
       await page.fill('.popup-search-input', '@sama');
       assert((await page.locator('.popup-row').count()) === 1, 'Expected 1 row for "@sama"');
+
+      // Low confidence search ("cramer") shows quiet "Low confidence" label instead of bright green score bar
+      await page.fill('.popup-search-input', 'cramer');
+      await page.waitForSelector('.popup-row', { timeout: 3000 });
+      const cramerAudit = await page.evaluate(() => {
+        const row = document.querySelector('.popup-row');
+        return {
+          text: row?.textContent ?? '',
+          segments: row?.querySelectorAll('.oc-segments').length ?? 0,
+          scoreEl: row?.querySelectorAll('.popup-row-score').length ?? 0,
+          lowConfText: row?.querySelector('.popup-row-low-confidence')?.textContent?.trim() ?? '',
+        };
+      });
+      assert(cramerAudit.text.includes('Jim Cramer'), 'Expected Jim Cramer in search results for "cramer"');
+      assert(cramerAudit.lowConfText === 'Low confidence', `Expected "Low confidence" label for Jim Cramer, got "${cramerAudit.lowConfText}"`);
+      assert(cramerAudit.segments === 0 && cramerAudit.scoreEl === 0, `Expected 0 score bars/numbers for low-confidence Jim Cramer, got segments=${cramerAudit.segments} scoreEl=${cramerAudit.scoreEl}`);
+
+      // Medium confidence search ("thiel") stays clean and accurate
+      await page.fill('.popup-search-input', 'thiel');
+      await page.waitForSelector('.popup-row', { timeout: 3000 });
+      const thielAudit = await page.evaluate(() => {
+        const row = document.querySelector('.popup-row');
+        return {
+          text: row?.textContent ?? '',
+          segments: row?.querySelectorAll('.oc-segments').length ?? 0,
+          scoreText: row?.querySelector('.popup-row-score')?.textContent?.trim() ?? '',
+        };
+      });
+      assert(thielAudit.text.includes('Peter Thiel'), 'Expected Peter Thiel in search results for "thiel"');
+      assert(thielAudit.segments === 1 && thielAudit.scoreText === '71.2', `Expected clean score 71.2 + segments for Peter Thiel, got segments=${thielAudit.segments} score="${thielAudit.scoreText}"`);
 
       await page.fill('.popup-search-input', 'nonexistentperson999');
       assert((await page.locator('.popup-empty').count()) === 1, 'Expected empty state for unmatched query');

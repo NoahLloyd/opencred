@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  formatRange,
   formatScore,
   getOrderedSubScores,
   getScoreTone,
+  normalizeConfidence,
   type Subject,
   TONE_HEX,
 } from "@/lib/subjects";
@@ -112,30 +114,45 @@ export function ExtensionPreview({
   if (!active) return null;
 
   const { subject, postText, dateLabel } = active;
-  const subScores = getOrderedSubScores(subject.sub_scores);
+  const confidence = normalizeConfidence(subject.confidence);
+  const isMedium = confidence === "medium";
+  // Omit low-confidence sub-scores in the hover card (e.g. Elon Musk's 5-claim Guidance)
+  const subScores = getOrderedSubScores(subject.sub_scores, {
+    excludeLowConfidence: true,
+  });
+
+  const rangeLow = Math.max(0, Math.min(100, subject.interval_80[0]));
+  const rangeHigh = Math.max(rangeLow, Math.min(100, subject.interval_80[1]));
+  const pointPos = Math.max(0, Math.min(100, subject.score));
 
   return (
-    <section id="extension" className="mt-16 scroll-mt-20 sm:mt-20">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[20px] font-medium tracking-[-0.02em] text-[#F4F4F6]">
-          Chrome extension
+    <section id="extension" className="mt-24 scroll-mt-24 sm:mt-28">
+      <div className="flex flex-col gap-3 border-b border-white/[0.07] sm:flex-row sm:items-end sm:justify-between">
+        <h2 className="text-[22px] font-medium tracking-[-0.02em] text-[#F7F8F8] sm:pb-3">
+          In your feed
         </h2>
 
-        <div className="inline-flex items-center gap-1 rounded-[8px] border border-white/[0.08] bg-[#101014] p-1">
+        <div
+          role="tablist"
+          aria-label="Preview account"
+          className="flex items-center gap-5 sm:gap-6"
+        >
           {entries.map((entry, idx) => {
             const isSelected = idx === selectedIdx;
             return (
               <button
                 key={entry.subject.slug}
                 type="button"
+                role="tab"
+                aria-selected={isSelected}
                 onClick={() => {
                   setSelectedIdx(idx);
                   setPopoverOpen(true);
                 }}
-                className={`h-7 rounded-[6px] px-2.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
+                className={`relative cursor-pointer pb-3 text-[13.5px] transition-colors ${
                   isSelected
-                    ? "bg-[#1F1F28] text-[#F4F4F6] ring-1 ring-white/[0.14]"
-                    : "text-[#A1A1AF] hover:text-[#F4F4F6]"
+                    ? "font-medium text-[#F7F8F8] after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[1.5px] after:bg-[#F7F8F8]"
+                    : "text-[#7C828D] hover:text-[#F7F8F8]"
                 }`}
               >
                 {entry.subject.name}
@@ -145,10 +162,10 @@ export function ExtensionPreview({
         </div>
       </div>
 
-      {/* Native 600px X feed column + 1:1 handle-only extension popover */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,600px)_272px] md:justify-between md:gap-6">
-        <div className="w-full max-w-[600px] overflow-hidden rounded-[12px] border border-[#2F3336] bg-[#000000]">
-          {/* Primary post with interactive opencred StageMark */}
+      {/* Native X feed slice + compact 272px handle-only popover */}
+      <div className="mt-7 grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_272px] md:gap-5">
+        <div className="w-full overflow-hidden rounded-[12px] border border-[#2F3336] bg-[#000000]">
+          {/* Primary post with interactive opencred StageMark (exact 3px / 3px / 5px spacing) */}
           <article className="px-4 py-4 sm:px-5">
             <div className="flex gap-3">
               <Avatar
@@ -176,6 +193,7 @@ export function ExtensionPreview({
                     <StageMark
                       variant="score"
                       score={subject.score}
+                      confidence={confidence}
                       size={15}
                     />
                   </button>
@@ -217,6 +235,9 @@ export function ExtensionPreview({
                       <StageMark
                         variant="score"
                         score={secondaryPost.subject.score}
+                        confidence={normalizeConfidence(
+                          secondaryPost.subject.confidence
+                        )}
                         size={15}
                       />
                     </span>
@@ -239,7 +260,7 @@ export function ExtensionPreview({
           )}
         </div>
 
-        {/* 1:1 mirror of handle-only extension popover (~272px wide) */}
+        {/* 1:1 mirror of handle-only extension popover (272px) */}
         <div className="w-full md:flex md:justify-end">
           {popoverOpen ? (
             <div
@@ -247,14 +268,14 @@ export function ExtensionPreview({
               aria-label={`${subject.name} opencred record`}
               className="w-full overflow-hidden rounded-[10px] border border-white/[0.10] bg-[#111215] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_rgba(0,0,0,0.56),0_4px_14px_rgba(0,0,0,0.36)] md:w-[272px]"
             >
-              {/* Top section: identity left, StageMark + overall score + claims count right, sub-score bars beneath */}
+              {/* Top section */}
               <div className="px-4 py-[14px]">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 pt-[1px]">
-                    <div className="truncate text-[13.5px] font-semibold leading-[1.25] tracking-[-0.015em] text-[#F4F4F6]">
+                    <div className="truncate text-[13.5px] font-semibold leading-[1.25] tracking-[-0.015em] text-[#F7F8F8]">
                       {subject.name}
                     </div>
-                    <div className="mt-[2px] truncate text-[11.5px] leading-[1.3] text-[#858594]">
+                    <div className="mt-[2px] truncate text-[11.5px] leading-[1.3] text-[#7C828D]">
                       {subject.role}
                     </div>
                   </div>
@@ -264,43 +285,72 @@ export function ExtensionPreview({
                       <StageMark
                         variant="score"
                         score={subject.score}
+                        confidence={confidence}
                         size={15}
                       />
-                      <span className="text-[18px] font-semibold leading-none tracking-[-0.025em] text-[#F4F4F6] tabular-nums">
+                      <span className="text-[18px] font-semibold leading-none tracking-[-0.025em] text-[#F7F8F8] tabular-nums">
                         {formatScore(subject.score)}
                       </span>
                     </div>
-                    <div className="mt-[3px] text-[11px] leading-[1.25] text-[#858594] tabular-nums">
+                    <div className="mt-[3px] text-[11px] leading-[1.25] text-[#7C828D] tabular-nums">
+                      {isMedium ? "Medium · " : ""}
                       {subject.n_resolved}{" "}
                       {subject.n_resolved === 1 ? "claim" : "claims"}
                     </div>
                   </div>
                 </div>
 
-                {/* Sub-score breakdown: no hairline above, shared 76px label column */}
+                {/* Subtle 80% range bar for medium-confidence records */}
+                {isMedium && (
+                  <div className="mt-3.5">
+                    <div className="flex items-center justify-between text-[11px] text-[#7C828D] tabular-nums">
+                      <span>80% range</span>
+                      <span>{formatRange(subject.interval_80)}</span>
+                    </div>
+                    <div className="relative mt-1.5 h-[4px] rounded-full bg-white/[0.08]">
+                      <div
+                        className="absolute top-0 bottom-0 rounded-full bg-white/[0.28]"
+                        style={{
+                          left: `${rangeLow}%`,
+                          width: `${Math.max(4, rangeHigh - rangeLow)}%`,
+                        }}
+                      />
+                      <div
+                        className="absolute top-1/2 h-[8px] w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F7F8F8]"
+                        style={{ left: `${pointPos}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Sub-score breakdown (low-confidence sub-scores omitted) */}
                 {subScores.length > 0 && (
                   <div className="mt-[14px] flex flex-col gap-[9px]">
                     {subScores.map((item) => {
                       const pct = Math.max(0, Math.min(100, item.data.score));
                       const barColor = TONE_HEX[getScoreTone(item.data.score)];
+                      const subMed =
+                        normalizeConfidence(item.data.confidence) === "medium";
                       return (
                         <div
                           key={item.key}
                           className="grid grid-cols-[76px_1fr_36px] items-center gap-[10px]"
                         >
-                          <span className="whitespace-nowrap text-[12px] leading-[1.2] text-[#A1A1AF]">
+                          <span className="whitespace-nowrap text-[12px] leading-[1.2] text-[#9BA1A6]">
                             {item.label}
                           </span>
                           <div className="h-[4px] overflow-hidden rounded-full bg-white/[0.085]">
                             <div
-                              className="h-full rounded-full"
+                              className={`h-full rounded-full ${
+                                subMed ? "opacity-75" : ""
+                              }`}
                               style={{
                                 width: `${pct}%`,
                                 backgroundColor: barColor,
                               }}
                             />
                           </div>
-                          <span className="text-right text-[12px] font-medium leading-[1.2] text-[#F4F4F6] tabular-nums">
+                          <span className="text-right text-[12px] font-medium leading-[1.2] text-[#F7F8F8] tabular-nums">
                             {formatScore(item.data.score)}
                           </span>
                         </div>
@@ -314,7 +364,7 @@ export function ExtensionPreview({
               <div className="border-t border-white/[0.075]">
                 <Link
                   href={`/${subject.slug}`}
-                  className="group flex items-center justify-between px-4 py-[10px] text-[12px] font-medium leading-[1.2] text-[#A1A1AF] transition-colors hover:bg-white/[0.05] hover:text-[#F4F4F6] focus-visible:bg-white/[0.05] focus-visible:text-[#F4F4F6] focus-visible:outline-none"
+                  className="group flex items-center justify-between px-4 py-[10px] text-[12px] font-medium leading-[1.2] text-[#9BA1A6] transition-colors hover:bg-white/[0.05] hover:text-[#F7F8F8] focus-visible:bg-white/[0.05] focus-visible:text-[#F7F8F8] focus-visible:outline-none"
                 >
                   <span>View record</span>
                   <svg
@@ -337,7 +387,7 @@ export function ExtensionPreview({
               </div>
             </div>
           ) : (
-            <div className="w-full rounded-[10px] border border-dashed border-white/[0.1] bg-[#101014]/60 px-4 py-4 text-[12.5px] leading-[1.5] text-[#858594] md:w-[272px]">
+            <div className="w-full rounded-[10px] border border-dashed border-white/[0.1] px-4 py-4 text-[12.5px] leading-[1.5] text-[#7C828D] md:w-[272px]">
               Click the opencred mark next to {subject.name} to open the record
               card.
             </div>
@@ -345,14 +395,30 @@ export function ExtensionPreview({
         </div>
       </div>
 
-      <div className="mt-3.5">
+      <div className="mt-4">
         <a
           href="https://github.com/NoahLloyd/opencred/tree/main/extension"
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#A1A1AF] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/70"
+          className="group inline-flex items-center gap-1.5 text-[13px] text-[#9BA1A6] transition-colors hover:text-[#F7F8F8]"
         >
-          Load in Chrome from GitHub
+          <span>Load unpacked from GitHub</span>
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            className="text-[#7C828D] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#F7F8F8]"
+          >
+            <path
+              d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </a>
       </div>
     </section>

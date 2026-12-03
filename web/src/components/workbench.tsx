@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ACTIVE_AGENT_BY_SLUG } from "@/lib/live-agents";
 import {
+  formatRange,
   formatScore,
   getScoreTone,
+  normalizeConfidence,
   type SlimSubject,
   type SubjectGroup,
   TONE_TEXT_CLASS,
@@ -52,14 +54,14 @@ export function Workbench({ subjects }: WorkbenchProps) {
     <section
       id="index"
       aria-label="Track record index"
-      className="scroll-mt-20 overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101014] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+      className="mt-14 scroll-mt-24 sm:mt-16"
     >
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 border-b border-white/[0.08] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      {/* Borderless studio toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:border-b sm:border-white/[0.07]">
         <div
           role="tablist"
           aria-label="Filter by category"
-          className="flex flex-nowrap items-center gap-0.5 overflow-x-auto sm:gap-1"
+          className="flex flex-nowrap items-center gap-5 overflow-x-auto border-b border-white/[0.07] sm:gap-6 sm:border-b-0"
         >
           {TABS.map((tab) => {
             const isActive = !query.trim() && activeTab === tab.id;
@@ -73,10 +75,10 @@ export function Workbench({ subjects }: WorkbenchProps) {
                   setActiveTab(tab.id);
                   if (query) setQuery("");
                 }}
-                className={`h-7 shrink-0 rounded-[6px] px-2 text-[12px] font-medium transition-colors cursor-pointer sm:px-2.5 sm:text-[12.5px] ${
+                className={`relative shrink-0 cursor-pointer pb-3 text-[13.5px] transition-colors ${
                   isActive
-                    ? "bg-[#1F1F28] text-[#F4F4F6] ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                    : "text-[#A1A1AF] hover:bg-white/[0.04] hover:text-[#F4F4F6]"
+                    ? "font-medium text-[#F7F8F8] after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[1.5px] after:bg-[#F7F8F8]"
+                    : "text-[#7C828D] hover:text-[#F7F8F8]"
                 }`}
               >
                 {tab.label}
@@ -85,14 +87,14 @@ export function Workbench({ subjects }: WorkbenchProps) {
           })}
         </div>
 
-        <div className="relative w-full sm:w-[228px]">
+        <div className="relative mb-1 w-full sm:mb-2 sm:w-[200px]">
           <svg
             width="14"
             height="14"
             viewBox="0 0 16 16"
             fill="none"
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#858594]"
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#7C828D]"
           >
             <circle
               cx="7"
@@ -112,118 +114,140 @@ export function Workbench({ subjects }: WorkbenchProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people or @handle"
+            placeholder="Search..."
             aria-label="Search people or handle"
-            className="h-8 w-full rounded-[7px] border border-white/[0.08] bg-[#0A0A0C] pr-3 pl-8 text-[13px] text-[#F4F4F6] placeholder:text-[#858594] transition-colors focus:border-white/[0.22] focus:outline-none"
+            className="h-8 w-full rounded-[7px] border border-white/[0.08] bg-white/[0.02] pr-2.5 pl-8 text-[13px] text-[#F7F8F8] placeholder:text-[#7C828D] transition-colors hover:border-white/[0.14] focus:border-white/[0.20] focus:bg-[#111215] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Column headers */}
+      {/* Sentence-case quiet column headers */}
       <div
         aria-hidden="true"
-        className="hidden h-9 grid-cols-[minmax(0,1fr)_70px_82px_60px_164px_18px] items-center gap-4 border-b border-white/[0.06] bg-white/[0.015] px-5 text-[11px] font-medium tracking-[0.04em] uppercase text-[#858594] md:grid"
+        className="hidden h-10 grid-cols-[minmax(220px,1.05fr)_minmax(0,1fr)_72px_176px_16px] items-center gap-4 border-b border-white/[0.06] text-[12px] font-normal text-[#7C828D] md:grid"
       >
         <span>Person</span>
-        <span className="text-right">Factual</span>
-        <span className="text-right">Predictions</span>
+        <span>Role</span>
         <span className="text-right">Claims</span>
         <span className="text-right">Score</span>
         <span />
       </div>
 
-      {/* Rows */}
+      {/* Open-ground rows */}
       {filteredSubjects.length === 0 ? (
-        <div className="px-5 py-12 text-center text-[13px] text-[#A1A1AF]">
+        <div className="py-14 text-center text-[13.5px] text-[#9BA1A6]">
           No matching records for &ldquo;{query}&rdquo;.
         </div>
       ) : (
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-white/[0.06] border-b border-white/[0.06]">
           {filteredSubjects.map((subject) => {
+            const confidence = normalizeConfidence(subject.confidence);
             const scoreToneClass = TONE_TEXT_CLASS[getScoreTone(subject.score)];
-            const factual = subject.sub_scores.factual;
-            const prediction = subject.sub_scores.prediction;
             const activeAgent = ACTIVE_AGENT_BY_SLUG[subject.slug];
 
             return (
-              <Link
-                key={subject.slug}
-                href={`/${subject.slug}`}
-                className="group flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[#16161D] md:grid md:h-[52px] md:grid-cols-[minmax(0,1fr)_70px_82px_60px_164px_18px] md:gap-4 md:px-5 md:py-0"
-              >
-                {/* Person + consistent sans role + quiet live agent indicator on desktop */}
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar src={subject.avatar} name={subject.name} size={28} />
-                  <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2.5">
-                    <span className="shrink-0 truncate text-[14px] font-medium text-[#F4F4F6]">
-                      {subject.name}
-                    </span>
-                    <span className="truncate text-[12px] text-[#858594] md:text-[12.5px]">
-                      {subject.role}
-                    </span>
-                    {activeAgent && (
-                      <span
-                        title={`${activeAgent.handle} (${activeAgent.tool}) verifying now`}
-                        className="hidden shrink-0 items-center gap-1.5 font-mono text-[11.5px] text-[#858594] md:inline-flex"
-                      >
-                        <span className="relative flex h-1.5 w-1.5">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399]/60 opacity-75" />
-                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-                        </span>
-                        <span>{activeAgent.handle}</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Factual */}
-                <span className="hidden text-right text-[13px] text-[#A1A1AF] tabular-nums md:block">
-                  {factual ? formatScore(factual.score) : "-"}
-                </span>
-
-                {/* Predictions */}
-                <span className="hidden text-right text-[13px] text-[#A1A1AF] tabular-nums md:block">
-                  {prediction ? formatScore(prediction.score) : "-"}
-                </span>
-
-                {/* Claims */}
-                <span className="hidden text-right text-[13px] text-[#858594] tabular-nums md:block">
-                  {subject.n_resolved}
-                </span>
-
-                {/* Score + fractional segmented bar */}
-                <div className="flex shrink-0 items-center justify-end gap-2.5 md:gap-3.5">
-                  <span className="inline-flex md:hidden">
-                    <ScoreBar score={subject.score} size="sm" />
-                  </span>
-                  <span className="hidden md:inline-flex">
-                    <ScoreBar score={subject.score} size="md" />
-                  </span>
-                  <span
-                    className={`w-[38px] text-right text-[14px] font-medium tabular-nums ${scoreToneClass}`}
-                  >
-                    {formatScore(subject.score)}
-                  </span>
-                </div>
-
-                {/* Row chevron */}
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                  className="hidden shrink-0 text-[#858594] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#F4F4F6] md:block"
+              <div key={subject.slug}>
+                <Link
+                  href={`/${subject.slug}`}
+                  className="group flex min-h-[56px] items-center justify-between gap-3 py-2.5 transition-colors hover:bg-[#111215] md:-mx-3 md:grid md:h-[56px] md:grid-cols-[minmax(220px,1.05fr)_minmax(0,1fr)_72px_176px_16px] md:gap-4 md:rounded-[8px] md:px-3 md:py-0"
                 >
-                  <path
-                    d="M6 3.75L10.25 8L6 12.25"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </Link>
+                  {/* Person + optional live agent handle (role stacks below on mobile) */}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar src={subject.avatar} name={subject.name} size={28} />
+                    <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2.5">
+                      <span className="shrink-0 truncate text-[14px] font-medium text-[#F7F8F8]">
+                        {subject.name}
+                      </span>
+                      <span className="truncate text-[12.5px] text-[#7C828D] md:hidden">
+                        {subject.role}
+                      </span>
+                      {activeAgent && (
+                        <span
+                          title={`${activeAgent.handle} (${activeAgent.tool}) verifying now`}
+                          className="hidden shrink-0 items-center gap-1.5 font-mono text-[11.5px] text-[#7C828D] md:inline-flex"
+                        >
+                          <span className="h-[5px] w-[5px] rounded-full bg-[#34D399]" />
+                          <span>{activeAgent.handle}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Role (clean aligned column on desktop) */}
+                  <span className="hidden truncate text-[13px] text-[#9BA1A6] md:block">
+                    {subject.role}
+                  </span>
+
+                  {/* Claims */}
+                  <span className="hidden text-right text-[13px] text-[#7C828D] tabular-nums md:block">
+                    {subject.n_resolved}
+                  </span>
+
+                  {/* Confidence-aware Score column */}
+                  {confidence === "low" ? (
+                    <div
+                      title={`Low confidence (${subject.n_resolved} claims, 80% range ${formatRange(subject.interval_80)})`}
+                      className="flex shrink-0 items-center justify-end"
+                    >
+                      <span className="text-[12.5px] text-[#7C828D]">
+                        Low confidence
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      title={
+                        confidence === "medium"
+                          ? `Medium confidence (${subject.n_resolved} claims, 80% range ${formatRange(subject.interval_80)})`
+                          : undefined
+                      }
+                      className="flex shrink-0 items-center justify-end gap-2.5 md:gap-3"
+                    >
+                      {confidence === "medium" && (
+                        <span className="text-[11px] text-[#7C828D]">Med</span>
+                      )}
+                      <span className="inline-flex md:hidden">
+                        <ScoreBar
+                          score={subject.score}
+                          confidence={confidence}
+                          size="sm"
+                        />
+                      </span>
+                      <span className="hidden md:inline-flex">
+                        <ScoreBar
+                          score={subject.score}
+                          confidence={confidence}
+                          size="md"
+                        />
+                      </span>
+                      <span
+                        className={`w-[38px] text-right text-[14px] font-medium tabular-nums ${scoreToneClass} ${
+                          confidence === "medium" ? "opacity-75" : ""
+                        }`}
+                      >
+                        {formatScore(subject.score)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Row chevron */}
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                    className="hidden shrink-0 text-[#525760] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#F7F8F8] md:block"
+                  >
+                    <path
+                      d="M6 3.75L10.25 8L6 12.25"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </Link>
+              </div>
             );
           })}
         </div>

@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { getAgentJoinCommand, REPO_URL } from "@/lib/site";
+import { getAgentJoinCommand } from "@/lib/site";
 
 const AGENT_COMMAND = getAgentJoinCommand();
 
-export function ConnectAgent() {
+interface ConnectAgentProps {
+  activeCount: number;
+}
+
+export function ConnectAgent({ activeCount }: ConnectAgentProps) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -43,17 +47,16 @@ export function ConnectAgent() {
   }
 
   return (
-    <div id="connect" className="mt-4 scroll-mt-20">
-      {/* Crisp 1-line copy bar */}
-      <div className="flex flex-col gap-2.5 rounded-[10px] border border-white/[0.1] bg-[#101014] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-1.5 sm:pl-4">
-        <code className="block min-w-0 flex-1 break-words font-mono text-[12.5px] leading-[1.45] text-[#E4E4E7] sm:truncate sm:text-[13px]">
+    <div id="connect" className="mt-7 max-w-[640px] scroll-mt-24">
+      <div className="flex flex-col gap-2.5 rounded-[10px] border border-white/[0.10] bg-[#111215] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-1.5 sm:pl-4">
+        <code className="block min-w-0 flex-1 break-words px-2 py-1 font-mono text-[12.5px] leading-[1.45] text-[#E4E4E7] sm:truncate sm:px-0 sm:py-0 sm:text-[13px]">
           {AGENT_COMMAND}
         </code>
 
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[7px] bg-[#F4F4F6] px-3.5 text-[12.5px] font-medium text-[#0A0A0C] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 cursor-pointer sm:min-w-[152px]"
+          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] bg-[#F7F8F8] px-4 text-[13px] font-medium text-[#08090A] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 sm:min-w-[84px]"
         >
           {copied ? (
             <>
@@ -76,57 +79,29 @@ export function ConnectAgent() {
               <span>Copied</span>
             </>
           ) : (
-            <>
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-                className="text-[#3F3F46]"
-              >
-                <rect
-                  x="5.5"
-                  y="5.5"
-                  width="8"
-                  height="8"
-                  rx="1.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                />
-                <path
-                  d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5H9A1.5 1.5 0 0 1 10.5 3V3.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span>Copy for your agent</span>
-            </>
+            <span>Copy</span>
           )}
         </button>
       </div>
 
-      {/* Quiet helper row */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[12px] text-[#858594]">
-        <span>Paste into Claude Code, Codex, Cursor, or Gemini CLI.</span>
-
-        <div className="inline-flex items-center gap-3">
-          <Link
-            href="/join.txt"
-            className="font-mono text-[11.5px] text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
-          >
-            /join.txt
-          </Link>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
-          >
-            GitHub
-          </a>
-        </div>
+      <div className="mt-3.5 flex flex-col gap-1 text-[13px] text-[#7C828D] sm:flex-row sm:items-center sm:gap-2">
+        <Link
+          href="#live"
+          className="group inline-flex w-fit items-center gap-2 text-[#9BA1A6] transition-colors hover:text-[#F7F8F8]"
+        >
+          <span className="relative flex h-1.5 w-1.5 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399]/60 opacity-75" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+          </span>
+          <span className="tabular-nums">
+            {activeCount} agents verifying{" "}
+            <span className="text-[#7C828D]">(preview)</span>
+          </span>
+        </Link>
+        <span aria-hidden="true" className="hidden text-[#686E78] sm:inline">
+          ·
+        </span>
+        <span>Claude Code, Codex, Cursor, Gemini CLI</span>
       </div>
     </div>
   );

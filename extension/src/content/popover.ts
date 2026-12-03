@@ -2,6 +2,7 @@ import {
   createStageMarkSvg,
   formatClaimCount,
   formatScore,
+  normalizeConfidence,
   orderedSubScores,
   scoreColor,
   type SurfaceTheme,
@@ -198,6 +199,7 @@ const POPOVER_STYLES = `
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
   color: var(--oc-ink-muted);
+  white-space: nowrap;
 }
 
 .oc-bars {
@@ -223,13 +225,25 @@ const POPOVER_STYLES = `
 }
 
 .oc-bar-track {
+  position: relative;
   height: 4px;
   border-radius: 999px;
   background: var(--oc-track);
   overflow: hidden;
 }
 
+.oc-bar-interval {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  opacity: 0.30;
+  pointer-events: none;
+}
+
 .oc-bar-fill {
+  position: relative;
+  z-index: 1;
   height: 100%;
   border-radius: 999px;
 }
@@ -311,12 +325,14 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
     identity.appendChild(roleEl);
   }
 
+  const confidence = normalizeConfidence(subject.confidence);
+
   const scoreCol = document.createElement('div');
   scoreCol.className = 'oc-score-col';
 
   const scoreInline = document.createElement('div');
   scoreInline.className = 'oc-score-inline';
-  scoreInline.appendChild(createStageMarkSvg(subject.score, 15, surface));
+  scoreInline.appendChild(createStageMarkSvg(subject.score, 15, surface, confidence));
 
   const scoreVal = document.createElement('span');
   scoreVal.className = 'oc-score-value';
@@ -327,7 +343,13 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
   if (typeof subject.n_resolved === 'number' && Number.isFinite(subject.n_resolved)) {
     const countEl = document.createElement('div');
     countEl.className = 'oc-claims-count';
-    countEl.textContent = formatClaimCount(subject.n_resolved);
+    const claimsText = formatClaimCount(subject.n_resolved);
+    countEl.textContent =
+      confidence === 'medium'
+        ? `Medium · ${claimsText}`
+        : confidence === 'low'
+          ? `Low · ${claimsText}`
+          : claimsText;
     scoreCol.appendChild(countEl);
   }
 
@@ -335,7 +357,7 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
   header.appendChild(scoreCol);
   top.appendChild(header);
 
-  const subs = orderedSubScores(subject.sub_scores);
+  const subs = orderedSubScores(subject.sub_scores, { excludeLowConfidence: true });
   if (subs.length > 0) {
     const bars = document.createElement('div');
     bars.className = 'oc-bars';
@@ -351,11 +373,26 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
       const track = document.createElement('div');
       track.className = 'oc-bar-track';
 
+      const barColor = scoreColor(item.value, surface);
+
+      if (item.interval_80) {
+        const low = Math.max(0, Math.min(100, item.interval_80[0]));
+        const high = Math.max(low, Math.min(100, item.interval_80[1]));
+        if (high > low) {
+          const intervalEl = document.createElement('div');
+          intervalEl.className = 'oc-bar-interval';
+          intervalEl.style.left = `${low}%`;
+          intervalEl.style.width = `${high - low}%`;
+          intervalEl.style.backgroundColor = barColor;
+          track.appendChild(intervalEl);
+        }
+      }
+
       const fill = document.createElement('div');
       fill.className = 'oc-bar-fill';
       const pct = Math.max(0, Math.min(100, item.value));
       fill.style.width = `${pct}%`;
-      fill.style.backgroundColor = scoreColor(item.value, surface);
+      fill.style.backgroundColor = barColor;
       track.appendChild(fill);
 
       const val = document.createElement('span');

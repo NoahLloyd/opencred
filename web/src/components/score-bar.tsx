@@ -1,7 +1,12 @@
-import { getScoreTone, TONE_BG_CLASS } from "@/lib/subjects";
+import {
+  type ConfidenceLevel,
+  getScoreTone,
+  TONE_BG_CLASS,
+} from "@/lib/subjects";
 
 interface ScoreBarProps {
   score: number;
+  confidence?: ConfidenceLevel;
   size?: "sm" | "md" | "lg";
   className?: string;
 }
@@ -23,6 +28,7 @@ const SIZE_CONFIG = {
 
 export function ScoreBar({
   score,
+  confidence = "high",
   size = "md",
   className = "",
 }: ScoreBarProps) {
@@ -30,10 +36,13 @@ export function ScoreBar({
   const filledCount = Math.round(clamped / 10);
   const fillClass = TONE_BG_CLASS[getScoreTone(clamped)];
   const config = SIZE_CONFIG[size];
+  const isMedium = confidence === "medium";
 
   return (
     <div
-      className={`inline-flex items-center ${config.gap} ${className}`}
+      className={`inline-flex items-center ${config.gap} ${
+        isMedium ? "opacity-65" : ""
+      } ${className}`}
       aria-hidden="true"
     >
       {Array.from({ length: 10 }, (_, idx) => (

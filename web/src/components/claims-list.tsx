@@ -287,24 +287,24 @@ export function ClaimsList({
 
   return (
     <section aria-label="Claims" className="mt-10">
-      <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <h2 className="text-[16px] font-medium tracking-[-0.015em] text-[#F4F4F6]">
+      <div className="flex flex-col gap-3 border-b border-white/[0.07] sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pb-3">
+          <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#F7F8F8]">
             Claims
           </h2>
-          <span className="text-[12.5px] text-[#858594] tabular-nums">
+          <span className="text-[12.5px] text-[#7C828D] tabular-nums">
             {subsetLabel}
           </span>
           {etakUrl && (
             <>
-              <span className="text-[12.5px] text-[#858594]" aria-hidden="true">
+              <span className="text-[12.5px] text-[#525760]" aria-hidden="true">
                 ·
               </span>
               <a
                 href={etakUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[12.5px] text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
+                className="text-[12.5px] text-[#9BA1A6] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"
               >
                 Full report
               </a>
@@ -315,7 +315,7 @@ export function ClaimsList({
         <div
           role="tablist"
           aria-label="Filter sampled claims"
-          className="flex flex-wrap items-center gap-1"
+          className="flex flex-wrap items-center gap-5"
         >
           {CLAIM_TABS.map((tab) => {
             const isActive = filter === tab.id;
@@ -327,18 +327,14 @@ export function ClaimsList({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setFilter(tab.id)}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
+                className={`relative inline-flex cursor-pointer items-center gap-1.5 pb-3 text-[13px] transition-colors ${
                   isActive
-                    ? "bg-[#1F1F28] text-[#F4F4F6] ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                    : "text-[#A1A1AF] hover:bg-white/[0.04] hover:text-[#F4F4F6]"
+                    ? "font-medium text-[#F7F8F8] after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[1.5px] after:bg-[#F7F8F8]"
+                    : "text-[#7C828D] hover:text-[#F7F8F8]"
                 }`}
               >
                 <span>{tab.label}</span>
-                <span
-                  className={`text-[11.5px] tabular-nums ${
-                    isActive ? "text-[#A1A1AF]" : "text-[#858594]"
-                  }`}
-                >
+                <span className="text-[11.5px] text-[#7C828D] tabular-nums">
                   {count}
                 </span>
               </button>
@@ -348,7 +344,7 @@ export function ClaimsList({
       </div>
 
       {filteredClaims.length === 0 ? (
-        <div className="border-b border-white/[0.06] py-10 text-[13.5px] text-[#A1A1AF]">
+        <div className="border-b border-white/[0.06] py-10 text-[13.5px] text-[#9BA1A6]">
           No claims in this category.
         </div>
       ) : (
@@ -368,7 +364,7 @@ export function ClaimsList({
                   type="button"
                   onClick={() => toggle(claim.id)}
                   aria-expanded={isOpen}
-                  className="group flex w-full items-start gap-3 py-4 text-left transition-colors hover:bg-white/[0.02] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25 cursor-pointer"
+                  className="group flex w-full cursor-pointer items-start gap-3 py-4 text-left transition-colors hover:bg-[#111215] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25 md:-mx-3 md:w-[calc(100%+24px)] md:rounded-[8px] md:px-3"
                 >
                   <svg
                     width="14"
@@ -376,8 +372,8 @@ export function ClaimsList({
                     viewBox="0 0 16 16"
                     fill="none"
                     aria-hidden="true"
-                    className={`mt-[4px] shrink-0 text-[#858594] transition-transform duration-150 group-hover:text-[#F4F4F6] ${
-                      isOpen ? "rotate-90 text-[#F4F4F6]" : ""
+                    className={`mt-[4px] shrink-0 text-[#7C828D] transition-transform duration-150 group-hover:text-[#F7F8F8] ${
+                      isOpen ? "rotate-90 text-[#F7F8F8]" : ""
                     }`}
                   >
                     <path
@@ -389,7 +385,7 @@ export function ClaimsList({
                     />
                   </svg>
 
-                  <span className="min-w-0 flex-1 text-[14px] leading-[1.5] text-[#F4F4F6]">
+                  <span className="min-w-0 flex-1 text-[14px] leading-[1.5] text-[#F7F8F8]">
                     {headline}
                   </span>
 
@@ -406,11 +402,11 @@ export function ClaimsList({
                         {formatOutcomeLabel(claim.outcome)}
                       </span>
                     </span>
-                    <span className="hidden w-[66px] text-right text-[12px] text-[#858594] sm:inline">
+                    <span className="hidden w-[66px] text-right text-[12px] text-[#7C828D] sm:inline">
                       {formatClaimType(claim.type)}
                     </span>
                     {year && (
-                      <span className="w-[34px] text-right text-[12px] text-[#858594] tabular-nums">
+                      <span className="w-[34px] text-right text-[12px] text-[#7C828D] tabular-nums">
                         {year}
                       </span>
                     )}
@@ -424,12 +420,12 @@ export function ClaimsList({
                       <p className="max-w-[74ch] text-[13.5px] leading-[1.6] text-[#E4E4E7]">
                         &ldquo;{claim.quote}&rdquo;
                       </p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#858594]">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#7C828D]">
                         <a
                           href={claim.source_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
+                          className="text-[#9BA1A6] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"
                         >
                           {claim.source_title}
                         </a>
@@ -446,7 +442,7 @@ export function ClaimsList({
 
                     {/* 2. Verdict rationale with clickable inline evidence citations */}
                     <div className="mt-4">
-                      <p className="max-w-[76ch] text-[13.5px] leading-[1.68] text-[#B8B8C4]">
+                      <p className="max-w-[76ch] text-[13.5px] leading-[1.68] text-[#B8BCC4]">
                         {renderRationaleWithCitations(
                           claim.rationale,
                           indexedEvidence
@@ -457,7 +453,7 @@ export function ClaimsList({
                     {/* 3. Deduplicated numbered evidence list matching inline citations */}
                     {indexedEvidence.items.length > 0 && (
                       <div className="mt-4">
-                        <div className="text-[11px] font-medium tracking-[0.04em] uppercase text-[#858594]">
+                        <div className="text-[12px] font-medium text-[#7C828D]">
                           Evidence
                         </div>
                         <ol className="mt-2 space-y-1.5 text-[13px]">
@@ -466,7 +462,7 @@ export function ClaimsList({
                               key={`${claim.id}-ev-${idx}`}
                               className="flex items-baseline gap-2.5"
                             >
-                              <span className="w-4 shrink-0 text-[12px] text-[#858594] tabular-nums">
+                              <span className="w-4 shrink-0 text-[12px] text-[#7C828D] tabular-nums">
                                 {idx + 1}.
                               </span>
                               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -474,19 +470,19 @@ export function ClaimsList({
                                   href={ev.url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="text-[#E4E4E7] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
+                                  className="text-[#E4E4E7] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"
                                 >
                                   {ev.title}
                                 </a>
                                 {ev.published && (
                                   <>
                                     <span
-                                      className="text-[#858594]"
+                                      className="text-[#7C828D]"
                                       aria-hidden="true"
                                     >
                                       ·
                                     </span>
-                                    <span className="text-[12px] text-[#858594] tabular-nums">
+                                    <span className="text-[12px] text-[#7C828D] tabular-nums">
                                       {formatShortDate(ev.published)}
                                     </span>
                                   </>
@@ -501,10 +497,10 @@ export function ClaimsList({
                     {/* 4. Compact resolution criteria */}
                     {claim.resolution_criteria && (
                       <div className="mt-4 max-w-[76ch]">
-                        <div className="text-[11px] font-medium tracking-[0.04em] uppercase text-[#858594]">
+                        <div className="text-[12px] font-medium text-[#7C828D]">
                           Resolution criteria
                         </div>
-                        <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#858594]">
+                        <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#7C828D]">
                           {claim.resolution_criteria}
                         </p>
                       </div>
@@ -516,7 +512,7 @@ export function ClaimsList({
                         <span className="font-medium text-[#F59E0B]">
                           Judges disagreed.{" "}
                         </span>
-                        <span className="text-[#A1A1AF]">
+                        <span className="text-[#9BA1A6]">
                           {claim.disagreement_note ??
                             "Independent judges disagreed on this verdict. Treat with extra caution."}
                         </span>
@@ -524,12 +520,12 @@ export function ClaimsList({
                     )}
 
                     {/* 6. Honest record metadata and links */}
-                    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[12px] text-[#858594]">
+                    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[12px] text-[#7C828D]">
                       <span className="font-mono">{claim.id}</span>
                       <span aria-hidden="true">·</span>
                       <Link
                         href={`/api/subjects/${slug}`}
-                        className="text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
+                        className="text-[#9BA1A6] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"
                       >
                         JSON record
                       </Link>
@@ -538,7 +534,7 @@ export function ClaimsList({
                         href="https://github.com/NoahLloyd/opencred/blob/main/docs/how-it-works.md"
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
+                        className="text-[#9BA1A6] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"
                       >
                         How verification works
                       </a>

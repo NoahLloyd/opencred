@@ -1,4 +1,9 @@
-import { createStageMarkSvg, formatScore, type SurfaceTheme } from '../lib/score';
+import {
+  createStageMarkSvg,
+  formatScore,
+  normalizeConfidence,
+  type SurfaceTheme,
+} from '../lib/score';
 import type { Platform, Subject } from '../lib/types';
 import type { PopoverController } from './popover';
 
@@ -72,11 +77,17 @@ export function createInlineMark(
   `;
   shadow.appendChild(style);
 
+  const confidence = normalizeConfidence(subject.confidence);
   const button = document.createElement('button');
   button.type = 'button';
   button.setAttribute('aria-haspopup', 'dialog');
-  button.setAttribute('aria-label', `${subject.name}, opencred score ${formatScore(subject.score)}`);
-  button.appendChild(createStageMarkSvg(subject.score, MARK_SIZE, surface));
+  button.setAttribute(
+    'aria-label',
+    confidence === 'medium'
+      ? `${subject.name}, opencred score ${formatScore(subject.score)}, medium confidence`
+      : `${subject.name}, opencred score ${formatScore(subject.score)}`,
+  );
+  button.appendChild(createStageMarkSvg(subject.score, MARK_SIZE, surface, confidence));
   shadow.appendChild(button);
 
   const stopBubble = (event: Event) => {

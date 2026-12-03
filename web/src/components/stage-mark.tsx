@@ -1,5 +1,6 @@
 import {
   type ClaimOutcome,
+  type ConfidenceLevel,
   getOutcomeTone,
   getScoreTone,
   TONE_HEX,
@@ -8,6 +9,7 @@ import {
 interface StageMarkProps {
   variant?: "brand" | "score" | "outcome";
   score?: number;
+  confidence?: ConfidenceLevel;
   outcome?: ClaimOutcome;
   size?: number;
   className?: string;
@@ -28,6 +30,7 @@ function round(value: number): number {
 export function StageMark({
   variant = "score",
   score,
+  confidence = "high",
   outcome,
   size = 14,
   className = "",
@@ -46,10 +49,10 @@ export function StageMark({
           cy="7"
           r="5.5"
           fill="none"
-          stroke="#F4F4F6"
+          stroke="#F7F8F8"
           strokeWidth="1.5"
         />
-        <path d={pie(0.75)} fill="#F4F4F6" />
+        <path d={pie(0.75)} fill="#F7F8F8" />
       </svg>
     );
   }
@@ -90,7 +93,9 @@ export function StageMark({
   }
 
   const numericScore = score ?? 0;
-  const color = TONE_HEX[getScoreTone(numericScore)];
+  const isLow = confidence === "low";
+  const isMedium = confidence === "medium";
+  const color = isLow ? "#7C828D" : TONE_HEX[getScoreTone(numericScore)];
   const share = numericScore / 100;
 
   return (
@@ -108,12 +113,25 @@ export function StageMark({
         fill="none"
         stroke={color}
         strokeWidth="1.5"
+        strokeDasharray={isMedium || isLow ? "2.4 1.8" : undefined}
+        strokeOpacity={isLow ? 0.65 : isMedium ? 0.85 : 1}
       />
-      {share >= 0.995 ? (
-        <circle cx="7" cy="7" r="3.5" fill={color} />
-      ) : (
-        <path d={pie(share)} fill={color} />
-      )}
+      {!isLow &&
+        (share >= 0.995 ? (
+          <circle
+            cx="7"
+            cy="7"
+            r="3.5"
+            fill={color}
+            fillOpacity={isMedium ? 0.78 : 1}
+          />
+        ) : (
+          <path
+            d={pie(share)}
+            fill={color}
+            fillOpacity={isMedium ? 0.78 : 1}
+          />
+        ))}
     </svg>
   );
 }

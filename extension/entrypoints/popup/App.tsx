@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ScoreSegments } from '../../src/components/ScoreSegments';
 import { StageMark } from '../../src/components/StageMark';
-import { formatScore } from '../../src/lib/score';
+import { formatScore, normalizeConfidence } from '../../src/lib/score';
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -212,6 +212,7 @@ export default function App() {
           {results.length > 0 ? (
             results.map((subject, index) => {
               const isActive = index === clampedActiveIndex;
+              const confidence = normalizeConfidence(subject.confidence);
               return (
                 <a
                   key={subject.slug}
@@ -230,8 +231,14 @@ export default function App() {
                     {subject.role ? <span className="popup-row-role">{subject.role}</span> : null}
                   </span>
                   <span className="popup-row-right">
-                    <ScoreSegments score={subject.score} />
-                    <span className="popup-row-score">{formatScore(subject.score)}</span>
+                    {confidence === 'low' ? (
+                      <span className="popup-row-low-confidence">Low confidence</span>
+                    ) : (
+                      <>
+                        <ScoreSegments score={subject.score} confidence={confidence} />
+                        <span className="popup-row-score">{formatScore(subject.score)}</span>
+                      </>
+                    )}
                   </span>
                 </a>
               );

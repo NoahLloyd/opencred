@@ -1,8 +1,36 @@
-import type { Claim, SubScoreKey, SubScores } from './types';
+import type {
+  Claim,
+  ConfidenceLevel,
+  Interval80,
+  SubScoreKey,
+  SubScores,
+  SubScoreValue,
+  Subject,
+} from './types';
 
 export type SurfaceTheme = 'dark' | 'light';
 
+export interface OrderedSubScore {
+  key: SubScoreKey;
+  label: string;
+  value: number;
+  confidence: ConfidenceLevel;
+  n_resolved?: number;
+  interval_80?: Interval80 | null;
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function normalizeConfidence(confidence?: ConfidenceLevel): ConfidenceLevel {
+  if (confidence === 'low' || confidence === 'medium' || confidence === 'high') {
+    return confidence;
+  }
+  return 'high';
+}
+
+export function shouldShowInlineMark(subject: Pick<Subject, 'confidence'>): boolean {
+  return normalizeConfidence(subject.confidence) !== 'low';
+}
 
 export const COLORS = {
   good: '#22C55E',
@@ -92,9 +120,11 @@ export function createStageMarkSvg(
   score: number,
   size: number,
   surface: SurfaceTheme = 'dark',
+  confidence: ConfidenceLevel = 'high',
 ): SVGSVGElement {
   const color = scoreColor(score, surface);
   const share = Math.max(0, Math.min(1, score / 100));
+  const isMedium = normalizeConfidence(confidence) === 'medium';
 
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 14 14');
@@ -111,6 +141,11 @@ export function createStageMarkSvg(
   ring.setAttribute('fill', 'none');
   ring.setAttribute('stroke', color);
   ring.setAttribute('stroke-width', '1.5');
+  if (isMedium) {
+    ring.setAttribute('pathLength', '16');
+    ring.setAttribute('stroke-dasharray', '1.15 0.85');
+    ring.setAttribute('stroke-dashoffset', '0.5');
+  }
   svg.appendChild(ring);
 
   if (share >= 0.995) {
@@ -119,12 +154,18 @@ export function createStageMarkSvg(
     full.setAttribute('cy', '7');
     full.setAttribute('r', '3.5');
     full.setAttribute('fill', color);
+    if (isMedium) {
+      full.setAttribute('fill-opacity', '0.82');
+    }
     full.setAttribute('stroke', 'none');
     svg.appendChild(full);
   } else if (share > 0.005) {
     const wedge = document.createElementNS(SVG_NS, 'path');
     wedge.setAttribute('d', pieWedgePath(share));
     wedge.setAttribute('fill', color);
+    if (isMedium) {
+      wedge.setAttribute('fill-opacity', '0.82');
+    }
     wedge.setAttribute('stroke', 'none');
     svg.appendChild(wedge);
   }
@@ -138,16 +179,55 @@ export function filledSegmentCount(score: number, total = 10): number {
   return Math.max(0, Math.min(total, Math.round(raw)));
 }
 
+function normalizeSubScoreEntry(
+  raw: SubScoreValue | undefined,
+): { value: number; confidence: ConfidenceLevel; n_resolved?: number; interval_80?: Interval80 | null } | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return {
+      value: raw,
+      confidence: 'high',
+      interval_80: null,
+    };
+  }
+  if (raw && typeof raw === 'object' && typeof raw.score === 'number' && Number.isFinite(raw.score)) {
+    const interval =
+      Array.isArray(raw.interval_80) &&
+      raw.interval_80.length === 2 &&
+      typeof raw.interval_80[0] === 'number' &&
+      Number.isFinite(raw.interval_80[0]) &&
+      typeof raw.interval_80[1] === 'number' &&
+      Number.isFinite(raw.interval_80[1])
+        ? ([raw.interval_80[0], raw.interval_80[1]] as Interval80)
+        : null;
+    return {
+      value: raw.score,
+      confidence: normalizeConfidence(raw.confidence),
+      n_resolved: typeof raw.n_resolved === 'number' && Number.isFinite(raw.n_resolved) ? raw.n_resolved : undefined,
+      interval_80: interval,
+    };
+  }
+  return null;
+}
+
 export function orderedSubScores(
   subScores: SubScores | undefined,
-): Array<{ key: SubScoreKey; label: string; value: number }> {
+  options?: { excludeLowConfidence?: boolean },
+): OrderedSubScore[] {
   if (!subScores || typeof subScores !== 'object') return [];
-  const items: Array<{ key: SubScoreKey; label: string; value: number }> = [];
+  const excludeLow = options?.excludeLowConfidence ?? false;
+  const items: OrderedSubScore[] = [];
   for (const entry of SUB_SCORE_ORDER) {
-    const val = subScores[entry.key];
-    if (typeof val === 'number' && Number.isFinite(val)) {
-      items.push({ key: entry.key, label: entry.label, value: val });
-    }
+    const normalized = normalizeSubScoreEntry(subScores[entry.key]);
+    if (!normalized) continue;
+    if (excludeLow && normalized.confidence === 'low') continue;
+    items.push({
+      key: entry.key,
+      label: entry.label,
+      value: normalized.value,
+      confidence: normalized.confidence,
+      n_resolved: normalized.n_resolved,
+      interval_80: normalized.interval_80,
+    });
   }
   return items;
 }

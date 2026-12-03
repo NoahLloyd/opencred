@@ -1,4 +1,4 @@
-import type { SurfaceTheme } from '../lib/score';
+import { shouldShowInlineMark, type SurfaceTheme } from '../lib/score';
 import {
   extractLinkedInKeyFromHref,
   extractXHandleFromHref,
@@ -478,17 +478,22 @@ export function scanX(
     }
 
     const resolved = resolveXSubject(container, index);
+    const visibleResolved = resolved && shouldShowInlineMark(resolved.subject) ? resolved : null;
     const existing = mountedState.get(container);
     if (existing) {
-      if (resolved && existing.slug === resolved.subject.slug && existing.mark.isConnected) {
+      if (
+        visibleResolved &&
+        existing.slug === visibleResolved.subject.slug &&
+        existing.mark.isConnected
+      ) {
         continue;
       }
       clearMounted(container);
     }
 
-    if (!resolved) continue;
+    if (!visibleResolved) continue;
 
-    const { subject, anchor } = resolved;
+    const { subject, anchor } = visibleResolved;
     const mark = createInlineMark(subject, surface, popover, 'x');
 
     if (anchor && anchor.parentElement && container.contains(anchor.parentElement)) {
@@ -544,6 +549,11 @@ export function scanLinkedIn(
       anchor.closest('.update-components-actor__container, .update-components-actor, .feed-shared-actor') ??
       anchor;
 
+    if (!shouldShowInlineMark(subject)) {
+      clearMounted(actorScope);
+      continue;
+    }
+
     const existing = mountedState.get(actorScope);
     if (existing) {
       if (existing.slug === subject.slug && existing.mark.isConnected) {
@@ -564,7 +574,8 @@ export function scanLinkedIn(
   const pageKey = LINKEDIN_ROOT_PATH_RE.test(window.location.pathname)
     ? extractLinkedInKeyFromHref(window.location.pathname, origin)
     : null;
-  const pageSubject = pageKey ? index.byLinkedInKey.get(pageKey) ?? null : null;
+  const rawPageSubject = pageKey ? index.byLinkedInKey.get(pageKey) ?? null : null;
+  const pageSubject = rawPageSubject && shouldShowInlineMark(rawPageSubject) ? rawPageSubject : null;
   const headings = collectMatchingElements<HTMLHeadingElement>(LINKEDIN_H1_SELECTOR, roots);
 
   for (const heading of headings) {

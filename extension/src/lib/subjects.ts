@@ -1,5 +1,5 @@
 import bundledData from '../data/subjects.json';
-import type { Claim, Subject } from './types';
+import type { Claim, ConfidenceLevel, Interval80, Subject } from './types';
 
 export const BUNDLED_SUBJECTS: Subject[] = bundledData as Subject[];
 
@@ -134,10 +134,45 @@ function isValidClaim(value: unknown): value is Claim {
   return true;
 }
 
+function isValidConfidence(value: unknown): value is ConfidenceLevel {
+  return value === 'high' || value === 'medium' || value === 'low';
+}
+
+function isValidInterval80(value: unknown): value is Interval80 {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  const [low, high] = value;
+  return (
+    typeof low === 'number' &&
+    Number.isFinite(low) &&
+    typeof high === 'number' &&
+    Number.isFinite(high) &&
+    low <= high
+  );
+}
+
+function isValidSubScoreEntry(value: unknown): boolean {
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+  if (!isPlainObject(value)) return false;
+  if (typeof value.score !== 'number' || !Number.isFinite(value.score)) return false;
+  if (value.confidence !== undefined && !isValidConfidence(value.confidence)) return false;
+  if (
+    value.n_resolved !== undefined &&
+    (typeof value.n_resolved !== 'number' || !Number.isFinite(value.n_resolved))
+  ) {
+    return false;
+  }
+  if (value.interval_80 !== undefined && value.interval_80 !== null && !isValidInterval80(value.interval_80)) {
+    return false;
+  }
+  return true;
+}
+
 function isValidSubScores(value: unknown): boolean {
   if (!isPlainObject(value)) return false;
   for (const val of Object.values(value)) {
-    if (typeof val !== 'number' || !Number.isFinite(val)) {
+    if (!isValidSubScoreEntry(val)) {
       return false;
     }
   }
@@ -153,6 +188,10 @@ export function isValidSubjectList(value: unknown): value is Subject[] {
     if (typeof item.role !== 'string') return false;
     if (typeof item.score !== 'number' || !Number.isFinite(item.score)) return false;
     if (typeof item.n_resolved !== 'number' || !Number.isFinite(item.n_resolved)) return false;
+    if (item.confidence !== undefined && !isValidConfidence(item.confidence)) return false;
+    if (item.interval_80 !== undefined && item.interval_80 !== null && !isValidInterval80(item.interval_80)) {
+      return false;
+    }
     if (item.x_handle !== null && item.x_handle !== undefined && typeof item.x_handle !== 'string') {
       return false;
     }
