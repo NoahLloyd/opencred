@@ -1,19 +1,20 @@
 import { NextResponse } from "next/server";
-import { getSlimSubjects } from "@/lib/subjects";
+import { getLiveSlimSubjects } from "@/lib/live-subjects";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
-  "Cache-Control": "public, max-age=300",
+  "Cache-Control": "public, max-age=30",
 };
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
+/** Every subject, from the Etak import and the contribution store together, with scores recomputed on read. */
 export async function GET() {
-  const subjects = getSlimSubjects().map((s) => ({
+  const subjects = (await getLiveSlimSubjects()).map((s) => ({
     ...s,
     url: `https://opencred.ai/${s.slug}`,
     api_url: `https://opencred.ai/api/subjects/${s.slug}`,

@@ -22,6 +22,8 @@ import {
   handleWorkGet,
 } from "../src/lib/contributions/handlers";
 import { accountFlags, runSpotChecks } from "../src/lib/contributions/oversight";
+import { getLiveSubjects, resolveLiveSubjectParam } from "../src/lib/live-subjects";
+import { getAllSubjects } from "../src/lib/subjects";
 import { loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
 import { loadState, type StoredContribution } from "../src/lib/contributions/state";
 import type { ApiContext } from "../src/lib/contributions/service";
@@ -720,6 +722,24 @@ describe("spot checks, dispute flags and abuse detection", () => {
     expect(flags.disputed_claims[0]).toMatchObject({ claim_id: claimId, disputed: true, reasons: [{ original_grade: "true", auditor_grade: "false", agreement: "opposite_side" }] });
     expect(flags.spot_checks.comparisons).toHaveLength(1);
     expect(flags.account_flags).toEqual([]);
+
+    // The published claim reaches the person's page data, labelled with how it was checked, and the scores are recomputed.
+    const sources = { store: context.store, seed: context.seed, importedGrades: async () => new Map(), now: () => context.clock.now() };
+    const subject = (await resolveLiveSubjectParam(SEED.persons[0]!.slug, sources))!.subject;
+    expect(subject.claims).toHaveLength(1);
+    expect(subject.claims[0]).toMatchObject({
+      id: claimId,
+      outcome: "true",
+      type: "promise",
+      source_url: KEYNOTE,
+      rationale: "Per the filing.",
+      checked: { verdicts: 1, model_families: ["anthropic"], one_contributor_did_every_step: true, source: "contributions", text: "1 verdict from 1 contributor, 1 model family (anthropic), one contributor did every step" },
+    });
+    expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
+    expect(subject).toMatchObject({ insufficient_record: true, n_resolved: 1, n_total_claims: 1 });
+    expect(subject.score_ranges.overall.inputs).toMatchObject({ n_resolved: 1, verdicts_per_claim: { min: 1, median: 1, max: 1 }, model_families: { distinct: ["anthropic"] } });
+    expect((await getLiveSubjects(sources)).length).toBe(getAllSubjects().length + 1);
+    expect(JSON.stringify(subject)).not.toContain("disput");
 
     // The flag is internal: the claim stays published and no public response mentions it.
     const evidence = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;

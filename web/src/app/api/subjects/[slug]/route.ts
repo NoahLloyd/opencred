@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { resolveSubjectParam } from "@/lib/subjects";
+import { resolveLiveSubjectParam } from "@/lib/live-subjects";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
-  "Cache-Control": "public, max-age=300",
+  "Cache-Control": "public, max-age=30",
 };
 
 export async function OPTIONS() {
@@ -17,7 +17,7 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const resolved = resolveSubjectParam(slug);
+  const resolved = await resolveLiveSubjectParam(slug);
 
   if (!resolved) {
     return NextResponse.json(
