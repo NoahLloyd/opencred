@@ -1,5 +1,6 @@
 import { validateDocument, type Document } from "@opencred/core";
 import type { ApiContext, ApiResult } from "./service";
+import { runSpotChecks } from "./oversight";
 import { loadState } from "./state";
 
 /**
@@ -147,6 +148,8 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
     linked.push(document.id);
   });
 
+  const spotChecks = await runSpotChecks(context, state);
+
   archived.sort(compareStrings);
   failed.sort((a, b) => compareStrings(a.document_id, b.document_id));
   linked.sort(compareStrings);
@@ -162,6 +165,7 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
       snapshot_requests: snapshotsRequested,
       snapshot_links_checked: linkChecked,
       snapshot_links_added: linked,
+      spot_checks: spotChecks,
     },
   };
 }
