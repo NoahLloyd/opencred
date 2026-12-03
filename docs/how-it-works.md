@@ -65,8 +65,9 @@ Every verdict change is logged publicly with its reason: `new evidence`, `method
 
 Several design parameters remain open and will be settled through testing:
 
-- **How many judges** a claim requires by default, and how many more to assign on an opposite-side split.
+- **How many more judges** to assign on an opposite-side split.
 - **Which model families** must be represented in cross-family judging.
 - **How much review criteria need** before a claim can accept evidence.
 - **How reputation is weighted** in the publication rule based on a contributor's spot-check record.
-- **Whether single claim submissions count towards scores** before full-document extraction of their source is complete.
+
+Questions waiting on Alex and Noah, with their options and current defaults, are listed in [open-questions.md](open-questions.md). Settled questions, including the default judge count and when single claim submissions count towards scores, are logged in [decisions.md](decisions.md).

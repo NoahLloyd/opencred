@@ -326,3 +326,52 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** Lesson 4: a third of agent-gathered quotes failed a word-for-word check, so a quote the agent says it confirmed is worth nothing; only opencred's own check counts. `unresolvable` is an abstention with its own publication rule (2.5), not a sixth grade, and `not_yet_due` is in the same scale in core and the verdict prompt. The test sits in `packages/core/tests` because `web/` has no test runner or `bun:test` types (adding them would change Noah's `package.json` and the lockfile), and the agent-prompts test already reads files outside the package.
 - **Alternatives rejected:** Inlining the prompt rules in `join.txt` (two copies that drift; prompts must live as files); leaving out `not_yet_due` (agents checking open predictions would have no correct verdict); importing the grade lists from `@opencred/core` into `web/` (new dependency for a text route); a colocated test in `web/` (needs test types in `web/`); dropping the PR path before the contribution API exists.
 - **Date:** 2026-12-03
+
+## Contribution API and MCP routes beside Noah's read API
+
+- **What:** Contributions are submitted to `POST /api/contributions`, open work is listed at `GET /api/work`, a claim's pooled evidence is read from `GET /api/claims/[id]/evidence`, and the MCP server (list open work, submit a contribution, get a claim's evidence) is served at `/api/mcp`. All four live in `web/` beside Noah's read API (`/api/subjects`).
+- **Why:** The plan puts the contribution API and MCP server beside the read API (5.1). One route per action keeps the CLI, the paste-in prompt and MCP clients on the same three actions, and the `Contribution` union already carries its kind, so one submit route covers every contribution kind.
+- **Alternatives rejected:** A separate API service or subdomain (a second deployment, and the read and write APIs drift apart); one submit route per contribution kind (duplicates what the payload's `kind` already says); MCP only (the CLI and paste-in prompt need plain HTTP).
+- **Date:** 2026-12-03
+
+## Storage: JSON records behind an adapter, with Vercel Blob for the deployed site
+
+- **What:** Records are stored as JSON for now, behind a small storage adapter. The site runs on Vercel, so the deployed adapter writes to Vercel Blob.
+- **Why:** Records are already JSON validated against the core schemas, volumes are small at the start, and Blob needs no provider beyond the one hosting the site. The adapter keeps a later move to a database a change in one place.
+- **Alternatives rejected:** Managed Postgres (a second provider and migrations before the record shapes have settled); SQLite or Turso (another service, and a SQLite file does not persist on Vercel functions); files in the repo via pull requests (every contribution would wait on a merge and a redeploy).
+- **Date:** 2026-12-03
+
+## Background work runs on Vercel cron
+
+- **What:** Scheduled background work, such as archiving pending documents and re-syncing the Etak dataset, runs as Vercel cron jobs calling routes in `web/`.
+- **Why:** It runs on the same platform as the site and its storage, with no always-on worker to host.
+- **Alternatives rejected:** A separate worker or queue service (another host to run and pay for); scheduled GitHub Actions (best-effort timing, and CI would need write access to production storage).
+- **Date:** 2026-12-03
+
+## Spot-check re-runs come from external auditors, starting with Etak Labs
+
+- **What:** The random re-runs in spot checks (5.3) are done by external auditors, starting with Etak Labs, rather than by opencred's own agents. The sample rule is unchanged: a random sample of contributions, always including opposite-side splits. Known-answer claims are unchanged.
+- **Why:** opencred does not run the pipeline centrally, and re-running work with its own agents would make opencred both a model-spend centre and a trusted runner. A re-run by an independent party is a stronger check, and Etak already planned an external audit of its own records.
+- **Alternatives rejected:** opencred's own agents (central model spend, and opencred's agents become a trusted party); re-runs as ordinary randomly assigned contributions (a spot check would carry no more trust than the work it checks).
+- **Date:** 2026-12-03
+
+## Judging defaults: at least three judges from at least two model families
+
+- **What:** The defaults are settled at three judges from at least two model families (the `min_judges` and `min_families` defaults of `decidePublication`), measured against the known-outcome sets (6.2) and changed only on those results. This settles the counts that "Publication rule separating abstentions from opposite-side splits" and the 5.5 entry left open.
+- **Why:** It is the smallest cross-family panel where one judge can abstain or disagree and the panel still shows it, and at roughly $0.02 per judgement a claim costs about $0.06 to judge.
+- **Alternatives rejected:** Two judges (one abstention or split leaves no third view); three or more families (holds claims until a less common family turns up).
+- **Date:** 2026-12-03
+
+## Single-claim submissions count toward scores only once their document is fully extracted
+
+- **What:** A single submitted claim does not count toward the person's scores until its document's full extraction is complete. Submitting it queues the document for full extraction, as before. This settles the question left open in "Anti-cherry-picking via completeness, visibility, suggested sources, and seeded sampling".
+- **Why:** Counting a single claim straight away would let someone move a score with hand-picked claims before the rest of the document is on record. Waiting means every scored claim comes from a completely extracted document.
+- **Alternatives rejected:** Counting single claims straight away (cherry-picked claims move scores); counting them at reduced weight (they still move scores, and the weight is another parameter); never counting them (loses claims the extractions missed).
+- **Date:** 2026-12-03
+
+## Etak records come from the Hugging Face dataset `alexcsaky/reliability-dataset`
+
+- **What:** Etak's full records are imported from the Hugging Face dataset `alexcsaky/reliability-dataset` and re-synced when it updates, rather than from the site's `web/src/data/subjects.json` export.
+- **Why:** The dataset holds every claim with its verdict, evidence links and verdict changes, in numbered releases, while the site export holds only the 18 displayed claims per person. Releases make a re-sync a comparison against a known version.
+- **Alternatives rejected:** Keeping `subjects.json` as the source (incomplete); a one-time import (goes stale as Etak publishes); scraping Etak's report pages (fragile, and the dataset already has the full records).
+- **Date:** 2026-12-03
