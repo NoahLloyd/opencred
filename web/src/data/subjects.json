@@ -909,7 +909,7 @@
         "source_url": "https://futureoflife.org/podcast/daniela-and-dario-amodei-on-anthropic/",
         "rationale": "Delaware PBC law requires directors to balance stockholders' pecuniary interests against the public benefit (E3). A balancing decision that is informed and disinterested is deemed to satisfy their fiduciary duties (E1). However, \u00a7367 expressly allows a derivative suit to enforce that balancing requirement (E2), and commentary notes that significant stockholders can sue (E4). Directors are substantially protected, but shareholders keep a real right to sue, so saying they 'can't' sue overstates the law, which matches the criteria's definition of mostly false.",
         "resolution_criteria": "Judge as of 2022-03-04 against applicable PBC law (Delaware). True if the law bars shareholders from suing the PBC or its directors for failing to maximize financial returns when they pursued the public benefit. Mostly true if such suits are effectively barred where directors' decisions were informed and disinterested balancing decisions, with only minor procedural exceptions. Mostly false if shareholders retain a real right to sue (e.g. derivative suits under \u00a7367 by holders meeting ownership thresholds to enforce the balancing duty), so that director protection is substantial but the claim that shareholders 'can't' sue overstates it. False if shareholders can sue PBC directors for not maximizing returns on essentially the same basis as in a standard corporation.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_12aa88177204: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
@@ -983,7 +983,7 @@
         "source_url": "https://futureoflife.org/podcast/daniela-and-dario-amodei-on-anthropic/",
         "rationale": "Independent legal commentary on Delaware PBC law states that the public benefit does not have priority and that directors must balance stockholder pecuniary interests with the public benefit and stakeholder interests (E1, E4). Disinterested balancing decisions receive business judgment rule deference (E2). Anthropic's own later post likewise describes the PBC form as making balancing permissible rather than ensuring public benefit prevails (E3). This matches the 'mostly false' criterion: directors balance the interests and are protected if they favor the benefit, but the law does not ensure it prevails.",
         "resolution_criteria": "Judge as of 2022-03-04 against applicable PBC law and Anthropic's governing documents at that date. True if the law or Anthropic's charter legally requires that public benefit prevail over profit when the two conflict. Mostly true if it legally requires public benefit to take priority in most conflicts with narrow exceptions. Mostly false if the law only requires or permits directors to balance profit, stakeholder interests and the public benefit, protecting them if they favor the benefit but not ensuring that it prevails. False if PBC status imposes no legal obligation or permission to weigh public benefit against profit.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_1c9391100cc4: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
@@ -1272,7 +1272,7 @@
         "source_url": "https://futureoflife.org/podcast/daniela-and-dario-amodei-on-anthropic/",
         "rationale": "E1 and E2 are Anthropic's published paper \"A Mathematical Framework for Transformer Circuits,\" dated 2021-12-22, before the judge-as-of date of 2022-03-04. In it Anthropic reverse-engineers small attention-only transformers to explain how induction heads form, and it frames the work around transformer language models. E3, an independent wiki, attributes this 2021 paper to Anthropic. Together they show interpretability research into the internals of language models was under way by the claim date.",
         "resolution_criteria": "Judge as of 2022-03-04. True if by that date Anthropic was conducting research aimed at understanding the internal workings of language models, shown by published papers, research posts or team descriptions (e.g. mechanistic interpretability work on transformers). Mostly true if such research was under way but its focus was slightly different from 'language models' (e.g. related neural network models). Mostly false if interpretability was only planned or announced with no work under way by that date. False if Anthropic had no interpretability research programme at that time.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_648215898c62: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
@@ -1304,7 +1304,7 @@
         "source_url": "https://futureoflife.org/podcast/daniela-and-dario-amodei-on-anthropic/",
         "rationale": "Stripe's own blog [E1] reports 40 employees in February 2013, and Fast Company [E2] describes Daniela Amodei as employee no. 45 when she joined in 2013. A biography page [E3] dates her joining to May 2013 and calls her roughly the fortieth employee. These put Stripe's headcount at her joining within the 30-50 range the criteria set for true.",
         "resolution_criteria": "Judge as of 2022-03-04, about Stripe's headcount when Daniela Amodei joined (around 2013). The claim is approximate ('about 40'). True if credible evidence puts Stripe's headcount at her joining date at roughly 30-50. Mostly true if it was roughly 25-30 or 50-60. Mostly false if it was roughly 60-100 or under 25. False if it was well over 100 or Stripe was clearly a very different size.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_b32822b0289a: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
@@ -1341,7 +1341,7 @@
         "source_url": "https://futureoflife.org/podcast/daniela-and-dario-amodei-on-anthropic/",
         "rationale": "E2, an independent source, reports that Anthropic launched Claude in March 2023 after a closed beta in late 2022. That places its first external deployment well after 2022-03-04. E1, Anthropic's own later account, says the first Claude model was trained in spring 2022 and used for safety research rather than public deployment, and E3 describes the pre-launch phase as a closed alpha of a few months. Together these show the company was focused on research and development, with no commercially deployed product, as of March 2022.",
         "resolution_criteria": "Judge as of 2022-03-04. True: evidence from around that date (company statements, filings, press coverage, product records) shows Anthropic's activity was research and development and it had no commercially deployed product or revenue-generating offering (e.g., no public paid API or product). Mostly true: R&D was clearly the main focus but there was minor or limited deployment, such as a small pilot or early-access program, that did not amount to a product deployment for revenue. Mixed: R&D and product deployment were both substantial activities at that date. Mostly false: Anthropic was already substantially engaged in commercial deployment, with R&D a secondary or co-equal priority. False: Anthropic had a publicly launched revenue-generating product by 2022-03-04.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_c1ccb7af2d99: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
@@ -1373,7 +1373,7 @@
         "source_url": "https://futureoflife.org/podcast/daniela-and-dario-amodei-on-anthropic/",
         "rationale": "E3, an independent timeline summarising Anthropic's S-1, reports that Anthropic was incorporated as a Delaware PBC in January 2021, which is its founding period. E2, Anthropic's own 2023 announcement, confirms it is a Delaware Public Benefit Corporation. E1 quotes the corporation's stated specific public benefit, which is consistent with PBC status. Together these show Anthropic was a PBC from founding, which supports the claim as of 2022-03-04.",
         "resolution_criteria": "Judge as of 2022-03-04. True if Anthropic was incorporated as a public benefit corporation at its founding (2021), shown by state incorporation records (e.g. Delaware PBC filing) or official company statements. Mostly true if it became a PBC at or within a few months of founding with a minor timing detail differing. Mostly false if it was a PBC by 2022 but converted to that status well after founding. False if Anthropic was not a public benefit corporation at that time.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_d1aff65c4dff: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
@@ -7840,7 +7840,7 @@
         "source_url": "https://www.iheart.com/podcast/1297-risky-business-with-nate-172829526/episode/tariffs-tariffs-tariffs-272171506/",
         "rationale": "The BLS toys CPI (not seasonally adjusted) stood at 27.478 in March 2025 and 27.513 in April 2025 [E1], and at 28.393 in April 2026 [E2]. That is a rise of about 3.2\u20133.3% over the one-year horizon, which falls in the criteria's 'modest rise of about 3-6%' band. A Federal Reserve note finds substantial tariff pass-through for goods from China, though not for toys specifically [E4]. The 8.3% figure in E3 is measured 'since February' and published in October 2026, so it does not clearly cover the April 2025\u2013April 2026 window.",
         "resolution_criteria": "Judge at a one-year horizon (by April 2026) using US consumer price data for toys. Use the BLS CPI 'toys' index, or an equivalent retail toy price measure, compared with March/April 2025. True: toy prices rose substantially, at least about 10%, and analyses tie the rise to tariffs on imports from Asian producers such as China and Vietnam. Mostly true: a clear tariff-linked rise of about 6-10%. Mixed: a modest rise of about 3-6%, or a large rise only in some product segments. Mostly false: the rise is little above normal inflation (under about 3%). False: toy prices were flat or fell.",
-        "judges_disagree": false,
+        "judges_disagree": null,
         "disagreement_note": "Judge B could not judge this claim (judge_b:c_5b8ca1332878: HTTP 401: {\n  \"error\": {\n    \"message\": \"Your API key has expired. Create a new API key to continue.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"expired_secret_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}); the verdict rests on judge A alone.",
         "quote_verified": true,
         "evidence": [
