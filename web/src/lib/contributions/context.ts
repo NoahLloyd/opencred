@@ -1,0 +1,39 @@
+import { randomBytes, randomInt } from "node:crypto";
+import { HostRateLimiter, PageArchiver, PageFetcher, systemClock, WaybackClient } from "@opencred/verifier";
+import { after } from "next/server";
+import { RecordStoreArchiveStore } from "./archive-store";
+import { auditorKeysFromEnvironment } from "./auth";
+import { loadEtakSeed } from "./seed";
+import type { ApiContext } from "./service";
+import { storeFromEnvironment } from "./store";
+
+const rateLimiter = new HostRateLimiter();
+
+/**
+ * The production context, built per request from the environment: Vercel Blob or the file system for
+ * records and archived text, the verifier's SSRF-checked fetcher, and Wayback snapshots (anonymous
+ * unless INTERNET_ARCHIVE_ACCESS_KEY and INTERNET_ARCHIVE_SECRET_KEY are set). Background snapshot
+ * requests run after the response through next/server's after().
+ */
+export function apiContextFromEnvironment(env: Record<string, string | undefined> = process.env): ApiContext {
+  const store = storeFromEnvironment(env);
+  const archiveStore = new RecordStoreArchiveStore(store);
+  const accessKey = env.INTERNET_ARCHIVE_ACCESS_KEY;
+  const secretKey = env.INTERNET_ARCHIVE_SECRET_KEY;
+  const archiver = new PageArchiver({
+    fetcher: new PageFetcher({ rateLimiter }),
+    store: archiveStore,
+    snapshots: new WaybackClient({ credentials: accessKey && secretKey ? { accessKey, secretKey } : null }),
+  });
+  return {
+    store,
+    archiveStore,
+    archiver,
+    seed: loadEtakSeed,
+    auditorKeys: auditorKeysFromEnvironment(env),
+    clock: systemClock,
+    randomHex: (bytes) => randomBytes(bytes).toString("hex"),
+    randomIndex: (n) => randomInt(n),
+    waitUntil: (promise) => after(promise.then(() => undefined, () => undefined)),
+  };
+}

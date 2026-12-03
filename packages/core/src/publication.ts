@@ -1,5 +1,6 @@
 import type {
   Claim,
+  Document,
   EvidenceItem,
   GradedVerdict,
   Verdict,
@@ -7,6 +8,7 @@ import type {
   VerdictChangeReason,
   VerdictGrade,
 } from "./generated/types.js";
+import { isClaimScoreEligible } from "./claim-eligibility.js";
 import { type ScoringSample, type ScoringSampleOptions, sampleClaimsForScoring } from "./sampling.js";
 import { type ScorableClaim, type TrackRecordScores, scoreTrackRecord } from "./scoring.js";
 import { GRADED_VERDICTS, VERDICT_GRADES, assertValidRecord, isGradedVerdict, isScoredClaimType } from "./validate.js";
@@ -437,7 +439,9 @@ export function decideVerdictChange(input: VerdictChangeInput): VerdictChangeOut
   return { changed: true, record: assertValidRecord("verdict_change", record), decision };
 }
 
-export type RecomputableClaim = Pick<Claim, "id" | "person_id" | "document_id" | "claim_type" | "quote_check" | "stated_probability">;
+/** intake_kind is required on every Claim record; a claim without it is treated as a document extraction. */
+export type RecomputableClaim = Pick<Claim, "id" | "person_id" | "document_id" | "claim_type" | "quote_check" | "stated_probability"> &
+  Partial<Pick<Claim, "intake_kind">>;
 
 export interface PersonScoreRecompute<T extends RecomputableClaim> {
   /** Sample over quote-verified claims that are not_checkable or have a published verdict. */
@@ -448,17 +452,22 @@ export interface PersonScoreRecompute<T extends RecomputableClaim> {
   unverified_claim_ids: string[];
   /** Verified, scored-type claims with no published verdict yet, sorted. */
   unpublished_claim_ids: string[];
+  /** Verified single-submission claims held out because their document's full extraction is not complete, sorted. */
+  incomplete_extraction_claim_ids: string[];
 }
 
 /**
  * Recomputes one person's per-type scores from their claims and published verdicts with the seeded
  * scoring sample and the scoring maths. Deterministic: the result depends only on the seed and the
  * sets of claims and verdicts, never on input order. Call it after every published verdict or change.
+ * Single-submission claims count only when documents lists their document with extraction_complete true
+ * (isClaimScoreEligible), so omitting documents holds every single submission out.
  */
 export function recomputePersonScores<T extends RecomputableClaim>(
   claims: readonly T[],
   publishedVerdicts: readonly Pick<Verdict, "claim_id" | "grade">[],
   options: ScoringSampleOptions,
+  documents: readonly Pick<Document, "id" | "extraction_complete">[] = [],
 ): PersonScoreRecompute<T> {
   const people = new Set(claims.map((claim) => claim.person_id));
   if (people.size > 1) throw new Error("Claims belong to more than one person: " + [...people].sort(compareStrings).join(", "));
@@ -470,11 +479,14 @@ export function recomputePersonScores<T extends RecomputableClaim>(
     grades.set(verdict.claim_id, verdict.grade);
   }
 
+  const documentsById = new Map(documents.map((document) => [document.id, document]));
   const unverified: string[] = [];
+  const incomplete: string[] = [];
   const unpublished: string[] = [];
   const eligible: T[] = [];
   for (const claim of claims) {
     if (!claim.quote_check.verified) unverified.push(claim.id);
+    else if (!isClaimScoreEligible(claim, documentsById)) incomplete.push(claim.id);
     else if (isScoredClaimType(claim.claim_type) && !grades.has(claim.id)) unpublished.push(claim.id);
     else eligible.push(claim);
   }
@@ -490,5 +502,6 @@ export function recomputePersonScores<T extends RecomputableClaim>(
     scores: { ...scoreTrackRecord(scorable), not_checkable: sample.excluded.length },
     unverified_claim_ids: unverified.sort(compareStrings),
     unpublished_claim_ids: unpublished.sort(compareStrings),
+    incomplete_extraction_claim_ids: incomplete.sort(compareStrings),
   };
 }
