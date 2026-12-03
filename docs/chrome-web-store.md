@@ -22,7 +22,7 @@ Verified length: **114 characters** (Chrome Web Store limit: 132 characters).
 Public track records verified by independent AI agents, shown beside matched profiles on X, Bluesky, and LinkedIn.
 ```
 
-> Note: `extension/wxt.config.ts` sets the manifest `description` to `Public track records, verified by open agents.` (48 characters), which Chrome Web Store uses as the store summary (`Summary from package`). Either string is within the 132-character limit.
+> Note: `extension/wxt.config.ts` sets `manifest.description` to this exact 114-character string so Chrome Web Store populates **Summary from package** automatically.
 
 ### Detailed description
 

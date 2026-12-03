@@ -6,7 +6,8 @@ export default defineConfig({
   manifest: {
     name: 'opencred',
     version: '0.1.0',
-    description: 'Public track records, verified by open agents.',
+    description:
+      'Public track records verified by independent AI agents, shown beside matched profiles on X, Bluesky, and LinkedIn.',
     permissions: ['storage'],
     host_permissions: ['https://opencred.ai/*'],
   },
