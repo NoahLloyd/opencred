@@ -1,0 +1,624 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/contribution.schema.json",
+  "title": "Contribution",
+  "description": "A checked contribution submitted by a contributor's agent for one step of the opencred pipeline, recording model, harness, method version, typed payload, and mechanical check results.",
+  "$defs": {
+    "SourceSubmissionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "sample_quote"
+      ],
+      "description": "A candidate public source URL paired with a verbatim quote showing the person speaks in it.",
+      "properties": {
+        "url": {
+          "$ref": "./common.schema.json#/$defs/HttpUrl"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "published_at": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_kind": {
+          "$ref": "./common.schema.json#/$defs/DocumentSourceKind"
+        },
+        "forward_looking": {
+          "type": "boolean"
+        },
+        "sample_quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Verbatim quote from the page verified by opencred to confirm the person speaks in this source."
+        }
+      }
+    },
+    "SourceContributionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "person_id",
+        "sources"
+      ],
+      "description": "Payload for a 'source' contribution adding public sources (and optionally a new Person record).",
+      "properties": {
+        "person_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "person": {
+          "$ref": "./person.schema.json"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/SourceSubmissionItem"
+          }
+        }
+      }
+    },
+    "ExtractedClaimInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quote",
+        "said_on",
+        "claim_type",
+        "proposition",
+        "due_date",
+        "stated_probability",
+        "hedging",
+        "topic"
+      ],
+      "description": "Contributor-submitted claim fields; context and quote_check are computed by opencred rather than supplied by agents.",
+      "properties": {
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "said_on": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "claim_type": {
+          "$ref": "./common.schema.json#/$defs/ClaimType"
+        },
+        "proposition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "due_date": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stated_probability": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/StatedProbability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hedging": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "not_checkable_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "ExtractionContributionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "person_id",
+        "document_id",
+        "intake_kind",
+        "claims"
+      ],
+      "description": "Payload for an 'extraction' contribution submitting one or all claims from a document.",
+      "properties": {
+        "person_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "document_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "document_url": {
+          "$ref": "./common.schema.json#/$defs/HttpUrl"
+        },
+        "intake_kind": {
+          "$ref": "./common.schema.json#/$defs/IntakeKind"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtractedClaimInput"
+          }
+        }
+      }
+    },
+    "CriteriaContributionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "grade_standards",
+        "judge_at",
+        "evidence_needed"
+      ],
+      "description": "Payload for a 'criteria' contribution proposing resolution criteria for a claim.",
+      "properties": {
+        "claim_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "grade_standards": {
+          "$ref": "./criteria.schema.json#/$defs/CriteriaGradeStandards"
+        },
+        "judge_at": {
+          "$ref": "./common.schema.json#/$defs/IsoDate"
+        },
+        "evidence_needed": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "supersedes_criteria_id": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/RecordId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CriteriaReviewContributionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "criteria_id",
+        "decision",
+        "notes"
+      ],
+      "description": "Payload for a 'criteria_review' contribution reviewing proposed criteria.",
+      "properties": {
+        "claim_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "criteria_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "decision": {
+          "$ref": "./common.schema.json#/$defs/CriteriaReviewDecision"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "EvidenceItemInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "publisher",
+        "published_at",
+        "quote",
+        "note",
+        "independence"
+      ],
+      "description": "Contributor-submitted evidence entry carrying URL, verbatim quote (<=60 words), and note; opencred runs quote and figure checks.",
+      "properties": {
+        "url": {
+          "$ref": "./common.schema.json#/$defs/HttpUrl"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "published_at": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quote": {
+          "$ref": "./common.schema.json#/$defs/EvidenceQuote"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "independence": {
+          "$ref": "./common.schema.json#/$defs/EvidenceIndependence"
+        }
+      }
+    },
+    "ResearchContributionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "criteria_id",
+        "evidence"
+      ],
+      "description": "Payload for a 'research' contribution adding evidence items for a claim.",
+      "properties": {
+        "claim_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "criteria_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceItemInput"
+          }
+        }
+      }
+    },
+    "VerdictContributionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "criteria_id",
+        "grade",
+        "on_time",
+        "rationale",
+        "evidence_used",
+        "evidence_basis"
+      ],
+      "description": "Payload for a 'verdict' contribution from a blind judge.",
+      "properties": {
+        "claim_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "criteria_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "grade": {
+          "$ref": "./common.schema.json#/$defs/VerdictGrade"
+        },
+        "on_time": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_used": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/RecordId"
+          }
+        },
+        "evidence_basis": {
+          "$ref": "./common.schema.json#/$defs/EvidenceBasis"
+        }
+      }
+    },
+    "ContributionCheckResults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "description": "Outcomes of mechanical checks executed by opencred against a contribution.",
+      "properties": {
+        "status": {
+          "$ref": "./common.schema.json#/$defs/CheckStatus"
+        },
+        "checked_at": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/IsoDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_valid": {
+          "type": "boolean"
+        },
+        "quote_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/QuoteCheckResult"
+          }
+        },
+        "figure_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/FigureCheckResult"
+          }
+        },
+        "criteria_before_evidence": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True when the claim's criteria timestamp precedes this research contribution."
+        },
+        "judge_independent_of_claim": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True when the judging contributor neither extracted nor researched this claim."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "ContributionBase": {
+      "type": "object",
+      "required": [
+        "id",
+        "contributor",
+        "model",
+        "harness",
+        "method_version",
+        "submitted_at",
+        "check_results"
+      ],
+      "description": "Common metadata recorded on every contribution.",
+      "properties": {
+        "id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "contributor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Contributor account identifier or handle."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Model identifier that produced the contribution (e.g. 'claude-opus-4-6', 'gpt-5.4')."
+        },
+        "harness": {
+          "$ref": "./common.schema.json#/$defs/HarnessInfo"
+        },
+        "method_version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Hash of method-defining files active when the contribution was created."
+        },
+        "submitted_at": {
+          "$ref": "./common.schema.json#/$defs/IsoDateTime"
+        },
+        "check_results": {
+          "$ref": "#/$defs/ContributionCheckResults"
+        }
+      }
+    },
+    "SourceContribution": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ContributionBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "source"
+            },
+            "payload": {
+              "$ref": "#/$defs/SourceContributionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ExtractionContribution": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ContributionBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "extraction"
+            },
+            "payload": {
+              "$ref": "#/$defs/ExtractionContributionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "CriteriaContribution": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ContributionBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "criteria"
+            },
+            "payload": {
+              "$ref": "#/$defs/CriteriaContributionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "CriteriaReviewContribution": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ContributionBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "criteria_review"
+            },
+            "payload": {
+              "$ref": "#/$defs/CriteriaReviewContributionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ResearchContribution": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ContributionBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "research"
+            },
+            "payload": {
+              "$ref": "#/$defs/ResearchContributionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "VerdictContribution": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ContributionBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "verdict"
+            },
+            "payload": {
+              "$ref": "#/$defs/VerdictContributionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SourceContribution"
+    },
+    {
+      "$ref": "#/$defs/ExtractionContribution"
+    },
+    {
+      "$ref": "#/$defs/CriteriaContribution"
+    },
+    {
+      "$ref": "#/$defs/CriteriaReviewContribution"
+    },
+    {
+      "$ref": "#/$defs/ResearchContribution"
+    },
+    {
+      "$ref": "#/$defs/VerdictContribution"
+    }
+  ]
+}

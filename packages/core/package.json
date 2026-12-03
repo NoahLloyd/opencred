@@ -1,0 +1,30 @@
+{
+  "name": "@opencred/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared JSON Schemas, generated TypeScript types, and deterministic validation/scoring code for opencred",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "scripts": {
+    "generate:types": "bun scripts/generate-types.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && tsc -p tsconfig.build.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.15",
+    "typescript": "^5.9.3"
+  }
+}

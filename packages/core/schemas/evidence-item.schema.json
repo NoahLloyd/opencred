@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/evidence-item.schema.json",
+  "title": "EvidenceItem",
+  "description": "A verified piece of evidence gathered during research, with a verbatim quote of at most 60 words.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "url",
+    "publisher",
+    "published_at",
+    "quote",
+    "note",
+    "independence",
+    "quote_check"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "claim_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Optional identifier of the Claim record this evidence item belongs to."
+    },
+    "url": {
+      "$ref": "./common.schema.json#/$defs/HttpUrl",
+      "description": "Public URL of the evidence source page."
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional title of the evidence page (aligned with site EvidenceItem.title)."
+    },
+    "publisher": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the publisher, outlet, agency, or organisation hosting the page."
+    },
+    "published_at": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Publication date of the evidence page with precision, or null when undetermined."
+    },
+    "quote": {
+      "$ref": "./common.schema.json#/$defs/EvidenceQuote"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Neutral explanation of what the quote shows; must not introduce figures absent from the quote."
+    },
+    "independence": {
+      "$ref": "./common.schema.json#/$defs/EvidenceIndependence"
+    },
+    "quote_check": {
+      "$ref": "./common.schema.json#/$defs/QuoteCheckResult"
+    },
+    "figure_check": {
+      "$ref": "./common.schema.json#/$defs/FigureCheckResult"
+    },
+    "archive_url": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/HttpUrl"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Optional public archive link such as a Wayback Machine snapshot URL."
+    },
+    "text_sha256": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/Sha256Hex"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Optional SHA-256 hash of opencred's archived copy of the evidence page."
+    },
+    "submitted_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDateTime"
+    },
+    "origin": {
+      "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  }
+}

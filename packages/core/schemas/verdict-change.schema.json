@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/verdict-change.schema.json",
+  "title": "VerdictChange",
+  "description": "Immutable public audit log entry recorded whenever a published verdict changes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "claim_id",
+    "old_verdict",
+    "new_verdict",
+    "reason",
+    "evidence_added",
+    "changed_at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "claim_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Identifier of the Claim whose published verdict changed."
+    },
+    "old_verdict": {
+      "$ref": "./common.schema.json#/$defs/VerdictGrade",
+      "description": "Previously published verdict grade."
+    },
+    "new_verdict": {
+      "$ref": "./common.schema.json#/$defs/VerdictGrade",
+      "description": "Newly published verdict grade."
+    },
+    "reason": {
+      "$ref": "./common.schema.json#/$defs/VerdictChangeReason"
+    },
+    "evidence_added": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/RecordId"
+      },
+      "description": "Identifiers of new verified EvidenceItem records that prompted the change (required non-empty when reason is 'new_evidence')."
+    },
+    "changed_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDateTime",
+      "description": "Timestamp when the verdict change took effect."
+    },
+    "old_verdict_id": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Optional identifier of the superseded Verdict record."
+    },
+    "new_verdict_id": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Optional identifier of the replacement Verdict record."
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional concise neutral summary of the change."
+    },
+    "method_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Method version active when the change was recorded."
+    }
+  },
+  "if": {
+    "properties": {
+      "reason": {
+        "const": "new_evidence"
+      }
+    },
+    "required": [
+      "reason"
+    ]
+  },
+  "then": {
+    "properties": {
+      "evidence_added": {
+        "type": "array",
+        "minItems": 1
+      }
+    }
+  }
+}

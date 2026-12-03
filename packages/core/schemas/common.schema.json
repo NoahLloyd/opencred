@@ -1,0 +1,566 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/common.schema.json",
+  "title": "Common",
+  "description": "Shared primitives, enums, verification results, and scoring types used across opencred record schemas.",
+  "$defs": {
+    "RecordId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "description": "Stable record identifier. Recommended prefixes: s_ (person/organisation), d_ (document), c_ (claim), cr_ (criteria), e_ (evidence item), v_ (verdict), ct_ (contribution), vc_ (verdict change)."
+    },
+    "Slug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "URL-safe lowercase hyphenated slug matching opencred site routes (e.g. 'jeff-bezos')."
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase 64-character hexadecimal SHA-256 digest."
+    },
+    "HttpUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Public HTTP or HTTPS URL."
+    },
+    "IsoDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "ISO-8601 calendar date in YYYY-MM-DD format."
+    },
+    "IsoDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 / ISO-8601 timestamp with timezone offset (e.g. '2026-12-03T02:22:14Z')."
+    },
+    "DatePrecision": {
+      "type": "string",
+      "enum": [
+        "year",
+        "month",
+        "day",
+        "exact"
+      ],
+      "description": "Known calendar precision of a date value."
+    },
+    "DateWithPrecision": {
+      "description": "A date or timestamp paired with its known precision; the date string format must match the precision.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "date",
+            "precision"
+          ],
+          "properties": {
+            "date": {
+              "type": "string",
+              "pattern": "^\\d{4}$",
+              "description": "Four-digit calendar year (YYYY)."
+            },
+            "precision": {
+              "const": "year"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "date",
+            "precision"
+          ],
+          "properties": {
+            "date": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "Calendar year and month (YYYY-MM)."
+            },
+            "precision": {
+              "const": "month"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "date",
+            "precision"
+          ],
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Calendar date (YYYY-MM-DD)."
+            },
+            "precision": {
+              "const": "day"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "date",
+            "precision"
+          ],
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exact RFC 3339 timestamp with timezone offset."
+            },
+            "precision": {
+              "const": "exact"
+            }
+          }
+        }
+      ]
+    },
+    "SubjectKind": {
+      "type": "string",
+      "enum": [
+        "person",
+        "organisation"
+      ],
+      "description": "Whether the tracked subject is an individual person or an organisation."
+    },
+    "SubjectGroup": {
+      "type": "string",
+      "enum": [
+        "ai",
+        "tech",
+        "commentators",
+        "finance",
+        "orgs"
+      ],
+      "description": "Display category used on the opencred site."
+    },
+    "ConfidenceLevel": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "description": "Score confidence tier derived from resolved claim count and 80% posterior interval width."
+    },
+    "Interval80": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "80% Beta posterior credible interval [low, high] on the 0–100 score scale."
+    },
+    "ScoredClaimType": {
+      "type": "string",
+      "enum": [
+        "factual",
+        "promise",
+        "prediction",
+        "guidance"
+      ],
+      "description": "Claim types that receive separate track-record sub-scores."
+    },
+    "ClaimType": {
+      "type": "string",
+      "enum": [
+        "factual",
+        "promise",
+        "prediction",
+        "guidance",
+        "not_checkable"
+      ],
+      "description": "All claim classifications; only factual, promise, prediction, and guidance are scored."
+    },
+    "GradedVerdict": {
+      "type": "string",
+      "enum": [
+        "true",
+        "mostly_true",
+        "mixed",
+        "mostly_false",
+        "false"
+      ],
+      "description": "The five numeric-scored verdict grades (1, 0.75, 0.5, 0.25, 0)."
+    },
+    "VerdictGrade": {
+      "type": "string",
+      "enum": [
+        "true",
+        "mostly_true",
+        "mixed",
+        "mostly_false",
+        "false",
+        "unresolvable",
+        "not_yet_due"
+      ],
+      "description": "All possible verdict outcomes; unresolvable and not_yet_due are counted but not scored."
+    },
+    "SubScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score",
+        "interval_80",
+        "n_resolved",
+        "confidence"
+      ],
+      "description": "Per-claim-type track record sub-score compatible with the opencred site and extension.",
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Bayesian-shrunk score in [0, 100]."
+        },
+        "interval_80": {
+          "$ref": "#/$defs/Interval80"
+        },
+        "n_resolved": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of scored verdicts included in this sub-score."
+        },
+        "confidence": {
+          "$ref": "#/$defs/ConfidenceLevel"
+        },
+        "brier_score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional mean Brier score for predictions carrying a stated exact probability."
+        }
+      }
+    },
+    "SubScores": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Map of sub-scores keyed by scored claim type.",
+      "properties": {
+        "factual": {
+          "$ref": "#/$defs/SubScore"
+        },
+        "prediction": {
+          "$ref": "#/$defs/SubScore"
+        },
+        "promise": {
+          "$ref": "#/$defs/SubScore"
+        },
+        "guidance": {
+          "$ref": "#/$defs/SubScore"
+        }
+      }
+    },
+    "QuoteCheckResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verified",
+        "checker_version",
+        "fuzzy_similarity"
+      ],
+      "description": "Result of opencred's deterministic word-for-word quote check against archived source text.",
+      "properties": {
+        "verified": {
+          "type": "boolean",
+          "description": "True only on an exact normalised substring match; fuzzy similarity never verifies a quote."
+        },
+        "checker_version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Version identifier of the quote checker that produced this result."
+        },
+        "fuzzy_similarity": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Diagnostic fuzzy similarity score in [0, 1] (null if not computed); never used for verification."
+        },
+        "match_start": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Optional start character offset in the normalised source text."
+        },
+        "match_end": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Optional end character offset in the normalised source text."
+        },
+        "checked_at": {
+          "$ref": "#/$defs/IsoDateTime"
+        }
+      }
+    },
+    "FigureCheckResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "checker_version",
+        "unquoted_figures",
+        "note_hidden"
+      ],
+      "description": "Result of checking whether an evidence note states any numeric figures absent from its verbatim quote.",
+      "properties": {
+        "passed": {
+          "type": "boolean",
+          "description": "True when every figure stated in the note is present in the verbatim quote."
+        },
+        "checker_version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Version identifier of the figure checker that produced this result."
+        },
+        "unquoted_figures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Figures detected in the evidence note that do not appear in the verbatim quote."
+        },
+        "note_hidden": {
+          "type": "boolean",
+          "description": "True when the note is hidden from judges because it states figures missing from its quote."
+        },
+        "checked_at": {
+          "$ref": "#/$defs/IsoDateTime"
+        }
+      }
+    },
+    "StatedProbabilityKind": {
+      "type": "string",
+      "enum": [
+        "exact",
+        "at_least",
+        "at_most"
+      ],
+      "description": "How the speaker qualified a stated probability."
+    },
+    "StatedProbability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "kind"
+      ],
+      "description": "Explicit probability stated by the speaker in a claim.",
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Probability normalised to [0, 1] (e.g. 0.75 for 75%)."
+        },
+        "kind": {
+          "$ref": "#/$defs/StatedProbabilityKind"
+        },
+        "raw_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional verbatim probability phrase from the quote (e.g. 'at least 80%')."
+        }
+      }
+    },
+    "IntakeKind": {
+      "type": "string",
+      "enum": [
+        "single_submission",
+        "document_extraction"
+      ],
+      "description": "Whether a claim arrived via an individual submission or full-document extraction."
+    },
+    "OriginSource": {
+      "type": "string",
+      "enum": [
+        "opencred",
+        "etak",
+        "known_outcome_set"
+      ],
+      "description": "Upstream provenance system for a record."
+    },
+    "OriginMarker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "description": "Provenance metadata for records imported from external sources such as Etak Labs or known-outcome sets.",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/OriginSource"
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Identifier in the upstream system (e.g. Etak report_id or claim id)."
+        },
+        "source_url": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/HttpUrl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Reference URL in the upstream system (e.g. etak_url)."
+        },
+        "imported_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IsoDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Timestamp when the record was imported into opencred."
+        }
+      }
+    },
+    "DocumentSourceKind": {
+      "type": "string",
+      "enum": [
+        "interview",
+        "podcast",
+        "post",
+        "article",
+        "paper",
+        "speech",
+        "filing",
+        "blog",
+        "pledge",
+        "report",
+        "other"
+      ],
+      "description": "Category of public source document for coverage reporting."
+    },
+    "EvidenceIndependence": {
+      "type": "string",
+      "enum": [
+        "independent",
+        "official_record",
+        "affiliated",
+        "self_statement"
+      ],
+      "description": "Relationship between the evidence source and the tracked person or organisation."
+    },
+    "EvidenceBasis": {
+      "type": "string",
+      "enum": [
+        "independent",
+        "official_record",
+        "self_statement",
+        "none"
+      ],
+      "description": "Strongest evidentiary basis supporting a verdict."
+    },
+    "CriteriaReviewDecision": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "revise",
+        "reject"
+      ],
+      "description": "Outcome of a peer review on resolution criteria."
+    },
+    "HarnessInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "description": "Agent harness name and version that produced a contribution.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Harness identifier (e.g. 'claude-code', 'codex', 'direct-api', 'opencred-cli')."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact harness version string."
+        }
+      }
+    },
+    "ContributionKind": {
+      "type": "string",
+      "enum": [
+        "source",
+        "extraction",
+        "criteria",
+        "criteria_review",
+        "research",
+        "verdict"
+      ],
+      "description": "Pipeline step performed by a contribution."
+    },
+    "VerdictChangeReason": {
+      "type": "string",
+      "enum": [
+        "new_evidence",
+        "method_change",
+        "record_fix"
+      ],
+      "description": "Audited reason why a published verdict changed."
+    },
+    "CheckStatus": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed",
+        "skipped"
+      ],
+      "description": "Aggregate outcome of mechanical verification checks on a contribution."
+    },
+    "EvidenceQuote": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,59}\\s*$",
+      "description": "Verbatim quote copied from an evidence page, containing between 1 and 60 words."
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/claim.schema.json",
+  "title": "Claim",
+  "description": "A single public statement extracted from a source document with code-extracted context and quote verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "person_id",
+    "document_id",
+    "quote",
+    "context",
+    "quote_check",
+    "said_on",
+    "claim_type",
+    "proposition",
+    "due_date",
+    "stated_probability",
+    "hedging",
+    "topic",
+    "intake_kind"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "person_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Identifier of the Person record who made the statement."
+    },
+    "document_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Identifier of the archived Document record containing the quote."
+    },
+    "quote": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Verbatim quote as spoken or written in the source document."
+    },
+    "context": {
+      "type": "string",
+      "description": "Surrounding text cut deterministically by code from the archived page; never written by a model."
+    },
+    "quote_check": {
+      "$ref": "./common.schema.json#/$defs/QuoteCheckResult"
+    },
+    "said_on": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Date the statement was made with known precision, or null when unknown."
+    },
+    "claim_type": {
+      "$ref": "./common.schema.json#/$defs/ClaimType"
+    },
+    "proposition": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Self-contained, neutral restatement of the claim preserving all qualifiers."
+    },
+    "due_date": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Deadline or target date with precision for predictions, promises, and guidance; null if not applicable."
+    },
+    "stated_probability": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/StatedProbability"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Explicit probability stated by the speaker, or null if none was stated."
+    },
+    "hedging": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Hedging qualifiers present in the quote (e.g. 'likely', 'probably'), or null if unhedged."
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Concise subject-matter topic label for the claim."
+    },
+    "intake_kind": {
+      "$ref": "./common.schema.json#/$defs/IntakeKind"
+    },
+    "not_checkable_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional brief explanation when claim_type is not_checkable."
+    },
+    "extracted_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDateTime"
+    },
+    "origin": {
+      "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/person.schema.json",
+  "title": "Person",
+  "description": "A tracked public figure or organisation and their public links and profile metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "slug",
+    "name",
+    "kind",
+    "public_links"
+  ],
+  "$defs": {
+    "PublicLinks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Public profile handles and reference URLs for a tracked person or organisation.",
+      "properties": {
+        "x_handle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "X (Twitter) handle without leading '@'."
+        },
+        "linkedin_slug": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "LinkedIn profile or company path slug (e.g. 'company/givewell')."
+        },
+        "website": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/HttpUrl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Primary official website URL."
+        },
+        "wikipedia_url": {
+          "oneOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/HttpUrl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Wikipedia page URL, if one exists."
+        },
+        "urls": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/HttpUrl"
+          },
+          "description": "Additional public profile or archive URLs."
+        }
+      }
+    }
+  },
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "slug": {
+      "$ref": "./common.schema.json#/$defs/Slug"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical display name of the person or organisation."
+    },
+    "kind": {
+      "$ref": "./common.schema.json#/$defs/SubjectKind"
+    },
+    "public_links": {
+      "$ref": "#/$defs/PublicLinks"
+    },
+    "role": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Short current or primary role label (aligned with site Subject.role)."
+    },
+    "group": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/SubjectGroup"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Optional site category grouping (aligned with site Subject.group)."
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Short neutral biography or organisational summary."
+    },
+    "avatar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional avatar image path or URL."
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Alternate names or spellings used to match public statements."
+    },
+    "added_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Contributor identifier who added this person or organisation."
+    },
+    "created_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDateTime"
+    },
+    "origin": {
+      "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  }
+}

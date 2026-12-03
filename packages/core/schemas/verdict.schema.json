@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/verdict.schema.json",
+  "title": "Verdict",
+  "description": "A blind judge's or published resolution verdict for a claim evaluated against fixed criteria and pooled evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "claim_id",
+    "criteria_id",
+    "grade",
+    "on_time",
+    "rationale",
+    "evidence_used",
+    "evidence_basis"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "claim_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Identifier of the Claim being judged."
+    },
+    "criteria_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Identifier of the immutable Criteria record applied by the judge."
+    },
+    "grade": {
+      "$ref": "./common.schema.json#/$defs/VerdictGrade"
+    },
+    "on_time": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "For promises: true if delivered on or before the deadline, false if late, null when not applicable or unresolved."
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short, neutral rationale citing evidence item ids and evaluating public statements without inferring motives."
+    },
+    "evidence_used": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/RecordId"
+      },
+      "description": "Identifiers of EvidenceItem records cited in reaching this verdict."
+    },
+    "evidence_basis": {
+      "$ref": "./common.schema.json#/$defs/EvidenceBasis"
+    },
+    "method_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Method version hash under which this verdict was produced."
+    },
+    "judged_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDateTime"
+    },
+    "origin": {
+      "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  }
+}
