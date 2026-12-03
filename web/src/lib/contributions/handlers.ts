@@ -3,7 +3,7 @@ import { corsHeaders, jsonResponse } from "./http";
 import { handleMcpPost, mcpParseError } from "./mcp";
 import { processPendingWork } from "./cron";
 import { whoAmI } from "./github-sign-in";
-import { getClaimEvidence, listContributions, listOpenWork, submitContribution, type ApiContext, type ApiResult } from "./service";
+import { getClaimEvidence, getMaintainerFlags, listContributions, listOpenWork, listSpotChecks, submitContribution, type ApiContext, type ApiResult } from "./service";
 import { StorageNotConfiguredError } from "./store";
 
 /** Largest request body the API reads: contributions carry URLs and short quotes, never page text. */
@@ -52,6 +52,18 @@ export async function handleWorkGet(request: Request, context: ApiContext): Prom
   const query = new URL(request.url).searchParams;
   const result = await unlessUnconfigured(() => listOpenWork(context, request, { contributor: query.get("contributor"), limit: query.get("limit") }));
   return jsonResponse(result.body, result.status, READ_CORS);
+}
+
+const PRIVATE = { "Cache-Control": "no-store" };
+
+export async function handleSpotChecksGet(request: Request, context: ApiContext): Promise<Response> {
+  const result = await unlessUnconfigured(() => listSpotChecks(context, request));
+  return jsonResponse(result.body, result.status, PRIVATE);
+}
+
+export async function handleMaintainerFlagsGet(request: Request, context: ApiContext): Promise<Response> {
+  const result = await unlessUnconfigured(() => getMaintainerFlags(context, request));
+  return jsonResponse(result.body, result.status, PRIVATE);
 }
 
 export async function handleWhoAmIGet(request: Request, context: ApiContext): Promise<Response> {

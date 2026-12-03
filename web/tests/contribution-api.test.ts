@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recomputePersonScores, type Claim, type Document, type Person } from "@opencred/core";
+import { recomputePersonScores, type Claim, type Document, type Person, type SpotCheckResult } from "@opencred/core";
 import { HostRateLimiter, PageArchiver, PageFetcher, type TransportRequest, type TransportResponse, type VerifierClock } from "@opencred/verifier";
 import { issueAgentKey } from "../src/lib/contributions/auth";
 import { handleSignInCallback, handleSignInStart } from "../src/lib/contributions/github-sign-in";
@@ -14,12 +14,16 @@ import {
   handleContributionsGet,
   handleContributionsPost,
   handleCronGet,
+  handleMaintainerFlagsGet,
   handleMcpGet,
   handleMcpRequest,
+  handleSpotChecksGet,
   handleWhoAmIGet,
   handleWorkGet,
 } from "../src/lib/contributions/handlers";
+import { accountFlags, runSpotChecks } from "../src/lib/contributions/oversight";
 import { loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
+import { loadState, type StoredContribution } from "../src/lib/contributions/state";
 import type { ApiContext } from "../src/lib/contributions/service";
 import { FileSystemRecordStore, RecordExistsError, storeFromEnvironment } from "../src/lib/contributions/store";
 
@@ -650,5 +654,113 @@ describe("record stores and seed", () => {
     expect(open.documents_needing_extraction.total).toBe(seed.documents.length);
     expect(open.criteria_needing_review.total).toBeGreaterThan(0);
     expect(open.people_with_coverage_gaps.total).toBe(seed.persons.length);
+  });
+});
+
+describe("spot checks, dispute flags and abuse detection", () => {
+  const maintainer = (context: ApiContext, key?: string) =>
+    handleMaintainerFlagsGet(new Request("http://localhost/api/maintainer/flags", { headers: key ? { authorization: "Bearer " + key } : {} }), context);
+  const spotChecks = (context: ApiContext, key?: string) =>
+    handleSpotChecksGet(new Request("http://localhost/api/spot-checks", { headers: key ? { authorization: "Bearer " + key } : {} }), context);
+
+  it("draws the sample, lists it for the auditor, compares the re-run and flags the claim as disputed for maintainers only", async () => {
+    const context: ApiContext = { ...makeContext(), maintainerKeys: new Map([["alex", "maintainer-secret"]]) };
+    const auditor = { authorization: "Bearer auditor-secret" };
+    const extracted = await submit(context, extraction("zoe", "document_extraction", [PROMISE]));
+    const claimId = extracted.body.records.claims[0];
+    const criteria = await submit(context, {
+      contributor: "zoe",
+      kind: "criteria",
+      payload: {
+        claim_id: claimId,
+        grade_standards: { true: "Two million or more.", mostly_true: "1.8 to 2 million.", mixed: "1.5 to 1.8 million.", mostly_false: "1 to 1.5 million.", false: "Fewer than 1 million." },
+        judge_at: "2026-01-31",
+        evidence_needed: ["Company filing"],
+      },
+    });
+    const criteriaId = "cr_" + criteria.body.contribution.id.slice(3);
+    await submit(context, { contributor: "etak-labs", kind: "criteria_review", payload: { claim_id: claimId, criteria_id: criteriaId, decision: "accept", notes: "Fine." } }, auditor);
+    const research = await submit(context, {
+      contributor: "zoe",
+      kind: "research",
+      payload: { claim_id: claimId, criteria_id: criteriaId, evidence: [{ url: REPORT, publisher: "Stats Example", published_at: null, quote: "The company shipped 2.1 million units in 2025", note: "Shipments.", independence: "official_record" }] },
+    });
+    expect(research.body.contribution.check_results.status).toBe("passed");
+    const evidenceId = research.body.records.evidence[0];
+    const verdictPayload = (grade: string) => ({ claim_id: claimId, criteria_id: criteriaId, grade, on_time: true, rationale: "Per the filing.", evidence_used: [evidenceId], evidence_basis: "official_record" });
+    const own = await submit(context, { contributor: "zoe", kind: "verdict", payload: verdictPayload("true") });
+    expect(own.body.contribution.check_results.status).toBe("passed");
+
+    const run = async () => runSpotChecks(context, await loadState(context.store, await context.seed()), { rates: { extraction: 1, research: 1, verdict: 1 } });
+    const first = await run();
+    expect(first.tasks_drawn).toHaveLength(3);
+    expect(first.reruns_compared).toEqual([]);
+    // A second run considers nothing twice.
+    expect((await run()).tasks_drawn).toEqual([]);
+
+    expect((await spotChecks(context)).status).toBe(401);
+    expect((await spotChecks(context, await keyFor(context, "zoe"))).status).toBe(401);
+    const listed = (await (await spotChecks(context, "auditor-secret")).json()) as any;
+    expect(listed.total).toBe(3);
+    expect(listed.tasks.map((t: any) => t.step)).toEqual(["extraction", "research", "verdict"]);
+    expect(JSON.stringify(listed)).not.toContain(own.body.contribution.id);
+    expect(JSON.stringify(listed)).not.toContain("zoe");
+
+    const rerun = await submit(context, { contributor: "etak-labs", model: "gpt-5.4", kind: "verdict", payload: verdictPayload("false") }, auditor);
+    expect(rerun.body.contribution).toMatchObject({ contributor_role: "auditor", check_results: { status: "passed" } });
+    const second = await run();
+    expect(second.reruns_compared).toEqual([rerun.body.contribution.id]);
+    expect(second.claims_disputed).toEqual([claimId]);
+    expect(((await (await spotChecks(context, "auditor-secret")).json()) as any).total).toBe(2);
+
+    expect((await maintainer(context)).status).toBe(401);
+    expect((await maintainer(context, "auditor-secret")).status).toBe(401);
+    const flags = (await (await maintainer(context, "maintainer-secret")).json()) as any;
+    expect(flags.disputed_claims).toHaveLength(1);
+    expect(flags.disputed_claims[0]).toMatchObject({ claim_id: claimId, disputed: true, reasons: [{ original_grade: "true", auditor_grade: "false", agreement: "opposite_side" }] });
+    expect(flags.spot_checks.comparisons).toHaveLength(1);
+    expect(flags.account_flags).toEqual([]);
+
+    // The flag is internal: the claim stays published and no public response mentions it.
+    const evidence = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
+    expect(evidence.publication).toMatchObject({ status: "published", grade: "true" });
+    const publicText = JSON.stringify([evidence, await work(context), await work(context, "zoe"), await contributions(context)]);
+    expect(publicText).not.toContain("disput");
+  });
+
+  it("limits how many contributions an account submits in an hour", async () => {
+    const context: ApiContext = { ...makeContext(), rateLimitPerHour: 1 };
+    expect((await submit(context, extraction("zoe", "single_submission", [PROMISE]))).status).toBe(201);
+    const limited = await submit(context, extraction("zoe", "single_submission", [PROMISE]));
+    expect(limited.status).toBe(429);
+    expect((await submit(context, extraction("yan", "single_submission", [PROMISE]))).status).toBe(201);
+  });
+
+  it("flags accounts mechanically: failed quotes, floods and a disagreement rate far above the baseline", () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 0, minute)).toISOString();
+    const stored = (contributor: string, i: number, verified: boolean): StoredContribution =>
+      ({
+        contribution: { id: "ct_" + contributor + i, contributor, kind: "source", submitted_at: at(i % 50), check_results: { status: "passed", quote_checks: [{ verified }] } },
+        identity: { verified: true, method: "github", github_id: 1, tier: "github_verified" },
+        quote_targets: [],
+      }) as unknown as StoredContribution;
+    const list = [
+      ...Array.from({ length: 20 }, (_, i) => stored("misquoter", i, i % 2 === 0)),
+      ...Array.from({ length: 60 }, (_, i) => stored("flooder", i, true)),
+      ...Array.from({ length: 5 }, (_, i) => stored("steady", i, true)),
+    ];
+    const result = (contributor: string, agreement: string, distance: number) =>
+      ({ kind: "verdict", original_contributor: contributor, verdict: { agreement, grade_distance: distance } }) as unknown as SpotCheckResult;
+    const comparisons = [
+      { task_id: "t", auditor_contribution_id: "ct_a", compared_at: at(0), results: [
+        ...Array.from({ length: 5 }, () => result("outlier", "opposite_side", 4)),
+        ...Array.from({ length: 30 }, () => result("steady", "same_grade", 0)),
+      ] },
+    ];
+    expect(accountFlags(list, comparisons).map((f) => [f.contributor, f.flag])).toEqual([
+      ["flooder", "flood"],
+      ["misquoter", "failed_quotes"],
+    ]);
+    expect(accountFlags([...list, stored("outlier", 0, true)], comparisons).map((f) => [f.contributor, f.flag])).toContainEqual(["outlier", "high_disagreement"]);
   });
 });

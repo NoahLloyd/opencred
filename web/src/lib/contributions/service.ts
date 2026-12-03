@@ -22,6 +22,7 @@ import { ContributionVerifier, sha256Text, type ArchiveStore, type PageArchiver,
 import { bearerToken, resolveContributor, type ContributorIdentity } from "./auth";
 import type { GitHubSignIn } from "./github-sign-in";
 import { checkContribution, StateVerifierRecords, workedOnClaim } from "./checks";
+import { DEFAULT_RATE_LIMIT_PER_HOUR, loadDisputes, maintainerOf, maintainerView, openSpotCheckTasks, submissionsInLastHour } from "./oversight";
 import type { SeedRecords } from "./seed";
 import {
   awaitingReviewers,
@@ -60,6 +61,10 @@ export interface ApiContext {
   methodVersion: string;
   /** Auditor accounts and their keys (see auditorKeysFromEnvironment). */
   auditorKeys: ReadonlyMap<string, string>;
+  /** Maintainer keys for the internal flags endpoint (see maintainerKeysFromEnvironment). Absent means nobody can read it. */
+  maintainerKeys?: ReadonlyMap<string, string>;
+  /** Most contributions one account may submit in a rolling hour. Defaults to DEFAULT_RATE_LIMIT_PER_HOUR. */
+  rateLimitPerHour?: number;
   /** The GitHub App contributors sign in through, or null when it is not configured. */
   github: GitHubSignIn | null;
   clock: VerifierClock;
@@ -397,6 +402,11 @@ export async function submitContribution(context: ApiContext, request: Request, 
   }
 
   const state = await loadState(context.store, await context.seed());
+  // Abuse detection is mechanical and separate from the checks: a plain rate limit per account.
+  const rateLimit = context.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR;
+  if (contributor.role !== "auditor" && submissionsInLastHour(state, contributor.contributor, now) >= rateLimit) {
+    return { status: 429, body: { error: "This account has submitted " + rateLimit + " contributions in the last hour, the most allowed. Try again later." } };
+  }
   const missing = missingReferences(validation.data, state);
   if (missing.length > 0) return { status: 422, body: { error: "Contribution refers to records that do not exist", errors: missing } };
 
@@ -549,7 +559,7 @@ interface JudgeableClaim {
  * Least checked first: fewest verdicts, then fewest model families. With a contributor, the claims
  * that contributor has already judged under the current criteria are left out.
  */
-function judgeable(state: ApiState, at: string, contributor: string | null): JudgeableClaim[] {
+function judgeable(state: ApiState, at: string, contributor: string | null, disputed: ReadonlySet<string> = new Set()): JudgeableClaim[] {
   const today = at.slice(0, 10);
   const own = contributor ? state.contributions.filter(entersRecord).map((s) => s.contribution).filter((c) => c.contributor === contributor) : [];
   const result: JudgeableClaim[] = [];
@@ -569,8 +579,9 @@ function judgeable(state: ApiState, at: string, contributor: string | null): Jud
       published: isPublished(state, claim.id, at),
     });
   }
+  // Disputed claims come first. The flag itself is internal and is never part of the response.
   return result.sort(
-    (a, b) => a.verdicts - b.verdicts || a.model_families.length - b.model_families.length || compareStrings(a.claim_id, b.claim_id),
+    (a, b) => Number(disputed.has(b.claim_id)) - Number(disputed.has(a.claim_id)) || a.verdicts - b.verdicts || a.model_families.length - b.model_families.length || compareStrings(a.claim_id, b.claim_id),
   );
 }
 
@@ -579,15 +590,16 @@ function judgeable(state: ApiState, at: string, contributor: string | null): Jud
  * random from the least checked claims they may judge (fewest verdicts, then fewest model
  * families). Assigned judges never pick claims, so they cannot target a verdict.
  */
-async function assignmentFor(context: ApiContext, state: ApiState, contributor: string, identity: ContributorIdentity, at: string) {
-  const open = judgeable(state, at, contributor);
+async function assignmentFor(context: ApiContext, state: ApiState, contributor: string, identity: ContributorIdentity, at: string, disputed: ReadonlySet<string>) {
+  const open = judgeable(state, at, contributor, disputed);
   const openKeys = new Set(open.map((o) => o.claim_id + " " + o.criteria_id));
   const existing = (await assignmentsOf(context, contributor))
     .filter((a) => openKeys.has(a.claim_id + " " + a.criteria_id))
     .sort((a, b) => compareStrings(b.assigned_at, a.assigned_at))[0];
   if (existing) return existing;
   if (open.length === 0) return null;
-  const least = open.filter((o) => o.verdicts === open[0]!.verdicts && o.model_families.length === open[0]!.model_families.length);
+  const first = open[0]!;
+  const least = open.filter((o) => disputed.has(o.claim_id) === disputed.has(first.claim_id) && o.verdicts === first.verdicts && o.model_families.length === first.model_families.length);
   const pick = least[context.randomIndex(least.length)]!;
   const assignment: JudgingAssignment = {
     id: "as_" + at.replace(/[-:.]/g, "") + "_" + context.randomHex(4),
@@ -681,8 +693,9 @@ export async function listOpenWork(context: ApiContext, request: Request, option
   );
   needsResearch.sort((a, b) => a.evidence_items - b.evidence_items || compareStrings(a.claim_id, b.claim_id));
 
-  const assignment = judge ? await assignmentFor(context, state, judge.contributor, judge.identity, at) : null;
-  const needsVerdicts = judgeable(state, at, null);
+  const disputed = new Set((await loadDisputes(context.store)).keys());
+  const assignment = judge ? await assignmentFor(context, state, judge.contributor, judge.identity, at, disputed) : null;
+  const needsVerdicts = judgeable(state, at, null, disputed);
   const ownContributions = judge ? state.contributions.map((s) => s.contribution).filter((c) => c.contributor === judge.contributor) : [];
   const ownClaims = judge ? judgeable(state, at, judge.contributor).filter((o) => workedOnClaim(state, ownContributions, o.claim_id)) : [];
   return {
@@ -707,4 +720,31 @@ export async function listOpenWork(context: ApiContext, request: Request, option
       },
     },
   };
+}
+
+/** GET /api/spot-checks: the sampled work waiting for an auditor to redo. Auditor and maintainer keys only. */
+export async function listSpotChecks(context: ApiContext, request: Request): Promise<ApiResult> {
+  let allowed = maintainerOf(request, context.maintainerKeys) !== null;
+  if (!allowed) {
+    const resolved = await resolveContributor(request, undefined, context);
+    allowed = resolved.ok && resolved.role === "auditor";
+  }
+  if (!allowed) return { status: 401, body: { error: "Spot-check tasks are listed for auditor accounts: send the auditor key as Authorization: Bearer <key>" } };
+  const tasks = await openSpotCheckTasks(context.store);
+  return {
+    status: 200,
+    body: {
+      generated_at: context.clock.now().toISOString(),
+      how: "Redo each task's step for its target from scratch and submit it as an ordinary contribution with the auditor key. opencred compares it with the sampled originals on its next cron run.",
+      total: tasks.length,
+      tasks,
+    },
+  };
+}
+
+/** GET /api/maintainer/flags: disputed claims, spot-check results and account flags. Maintainer keys only; nothing here is public. */
+export async function getMaintainerFlags(context: ApiContext, request: Request): Promise<ApiResult> {
+  if (maintainerOf(request, context.maintainerKeys) === null) return { status: 401, body: { error: "A maintainer key is required" } };
+  const state = await loadState(context.store, await context.seed());
+  return { status: 200, body: await maintainerView(context.store, state, context.clock.now().toISOString()) };
 }

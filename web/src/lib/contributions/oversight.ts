@@ -1,0 +1,367 @@
+import {
+  intakeSpotCheckRerun,
+  isSpotCheckAuditor,
+  selectSpotChecks,
+  type Contribution,
+  type PublicationDecision,
+  type SpotCheckResult,
+  type SpotCheckSelectionOptions,
+  type SpotCheckTask,
+} from "@opencred/core";
+import { bearerToken, sameSecret } from "./auth";
+import { publicationFor, type ApiState, type StoredContribution } from "./state";
+import type { RecordStore } from "./store";
+
+/**
+ * Oversight that sits beside the open pipeline: spot checks re-run by an external auditor, the
+ * internal "disputed" flag a disagreement puts on a claim, and mechanical abuse detection per
+ * account. None of it is public: nothing here is returned by the public API, the website or the
+ * extension, and none of it weights or penalises a contributor. Maintainers read it through
+ * GET /api/maintainer/flags with a maintainer key.
+ */
+
+/** Most contributions one account may submit in a rolling hour; auditor accounts are exempt. */
+export const DEFAULT_RATE_LIMIT_PER_HOUR = 120;
+
+/** Thresholds for the internal account flags. Mechanical: counts and shares only. */
+export const ACCOUNT_FLAG_THRESHOLDS = {
+  /** failed_quotes: at least this many quotes checked, and at least this share failing the word-for-word check. */
+  failed_quotes_min_checked: 20,
+  failed_quotes_share: 0.5,
+  /** flood: at least this many submissions inside any one rolling hour. */
+  flood_per_hour: 60,
+  /** high_disagreement: at least this many re-run verdicts, a disagreement rate at least this multiple of the baseline, and at least this rate. */
+  disagreement_min_compared: 5,
+  disagreement_baseline_multiple: 3,
+  disagreement_min_rate: 0.3,
+} as const;
+
+const HOUR_MS = 3_600_000;
+
+/** A drawn spot-check task as stored: the task, when it was drawn and with which seed, and the re-runs already compared with it. */
+export interface StoredSpotCheckTask {
+  task: SpotCheckTask;
+  drawn_at: string;
+  /** Seeds of the runs that drew the task's contributions, published with the task. */
+  seeds: string[];
+  /** Auditor contributions already compared with this task's originals. */
+  compared_rerun_ids: string[];
+}
+
+/** One cron run's draw: its seed and the contributions it considered, so a contribution is drawn once. */
+interface SpotCheckRun {
+  id: string;
+  at: string;
+  seed: string;
+  considered_contribution_ids: string[];
+}
+
+/** An auditor re-run compared with the originals of one task. */
+export interface StoredSpotCheckComparison {
+  task_id: string;
+  auditor_contribution_id: string;
+  compared_at: string;
+  results: SpotCheckResult[];
+}
+
+/** One reason a claim is disputed: an auditor's verdict that disagrees with an original verdict. */
+export interface DisputeReason {
+  task_id: string;
+  original_contribution_id: string;
+  auditor_contribution_id: string;
+  original_grade: string;
+  auditor_grade: string;
+  agreement: string;
+  at: string;
+}
+
+/** The internal disputed flag on a claim. Information about the claim, never about a contributor. */
+export interface ClaimDispute {
+  claim_id: string;
+  disputed: true;
+  flagged_at: string;
+  reasons: DisputeReason[];
+}
+
+function json(value: unknown): string {
+  return JSON.stringify(value, null, 2) + "\n";
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+async function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
+  const keys = (await store.list(prefix)).filter((key) => key.endsWith(".json"));
+  const bodies = await Promise.all(keys.map((key) => store.read(key)));
+  return bodies.filter((body): body is string => body !== null).map((body) => JSON.parse(body) as T);
+}
+
+function taskKey(taskId: string): string {
+  return "spot-checks/tasks/" + taskId.replace(/[^A-Za-z0-9_-]/g, "__") + ".json";
+}
+
+function disputeKey(claimId: string): string {
+  return "disputes/" + claimId + ".json";
+}
+
+/** Maintainer keys from OPENCRED_MAINTAINER_KEYS: comma-separated "name=key" pairs, like auditor keys. */
+export function maintainerKeysFromEnvironment(env: Record<string, string | undefined> = process.env): ReadonlyMap<string, string> {
+  const keys = new Map<string, string>();
+  for (const pair of (env.OPENCRED_MAINTAINER_KEYS ?? "").split(",")) {
+    const [name, key] = pair.split("=").map((part) => part.trim());
+    if (name && key) keys.set(name.toLowerCase(), key);
+  }
+  return keys;
+}
+
+/** The maintainer a request's bearer key belongs to, or null. */
+export function maintainerOf(request: Request, keys: ReadonlyMap<string, string> | undefined): string | null {
+  const token = bearerToken(request);
+  if (token === null || !keys) return null;
+  let name: string | null = null;
+  for (const [maintainer, key] of keys) {
+    if (sameSecret(token, key)) name = maintainer;
+  }
+  return name;
+}
+
+/**
+ * True when an auditor's verdict disagrees with an original in the way the publication rule treats
+ * as a split: opposite sides, or the same side two or more grades apart. A difference of one grade,
+ * or one side abstaining, is ordinary variation and disputes nothing.
+ */
+export function isVerdictDisagreement(result: SpotCheckResult): boolean {
+  if (result.kind !== "verdict") return false;
+  return result.verdict.agreement === "opposite_side" || (result.verdict.grade_distance ?? 0) >= 2;
+}
+
+export async function loadDisputes(store: RecordStore): Promise<Map<string, ClaimDispute>> {
+  return new Map((await readAll<ClaimDispute>(store, "disputes/")).map((dispute) => [dispute.claim_id, dispute]));
+}
+
+export async function loadSpotCheckTasks(store: RecordStore): Promise<StoredSpotCheckTask[]> {
+  return (await readAll<StoredSpotCheckTask>(store, "spot-checks/tasks/")).sort((a, b) => compareStrings(a.task.id, b.task.id));
+}
+
+export async function loadSpotCheckComparisons(store: RecordStore): Promise<StoredSpotCheckComparison[]> {
+  return (await readAll<StoredSpotCheckComparison>(store, "spot-checks/results/")).sort(
+    (a, b) => compareStrings(a.compared_at, b.compared_at) || compareStrings(a.auditor_contribution_id, b.auditor_contribution_id),
+  );
+}
+
+function rerunsFor(task: SpotCheckTask, contributions: readonly StoredContribution[]): Contribution[] {
+  return contributions
+    .map((stored) => stored.contribution)
+    .filter((c) => {
+      if (!isSpotCheckAuditor(c) || c.check_results.status === "failed" || c.kind !== task.kind) return false;
+      if (task.kind === "extraction") return c.kind === "extraction" && c.payload.document_id === task.document_id && c.payload.person_id === task.person_id;
+      return (c.kind === "research" || c.kind === "verdict") && c.payload.claim_id === task.claim_id && c.payload.criteria_id === task.criteria_id;
+    });
+}
+
+export interface SpotCheckRunSummary {
+  seed: string;
+  contributions_considered: number;
+  tasks_drawn: string[];
+  reruns_compared: string[];
+  claims_disputed: string[];
+}
+
+/**
+ * One cron run of the spot checks. First, every auditor re-run not yet compared is compared with
+ * the originals of its task and the result stored; a verdict disagreement marks the claim disputed.
+ * Then the sample is drawn from contributions no earlier run considered, with a fresh seed that is
+ * stored with the run, so nobody knows in advance what is checked. Work by a contributor who did
+ * several steps on a claim is drawn at the raised rate, and every verdict and research contribution
+ * on a claim held for an opposite-side split is always drawn (see selectSpotChecks in @opencred/core).
+ */
+export async function runSpotChecks(
+  context: { store: RecordStore; clock: { now(): Date }; randomHex(bytes: number): string },
+  state: ApiState,
+  options: Pick<SpotCheckSelectionOptions, "rates" | "multi_step_rates"> = {},
+): Promise<SpotCheckRunSummary> {
+  const at = context.clock.now().toISOString();
+  const byId = new Map(state.contributions.map((stored) => [stored.contribution.id, stored.contribution]));
+  const tasks = new Map((await loadSpotCheckTasks(context.store)).map((stored) => [stored.task.id, stored]));
+  const disputes = await loadDisputes(context.store);
+
+  const compared: string[] = [];
+  const disputed = new Set<string>();
+  for (const stored of tasks.values()) {
+    const done = new Set(stored.compared_rerun_ids);
+    const reruns = rerunsFor(stored.task, state.contributions).filter((rerun) => !done.has(rerun.id));
+    if (reruns.length === 0) continue;
+    const originals = stored.task.contribution_ids.map((id) => byId.get(id)).filter((c): c is Contribution => c !== undefined);
+    for (const rerun of reruns) {
+      const results = intakeSpotCheckRerun({ ...stored.task, contribution_ids: originals.map((c) => c.id) }, originals, rerun);
+      const comparison: StoredSpotCheckComparison = { task_id: stored.task.id, auditor_contribution_id: rerun.id, compared_at: at, results };
+      await context.store.write("spot-checks/results/" + rerun.id + ".json", json(comparison));
+      stored.compared_rerun_ids.push(rerun.id);
+      compared.push(rerun.id);
+      if (stored.task.kind !== "verdict") continue;
+      for (const result of results.filter(isVerdictDisagreement)) {
+        if (result.kind !== "verdict") continue;
+        const claimId = stored.task.claim_id;
+        const dispute = disputes.get(claimId) ?? { claim_id: claimId, disputed: true as const, flagged_at: at, reasons: [] };
+        dispute.reasons.push({
+          task_id: stored.task.id,
+          original_contribution_id: result.original_contribution_id,
+          auditor_contribution_id: result.auditor_contribution_id,
+          original_grade: result.verdict.original_grade,
+          auditor_grade: result.verdict.reference_grade,
+          agreement: result.verdict.agreement,
+          at,
+        });
+        disputes.set(claimId, dispute);
+        disputed.add(claimId);
+      }
+    }
+    await context.store.write(taskKey(stored.task.id), json(stored));
+  }
+  for (const claimId of disputed) await context.store.write(disputeKey(claimId), json(disputes.get(claimId)));
+
+  const runs = await readAll<SpotCheckRun>(context.store, "spot-checks/runs/");
+  const considered = new Set(runs.flatMap((run) => run.considered_contribution_ids));
+  const alreadyTasked = new Set([...tasks.values()].flatMap((stored) => stored.task.contribution_ids));
+  const contributions = state.contributions.map((stored) => stored.contribution);
+  const fresh = contributions.filter((c) => !considered.has(c.id));
+  const seed = context.randomHex(16);
+  const decisions: { claim_id: string; decision: PublicationDecision }[] = [];
+  for (const claimId of state.workByClaim.keys()) {
+    const decision = publicationFor(state, claimId, at);
+    if (decision) decisions.push({ claim_id: claimId, decision });
+  }
+  // The whole record is passed so the selection can tell who did several steps on a claim; only
+  // contributions new to this run, and those on a claim held for an opposite-side split, are kept.
+  const selection = selectSpotChecks(contributions, { ...options, seed, claims: [...state.claims.values()], publication_decisions: decisions });
+  const freshIds = new Set(fresh.map((c) => c.id));
+  const split = new Set(selection.opposite_split_claim_ids);
+  const drawn: string[] = [];
+  for (const task of selection.tasks) {
+    const onSplit = task.kind !== "extraction" && split.has(task.claim_id);
+    const ids = task.contribution_ids.filter((id) => !alreadyTasked.has(id) && (freshIds.has(id) || onSplit));
+    if (ids.length === 0) continue;
+    const existing = tasks.get(task.id);
+    const stored: StoredSpotCheckTask = existing
+      ? {
+          ...existing,
+          task: {
+            ...existing.task,
+            contribution_ids: [...existing.task.contribution_ids, ...ids].sort(compareStrings),
+            reasons: selection.tasks.find((t) => t.id === task.id)!.reasons.reduce((all, reason) => (all.includes(reason) ? all : [...all, reason]), existing.task.reasons),
+          },
+          seeds: [...existing.seeds, seed],
+        }
+      : { task: { ...task, contribution_ids: ids }, drawn_at: at, seeds: [seed], compared_rerun_ids: [] };
+    await context.store.write(taskKey(task.id), json(stored));
+    drawn.push(task.id);
+  }
+  if (fresh.length > 0) {
+    const run: SpotCheckRun = { id: "sr_" + at.replace(/[-:.]/g, "") + "_" + seed.slice(0, 8), at, seed, considered_contribution_ids: fresh.map((c) => c.id).sort(compareStrings) };
+    await context.store.write("spot-checks/runs/" + run.id + ".json", json(run));
+  }
+  return {
+    seed,
+    contributions_considered: fresh.length,
+    tasks_drawn: drawn.sort(compareStrings),
+    reruns_compared: compared.sort(compareStrings),
+    claims_disputed: [...disputed].sort(compareStrings),
+  };
+}
+
+/**
+ * The sampled work an auditor redoes: every drawn task with no compared re-run yet. A task names
+ * the step and its target only, never the originals or who made them, so the re-run is independent.
+ */
+export async function openSpotCheckTasks(store: RecordStore) {
+  return (await loadSpotCheckTasks(store))
+    .filter((stored) => stored.compared_rerun_ids.length === 0)
+    .map(({ task, drawn_at }) => {
+      const target = task.kind === "extraction" ? { person_id: task.person_id, document_id: task.document_id } : { claim_id: task.claim_id, criteria_id: task.criteria_id };
+      return { id: task.id, step: task.kind, ...target, reasons: task.reasons, drawn_at };
+    });
+}
+
+/** How many contributions an account submitted in the hour before `at`. */
+export function submissionsInLastHour(state: ApiState, contributor: string, at: Date): number {
+  const from = at.getTime() - HOUR_MS;
+  return state.contributions.filter((stored) => stored.contribution.contributor === contributor && Date.parse(stored.contribution.submitted_at) > from).length;
+}
+
+export type AccountFlagKind = "failed_quotes" | "flood" | "high_disagreement";
+
+export interface AccountFlag {
+  contributor: string;
+  flag: AccountFlagKind;
+  /** The counts behind the flag, in words. */
+  detail: string;
+}
+
+/**
+ * Mechanical account flags for maintainers: many quotes failing the word-for-word check, a sudden
+ * flood of submissions, or a spot-check disagreement rate far above the baseline across all
+ * accounts. A flag is a prompt to look, nothing more: no penalty and no weighting follows from it.
+ */
+export function accountFlags(contributions: readonly StoredContribution[], comparisons: readonly StoredSpotCheckComparison[]): AccountFlag[] {
+  const t = ACCOUNT_FLAG_THRESHOLDS;
+  const flags: AccountFlag[] = [];
+  const byAccount = new Map<string, Contribution[]>();
+  for (const { contribution } of contributions) {
+    if (isSpotCheckAuditor(contribution)) continue;
+    const list = byAccount.get(contribution.contributor);
+    if (list) list.push(contribution);
+    else byAccount.set(contribution.contributor, [contribution]);
+  }
+
+  const verdictResults = comparisons.flatMap((comparison) => comparison.results).filter((result) => result.kind === "verdict");
+  const baseline = verdictResults.length > 0 ? verdictResults.filter(isVerdictDisagreement).length / verdictResults.length : 0;
+
+  for (const contributor of [...byAccount.keys()].sort(compareStrings)) {
+    const own = byAccount.get(contributor)!;
+    const quoteChecks = own.flatMap((c) => c.check_results.quote_checks ?? []);
+    const failedQuotes = quoteChecks.filter((check) => !check.verified).length;
+    if (quoteChecks.length >= t.failed_quotes_min_checked && failedQuotes / quoteChecks.length >= t.failed_quotes_share) {
+      flags.push({ contributor, flag: "failed_quotes", detail: failedQuotes + " of " + quoteChecks.length + " quotes failed the word-for-word check" });
+    }
+
+    const times = own.map((c) => Date.parse(c.submitted_at)).sort((a, b) => a - b);
+    let most = 0;
+    for (let start = 0, end = 0; end < times.length; end++) {
+      while (times[end]! - times[start]! >= HOUR_MS) start++;
+      most = Math.max(most, end - start + 1);
+    }
+    if (most >= t.flood_per_hour) flags.push({ contributor, flag: "flood", detail: most + " submissions inside one hour" });
+
+    const ownResults = verdictResults.filter((result) => result.original_contributor === contributor);
+    const disagreements = ownResults.filter(isVerdictDisagreement).length;
+    const rate = ownResults.length > 0 ? disagreements / ownResults.length : 0;
+    if (ownResults.length >= t.disagreement_min_compared && rate >= t.disagreement_min_rate && rate >= baseline * t.disagreement_baseline_multiple) {
+      flags.push({
+        contributor,
+        flag: "high_disagreement",
+        detail: disagreements + " of " + ownResults.length + " re-run verdicts disagreed (baseline " + Math.round(baseline * 100) + "% across all accounts)",
+      });
+    }
+  }
+  return flags;
+}
+
+/** Everything a maintainer sees: disputed claims, spot-check tasks and comparisons, and account flags. */
+export async function maintainerView(store: RecordStore, state: ApiState, at: string) {
+  const [disputes, tasks, comparisons] = await Promise.all([loadDisputes(store), loadSpotCheckTasks(store), loadSpotCheckComparisons(store)]);
+  return {
+    generated_at: at,
+    note: "Internal. A disputed flag is information about a claim, and an account flag is a prompt to look; neither changes what is published or how anyone's work counts.",
+    disputed_claims: [...disputes.values()]
+      .sort((a, b) => compareStrings(a.claim_id, b.claim_id))
+      .map((dispute) => ({ ...dispute, proposition: state.claims.get(dispute.claim_id)?.proposition ?? null, person_id: state.claims.get(dispute.claim_id)?.person_id ?? null })),
+    spot_checks: {
+      open_tasks: tasks.filter((stored) => stored.compared_rerun_ids.length === 0).length,
+      tasks,
+      comparisons,
+    },
+    account_flags: accountFlags(state.contributions, comparisons),
+    thresholds: { rate_limit_per_hour: DEFAULT_RATE_LIMIT_PER_HOUR, ...ACCOUNT_FLAG_THRESHOLDS },
+  };
+}
