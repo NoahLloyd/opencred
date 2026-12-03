@@ -10,30 +10,71 @@ import {
 
 const VERIFIED: QuoteCheckResult = { verified: true, checker_version: "qc-1.0.0", fuzzy_similarity: 1 };
 
+const QUOTES = ["We will ship two million units in 2025.", "We will open 14 new markets.", "Revenue doubled last year.", "Our margin is 40 per cent."];
+
 describe("documentExtractionProgress", () => {
   it("needs full extractions from two distinct contributors; single claims and repeat extractors do not count", () => {
     expect(FULL_EXTRACTIONS_REQUIRED).toBe(2);
     const doc = { id: "d_1", extraction_complete: false };
     const one = documentExtractionProgress(doc, [
-      { contributor: "alice", intake_kind: "single_submission" },
-      { contributor: "bob", intake_kind: "document_extraction" },
-      { contributor: "bob", intake_kind: "document_extraction" },
+      { contributor: "alice", intake_kind: "single_submission", verified_quotes: [QUOTES[0]!] },
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
     ]);
     expect(one).toEqual({
       document_id: "d_1",
       full_extractors: ["bob"],
       extractions_needed: 1,
       complete: false,
+      extractions_disagree: false,
+      comparisons: [],
       single_claim_submitted: true,
     });
     const two = documentExtractionProgress(doc, [
-      { contributor: "carol", intake_kind: "document_extraction" },
-      { contributor: "bob", intake_kind: "document_extraction" },
+      { contributor: "carol", intake_kind: "document_extraction", verified_quotes: QUOTES },
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
     ]);
     expect(two.complete).toBe(true);
     expect(two.extractions_needed).toBe(0);
     expect(two.full_extractors).toEqual(["bob", "carol"]);
     expect(two.single_claim_submitted).toBe(false);
+    expect(two.comparisons).toHaveLength(1);
+    expect(two.comparisons[0]!.comparison.broadly_match).toBe(true);
+  });
+
+  it("is not complete when two full extractions do not broadly match, and asks for a third", () => {
+    const doc = { id: "d_3", extraction_complete: false };
+    const entries = [
+      { contributor: "bob", intake_kind: "document_extraction" as const, verified_quotes: QUOTES },
+      { contributor: "carol", intake_kind: "document_extraction" as const, verified_quotes: QUOTES.slice(0, 2) },
+    ];
+    const split = documentExtractionProgress(doc, entries);
+    expect(split.complete).toBe(false);
+    expect(split.extractions_disagree).toBe(true);
+    expect(split.extractions_needed).toBe(1);
+    expect(split.comparisons[0]!.comparison.match_share).toBe(0.5);
+
+    // A third extraction completes the document when it broadly matches either earlier one.
+    const third = documentExtractionProgress(doc, [
+      ...entries,
+      { contributor: "dan", intake_kind: "document_extraction", verified_quotes: QUOTES.slice(0, 3) },
+    ]);
+    expect(third.complete).toBe(true);
+    expect(third.extractions_disagree).toBe(false);
+    expect(third.comparisons.map((pair) => [pair.a.contributor, pair.b.contributor, pair.comparison.broadly_match])).toEqual([
+      ["bob", "carol", false],
+      ["bob", "dan", true],
+      ["carol", "dan", false],
+    ]);
+  });
+
+  it("never pairs two extractions from the same contributor", () => {
+    const progress = documentExtractionProgress({ id: "d_4", extraction_complete: false }, [
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
+    ]);
+    expect(progress.complete).toBe(false);
+    expect(progress.comparisons).toEqual([]);
   });
 
   it("treats a document already marked complete as complete", () => {
