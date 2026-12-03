@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -53,8 +53,9 @@ export interface TimelinePerson {
 
 interface TimelineFeedProps {
   people: TimelinePerson[];
-  selectedSlug: string;
-  onSelectSlug: (slug: string) => void;
+  activeSlug: string | null;
+  onActivateSlug: (slug: string) => void;
+  onDeactivateSlug: (slug: string) => void;
   platform: TimelinePlatform;
   onSelectPlatform: (platform: TimelinePlatform) => void;
 }
@@ -70,20 +71,37 @@ function InlineScoreTrigger({
   expanded,
   placement,
   onActivate,
+  onDeactivate,
   onNavigate,
 }: {
   person: TimelinePerson;
   expanded: boolean;
   placement: "above" | "below";
   onActivate: () => void;
+  onDeactivate: () => void;
   onNavigate: () => void;
 }) {
   const rounded = Math.round(person.score);
 
   return (
     <span
+      data-timeline-popover-control=""
       className="relative inline-flex shrink-0 items-center"
-      onMouseEnter={onActivate}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") {
+          onActivate();
+        }
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "touch") {
+          onDeactivate();
+        }
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          onDeactivate();
+        }
+      }}
     >
       {/* Single morphing trigger: quiet 15px ring at rest -> blooms smoothly into 22px white score pill */}
       <button
@@ -96,7 +114,11 @@ function InlineScoreTrigger({
             onActivate();
           }
         }}
-        onFocus={onActivate}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) {
+            onActivate();
+          }
+        }}
         aria-label={`${person.name}, opencred score ${rounded}`}
         aria-expanded={expanded}
         className="inline-flex h-[22px] cursor-pointer items-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
@@ -227,8 +249,9 @@ function PostAvatar({
 
 export function TimelineFeed({
   people,
-  selectedSlug,
-  onSelectSlug,
+  activeSlug,
+  onActivateSlug,
+  onDeactivateSlug,
   platform,
   onSelectPlatform,
 }: TimelineFeedProps) {
@@ -244,8 +267,6 @@ export function TimelineFeed({
     ready: boolean;
   }>({ left: 3, width: 40, ready: false });
 
-  const hoverIntentTimerRef = useRef<number | null>(null);
-
   useLayoutEffect(() => {
     const btn = tabRefs.current[platform];
     if (!btn) return;
@@ -255,34 +276,6 @@ export function TimelineFeed({
       ready: true,
     });
   }, [platform]);
-
-  useEffect(() => {
-    return () => {
-      if (hoverIntentTimerRef.current !== null) {
-        window.clearTimeout(hoverIntentTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Gentle hover-intent activation (45ms) so sweeping across posts feels calm and never twitchy
-  function scheduleHoverSelect(slug: string) {
-    if (hoverIntentTimerRef.current !== null) {
-      window.clearTimeout(hoverIntentTimerRef.current);
-    }
-    if (slug === selectedSlug) return;
-    hoverIntentTimerRef.current = window.setTimeout(() => {
-      hoverIntentTimerRef.current = null;
-      onSelectSlug(slug);
-    }, 45);
-  }
-
-  function immediateSelect(slug: string) {
-    if (hoverIntentTimerRef.current !== null) {
-      window.clearTimeout(hoverIntentTimerRef.current);
-      hoverIntentTimerRef.current = null;
-    }
-    onSelectSlug(slug);
-  }
 
   const bySlug = new Map(people.map((p) => [p.slug, p]));
 
@@ -409,14 +402,12 @@ export function TimelineFeed({
               {/* X Posts */}
               <div className="flex flex-1 flex-col">
                 {orderedForX.map((person, idx) => {
-                  const selected = person.slug === selectedSlug;
+                  const selected = person.slug === activeSlug;
                   return (
                     <div
                       key={person.slug}
-                      onMouseEnter={() => scheduleHoverSelect(person.slug)}
-                      onClick={() => immediateSelect(person.slug)}
-                      className={`flex cursor-pointer gap-[12px] border-b border-[#EFEFEF] px-[18px] py-[13px] transition-colors duration-150 ${
-                        selected ? "bg-[#FAFAFA]/55" : "hover:bg-[#FAFAFA]/40"
+                      className={`flex gap-[12px] border-b border-[#EFEFEF] px-[18px] py-[13px] transition-colors duration-150 ${
+                        selected ? "bg-[#FAFAFA]/55" : ""
                       }`}
                     >
                       <PostAvatar
@@ -434,7 +425,8 @@ export function TimelineFeed({
                             person={person}
                             expanded={selected}
                             placement={idx === 0 ? "below" : "above"}
-                            onActivate={() => immediateSelect(person.slug)}
+                            onActivate={() => onActivateSlug(person.slug)}
+                            onDeactivate={() => onDeactivateSlug(person.slug)}
                             onNavigate={() => router.push(`/${person.slug}`)}
                           />
                           <span className="truncate pl-[3px] text-[14px] leading-[20px] text-[#737373]">
@@ -524,13 +516,11 @@ export function TimelineFeed({
             >
               <div className="flex flex-1 flex-col gap-[5px] overflow-hidden p-[7px]">
                 {orderedForLinkedIn.map((person, idx) => {
-                  const selected = person.slug === selectedSlug;
+                  const selected = person.slug === activeSlug;
                   return (
                     <div
                       key={person.slug}
-                      onMouseEnter={() => scheduleHoverSelect(person.slug)}
-                      onClick={() => immediateSelect(person.slug)}
-                      className={`flex shrink-0 cursor-pointer flex-col rounded-[10px] border bg-white px-[14px] pt-[8px] pb-[2px] transition-colors duration-150 ${
+                      className={`flex shrink-0 flex-col rounded-[10px] border bg-white px-[14px] pt-[8px] pb-[2px] transition-colors duration-150 ${
                         selected ? "border-[#D6D3CD]" : "border-[#E5E3DF]"
                       }`}
                     >
@@ -549,7 +539,8 @@ export function TimelineFeed({
                               person={person}
                               expanded={selected}
                               placement={idx === 0 ? "below" : "above"}
-                              onActivate={() => immediateSelect(person.slug)}
+                              onActivate={() => onActivateSlug(person.slug)}
+                              onDeactivate={() => onDeactivateSlug(person.slug)}
                               onNavigate={() => router.push(`/${person.slug}`)}
                             />
                             <span className="pl-[2px] text-[12px] leading-[16px] text-[#6B6B6B]">
@@ -669,14 +660,12 @@ export function TimelineFeed({
               {/* Bluesky Posts */}
               <div className="flex flex-1 flex-col">
                 {orderedForBluesky.map((person, idx) => {
-                  const selected = person.slug === selectedSlug;
+                  const selected = person.slug === activeSlug;
                   return (
                     <div
                       key={person.slug}
-                      onMouseEnter={() => scheduleHoverSelect(person.slug)}
-                      onClick={() => immediateSelect(person.slug)}
-                      className={`flex cursor-pointer gap-[10px] border-b border-[#E8EDF2] px-[16px] py-[12px] transition-colors duration-150 ${
-                        selected ? "bg-[#FAFAFA]/55" : "hover:bg-[#FAFAFA]/40"
+                      className={`flex gap-[10px] border-b border-[#E8EDF2] px-[16px] py-[12px] transition-colors duration-150 ${
+                        selected ? "bg-[#FAFAFA]/55" : ""
                       }`}
                     >
                       <PostAvatar
@@ -693,7 +682,8 @@ export function TimelineFeed({
                             person={person}
                             expanded={selected}
                             placement={idx === 0 ? "below" : "above"}
-                            onActivate={() => immediateSelect(person.slug)}
+                            onActivate={() => onActivateSlug(person.slug)}
+                            onDeactivate={() => onDeactivateSlug(person.slug)}
                             onNavigate={() => router.push(`/${person.slug}`)}
                           />
                           <span className="truncate pl-[2px] text-[13px] leading-[20px] text-[#6B6B6B]">
