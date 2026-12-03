@@ -10,23 +10,77 @@
     "avatar": "/avatars/jeff-bezos.jpg",
     "x_handle": "JeffBezos",
     "linkedin_slug": null,
-    "score": 83.8,
+    "score": 74.81617647058825,
     "interval_80": [
-      78.8,
-      88.5
+      59.279132645077645,
+      88.62853493215472
     ],
-    "confidence": "high",
-    "n_resolved": 90,
+    "confidence": "low",
+    "n_resolved": 96,
     "n_total_claims": 529,
     "sub_scores": {
       "factual": {
-        "score": 83.8,
+        "score": 74.42307692307692,
         "interval_80": [
-          78.8,
-          88.5
+          58.45532776702094,
+          88.6072439651545
         ],
         "n_resolved": 90,
-        "confidence": "high"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 74.81617647058825,
+        "range": [
+          59.279132645077645,
+          88.62853493215472
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 96,
+          "weighted_claims": 9.599999999999982,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 74.42307692307692,
+        "range": [
+          58.45532776702094,
+          88.6072439651545
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 90,
+          "weighted_claims": 8.999999999999984,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T230120Z_jeff-bezos",
@@ -692,23 +746,77 @@
     "avatar": "/avatars/daniela-amodei.jpg",
     "x_handle": "DanielaAmodei",
     "linkedin_slug": "daniela-amodei-049b9537",
-    "score": 82.8,
+    "score": 73.63281250000001,
     "interval_80": [
-      77.6,
-      87.7
+      57.39883762579572,
+      88.11070366573423
     ],
-    "confidence": "high",
-    "n_resolved": 86,
+    "confidence": "low",
+    "n_resolved": 88,
     "n_total_claims": 461,
     "sub_scores": {
       "factual": {
-        "score": 82.8,
+        "score": 73.41269841269842,
         "interval_80": [
-          77.6,
-          87.7
+          57.01096035244202,
+          88.04417730086055
         ],
         "n_resolved": 86,
-        "confidence": "high"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 73.63281250000001,
+        "range": [
+          57.39883762579572,
+          88.11070366573423
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 88,
+          "weighted_claims": 8.799999999999985,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 73.41269841269842,
+        "range": [
+          57.01096035244202,
+          88.04417730086055
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 86,
+          "weighted_claims": 8.599999999999985,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261110T011706Z_daniela-amodei",
@@ -1439,32 +1547,112 @@
     "avatar": "/avatars/satya-nadella.jpg",
     "x_handle": "satyanadella",
     "linkedin_slug": "satyanadella",
-    "score": 81.7,
+    "score": 74.27536231884059,
     "interval_80": [
-      76.7,
-      86.4
+      58.756537318617106,
+      88.13339328808732
     ],
-    "confidence": "high",
-    "n_resolved": 94,
+    "confidence": "low",
+    "n_resolved": 98,
     "n_total_claims": 969,
     "sub_scores": {
       "factual": {
-        "score": 82.7,
+        "score": 72.64957264957266,
         "interval_80": [
-          77.2,
-          87.9
+          55.49036427916321,
+          87.94974433799223
         ],
         "n_resolved": 77,
-        "confidence": "high"
+        "confidence": "low"
       },
       "promise": {
-        "score": 77.4,
+        "score": 60.08771929824561,
         "interval_80": [
-          65.3,
-          88.2
+          33.84253643455431,
+          84.42982904329264
         ],
         "n_resolved": 17,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 74.27536231884059,
+        "range": [
+          58.756537318617106,
+          88.13339328808732
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 98,
+          "weighted_claims": 9.799999999999981,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 72.64957264957266,
+        "range": [
+          55.49036427916321,
+          87.94974433799223
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 77,
+          "weighted_claims": 7.699999999999989,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 60.08771929824561,
+        "range": [
+          33.84253643455431,
+          84.42982904329264
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 17,
+          "weighted_claims": 1.7000000000000004,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261105T221632Z_satya-nadella",
@@ -2190,41 +2378,147 @@
     "avatar": "/avatars/warren-buffett.jpg",
     "x_handle": "WarrenBuffett",
     "linkedin_slug": null,
-    "score": 81.6,
+    "score": 73.72881355932203,
     "interval_80": [
-      76.3,
-      86.6
+      56.83163921529313,
+      88.69758339458903
     ],
-    "confidence": "high",
-    "n_resolved": 77,
+    "confidence": "low",
+    "n_resolved": 78,
     "n_total_claims": 1556,
     "sub_scores": {
       "factual": {
-        "score": 85.0,
+        "score": 71.15384615384617,
         "interval_80": [
-          78.6,
-          90.8
+          51.411695849233894,
+          88.59420592477566
         ],
         "n_resolved": 51,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 77.8,
+        "score": 59.25925925925925,
         "interval_80": [
-          64.8,
-          89.3
+          32.29737336974608,
+          84.35636140169666
         ],
         "n_resolved": 14,
         "confidence": "low"
       },
       "promise": {
-        "score": 71.9,
+        "score": 56.730769230769226,
         "interval_80": [
-          57.1,
-          85.4
+          29.26836968019504,
+          82.7729145090641
         ],
         "n_resolved": 12,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 73.72881355932203,
+        "range": [
+          56.83163921529313,
+          88.69758339458903
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 78,
+          "weighted_claims": 7.799999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 71.15384615384617,
+        "range": [
+          51.411695849233894,
+          88.59420592477566
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 51,
+          "weighted_claims": 5.099999999999998,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 59.25925925925925,
+        "range": [
+          32.29737336974608,
+          84.35636140169666
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 14,
+          "weighted_claims": 1.4000000000000001,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 56.730769230769226,
+        "range": [
+          29.26836968019504,
+          82.7729145090641
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 12,
+          "weighted_claims": 1.2,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261105T220427Z_warren-buffett",
@@ -2875,32 +3169,112 @@
     "avatar": "/avatars/rodney-brooks.jpg",
     "x_handle": "rodneyabrooks",
     "linkedin_slug": "rodney-brooks-38a627",
-    "score": 81.3,
+    "score": 73.24218750000001,
     "interval_80": [
-      76.1,
-      86.2
+      56.94142707626689,
+      87.81561021771809
     ],
-    "confidence": "high",
-    "n_resolved": 87,
+    "confidence": "low",
+    "n_resolved": 88,
     "n_total_claims": 1166,
     "sub_scores": {
       "factual": {
-        "score": 82.8,
+        "score": 72.89915966386556,
         "interval_80": [
-          77.4,
-          87.9
+          55.92817906803861,
+          88.02571657728504
         ],
         "n_resolved": 79,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 66.7,
+        "score": 54.16666666666667,
         "interval_80": [
-          48.9,
-          83.1
+          25.748567540119105,
+          81.6147269048726
         ],
         "n_resolved": 8,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 73.24218750000001,
+        "range": [
+          56.94142707626689,
+          87.81561021771809
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 88,
+          "weighted_claims": 8.799999999999985,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 72.89915966386556,
+        "range": [
+          55.92817906803861,
+          88.02571657728504
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 79,
+          "weighted_claims": 7.899999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 54.16666666666667,
+        "range": [
+          25.748567540119105,
+          81.6147269048726
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 8,
+          "weighted_claims": 0.7999999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T211757Z_rodney-brooks_c1",
@@ -3591,32 +3965,112 @@
     "avatar": "/avatars/mark-zuckerberg.jpg",
     "x_handle": "finkd",
     "linkedin_slug": null,
-    "score": 81.3,
+    "score": 73.46153846153847,
     "interval_80": [
-      76.0,
-      86.2
+      57.32491094403436,
+      87.88410007129261
     ],
-    "confidence": "high",
-    "n_resolved": 86,
+    "confidence": "low",
+    "n_resolved": 90,
     "n_total_claims": 1575,
     "sub_scores": {
       "factual": {
-        "score": 80.4,
+        "score": 70.45454545454548,
         "interval_80": [
-          74.4,
-          86.1
+          52.40100300977208,
+          86.70855530449694
         ],
         "n_resolved": 70,
-        "confidence": "high"
+        "confidence": "low"
       },
       "promise": {
-        "score": 85.0,
+        "score": 62.49999999999999,
         "interval_80": [
-          74.3,
-          94.1
+          36.15721851602219,
+          86.43707182992901
         ],
         "n_resolved": 16,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 73.46153846153847,
+        "range": [
+          57.32491094403436,
+          87.88410007129261
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 90,
+          "weighted_claims": 8.999999999999984,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 70.45454545454548,
+        "range": [
+          52.40100300977208,
+          86.70855530449694
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 70,
+          "weighted_claims": 6.999999999999991,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 62.49999999999999,
+        "range": [
+          36.15721851602219,
+          86.43707182992901
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 16,
+          "weighted_claims": 1.6000000000000003,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261029T194310Z_mark-zuckerberg_c3",
@@ -4332,41 +4786,147 @@
     "avatar": "/avatars/sam-altman.jpg",
     "x_handle": "sama",
     "linkedin_slug": "sam-altman-02685360",
-    "score": 81.2,
+    "score": 73.6220472440945,
     "interval_80": [
-      76.1,
-      86.0
+      57.32176944905375,
+      88.15184652285062
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 87,
     "n_total_claims": 930,
     "sub_scores": {
       "factual": {
-        "score": 82.7,
+        "score": 72.64957264957266,
         "interval_80": [
-          77.2,
-          87.9
+          55.49036427916321,
+          87.94974433799223
         ],
         "n_resolved": 77,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 69.4,
+        "score": 53.888888888888886,
         "interval_80": [
-          49.3,
-          87.4
+          24.63118325732517,
+          82.16637923670964
         ],
         "n_resolved": 5,
         "confidence": "low"
       },
       "promise": {
-        "score": 69.4,
+        "score": 53.888888888888886,
         "interval_80": [
-          49.3,
-          87.4
+          24.63118325732517,
+          82.16637923670964
         ],
         "n_resolved": 5,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 73.6220472440945,
+        "range": [
+          57.32176944905375,
+          88.15184652285062
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 87,
+          "weighted_claims": 8.699999999999985,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 72.64957264957266,
+        "range": [
+          55.49036427916321,
+          87.94974433799223
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 77,
+          "weighted_claims": 7.699999999999989,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 53.888888888888886,
+        "range": [
+          24.63118325732517,
+          82.16637923670964
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 5,
+          "weighted_claims": 0.5,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 53.888888888888886,
+        "range": [
+          24.63118325732517,
+          82.16637923670964
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 5,
+          "weighted_claims": 0.5,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T201833Z_sam-altman",
@@ -5037,32 +5597,112 @@
     "avatar": "/avatars/demis-hassabis.jpg",
     "x_handle": "demishassabis",
     "linkedin_slug": "demis-hassabis",
-    "score": 80.2,
+    "score": 72.42063492063494,
     "interval_80": [
-      74.9,
-      85.3
+      55.85402507569647,
+      87.2913170147717
     ],
-    "confidence": "high",
-    "n_resolved": 84,
+    "confidence": "low",
+    "n_resolved": 86,
     "n_total_claims": 802,
     "sub_scores": {
       "factual": {
-        "score": 81.4,
+        "score": 71.82203389830511,
         "interval_80": [
-          75.8,
-          86.7
+          54.601164573846376,
+          87.26795396536893
         ],
         "n_resolved": 78,
-        "confidence": "high"
+        "confidence": "low"
       },
       "promise": {
-        "score": 65.0,
+        "score": 53.26086956521739,
         "interval_80": [
-          45.4,
-          83.1
+          24.341177543478842,
+          81.38050212374475
         ],
         "n_resolved": 6,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 72.42063492063494,
+        "range": [
+          55.85402507569647,
+          87.2913170147717
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 86,
+          "weighted_claims": 8.599999999999985,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 71.82203389830511,
+        "range": [
+          54.601164573846376,
+          87.26795396536893
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 78,
+          "weighted_claims": 7.799999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 53.26086956521739,
+        "range": [
+          24.341177543478842,
+          81.38050212374475
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 6,
+          "weighted_claims": 0.6,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T202847Z_demis-hassabis",
@@ -5738,23 +6378,77 @@
     "avatar": "/avatars/tyler-cowen.jpg",
     "x_handle": "tylercowen",
     "linkedin_slug": null,
-    "score": 79.9,
+    "score": 72.08029197080295,
     "interval_80": [
-      74.7,
-      85.0
+      56.14710832227142,
+      86.4896022338413
     ],
-    "confidence": "high",
-    "n_resolved": 93,
+    "confidence": "low",
+    "n_resolved": 97,
     "n_total_claims": 775,
     "sub_scores": {
       "factual": {
-        "score": 79.9,
+        "score": 71.8045112781955,
         "interval_80": [
-          74.6,
-          85.0
+          55.58949691523374,
+          86.4649316458284
         ],
         "n_resolved": 93,
-        "confidence": "high"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 72.08029197080295,
+        "range": [
+          56.14710832227142,
+          86.4896022338413
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 97,
+          "weighted_claims": 9.699999999999982,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 71.8045112781955,
+        "range": [
+          55.58949691523374,
+          86.4649316458284
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 93,
+          "weighted_claims": 9.299999999999983,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T222126Z_tyler-cowen",
@@ -6465,32 +7159,112 @@
     "avatar": "/avatars/gary-marcus.jpg",
     "x_handle": "GaryMarcus",
     "linkedin_slug": "gary-marcus-11357717",
-    "score": 79.3,
+    "score": 72.90209790209795,
     "interval_80": [
-      74.2,
-      84.1
+      57.435010436664705,
+      86.86124203925989
     ],
-    "confidence": "high",
-    "n_resolved": 102,
+    "confidence": "low",
+    "n_resolved": 103,
     "n_total_claims": 712,
     "sub_scores": {
       "factual": {
-        "score": 78.7,
+        "score": 68.75000000000003,
         "interval_80": [
-          72.2,
-          84.8
+          49.939283148806034,
+          85.80335257403581
         ],
         "n_resolved": 64,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 80.4,
+        "score": 66.34615384615384,
         "interval_80": [
-          72.3,
-          87.8
+          44.30641064940162,
+          86.25926121822236
         ],
         "n_resolved": 38,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 72.90209790209795,
+        "range": [
+          57.435010436664705,
+          86.86124203925989
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 103,
+          "weighted_claims": 10.29999999999998,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 68.75000000000003,
+        "range": [
+          49.939283148806034,
+          85.80335257403581
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 64,
+          "weighted_claims": 6.399999999999993,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 66.34615384615384,
+        "range": [
+          44.30641064940162,
+          86.25926121822236
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 38,
+          "weighted_claims": 3.800000000000002,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T204204Z_gary-marcus",
@@ -7171,41 +7945,147 @@
     "avatar": "/avatars/nate-silver.jpg",
     "x_handle": "NateSilver538",
     "linkedin_slug": null,
-    "score": 76.9,
+    "score": 70.16129032258067,
     "interval_80": [
-      71.5,
-      82.1
+      53.12353056004583,
+      85.64568633092445
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 84,
     "n_total_claims": 617,
     "sub_scores": {
       "factual": {
-        "score": 81.7,
+        "score": 70.63106796116507,
         "interval_80": [
-          75.5,
-          87.5
+          51.99781158347574,
+          87.31111061973672
         ],
         "n_resolved": 63,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 61.2,
+        "score": 54.017857142857146,
         "interval_80": [
-          47.2,
-          74.8
+          27.5779062011486,
+          79.68214293315714
         ],
         "n_resolved": 16,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "promise": {
-        "score": 66.7,
+        "score": 53.333333333333336,
         "interval_80": [
-          46.2,
-          85.3
+          24.116032392910036,
+          81.71034493652223
         ],
         "n_resolved": 5,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 70.16129032258067,
+        "range": [
+          53.12353056004583,
+          85.64568633092445
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 84,
+          "weighted_claims": 8.399999999999986,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 70.63106796116507,
+        "range": [
+          51.99781158347574,
+          87.31111061973672
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 63,
+          "weighted_claims": 6.299999999999994,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 54.017857142857146,
+        "range": [
+          27.5779062011486,
+          79.68214293315714
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 16,
+          "weighted_claims": 1.6000000000000003,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 53.333333333333336,
+        "range": [
+          24.116032392910036,
+          81.71034493652223
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 5,
+          "weighted_claims": 0.5,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261110T011400Z_nate-silver",
@@ -7916,32 +8796,112 @@
     "avatar": "/avatars/yann-lecun.jpg",
     "x_handle": "ylecun",
     "linkedin_slug": "yann-lecun",
-    "score": 76.9,
+    "score": 69.55645161290327,
     "interval_80": [
-      71.2,
-      82.4
+      52.437852815971716,
+      85.16800973099126
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 84,
     "n_total_claims": 1175,
     "sub_scores": {
       "factual": {
-        "score": 77.7,
+        "score": 69.32773109243702,
         "interval_80": [
-          71.7,
-          83.4
+          51.82090353980078,
+          85.27572800297423
         ],
         "n_resolved": 79,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 63.9,
+        "score": 52.77777777777778,
         "interval_80": [
-          43.1,
-          83.1
+          23.60547446616815,
+          81.24976637598519
         ],
         "n_resolved": 5,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 69.55645161290327,
+        "range": [
+          52.437852815971716,
+          85.16800973099126
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 84,
+          "weighted_claims": 8.399999999999986,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 69.32773109243702,
+        "range": [
+          51.82090353980078,
+          85.27572800297423
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 79,
+          "weighted_claims": 7.899999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 52.77777777777778,
+        "range": [
+          23.60547446616815,
+          81.24976637598519
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 5,
+          "weighted_claims": 0.5,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T204204Z_yann-lecun",
@@ -8667,32 +9627,112 @@
     "avatar": "/avatars/ray-dalio.jpg",
     "x_handle": "RayDalio",
     "linkedin_slug": "raydalio",
-    "score": 76.4,
+    "score": 69.84732824427482,
     "interval_80": [
-      70.9,
-      81.7
+      53.23288856818677,
+      85.02214137337147
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 91,
     "n_total_claims": 827,
     "sub_scores": {
       "factual": {
-        "score": 77.1,
+        "score": 68.95833333333337,
         "interval_80": [
-          71.1,
-          82.8
+          51.47773316531894,
+          84.92382231320201
         ],
         "n_resolved": 80,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 71.7,
+        "score": 56.372549019607845,
         "interval_80": [
-          56.4,
-          85.6
+          28.66358678977688,
+          82.70459329020957
         ],
         "n_resolved": 11,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 69.84732824427482,
+        "range": [
+          53.23288856818677,
+          85.02214137337147
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 91,
+          "weighted_claims": 9.099999999999984,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 68.95833333333337,
+        "range": [
+          51.47773316531894,
+          84.92382231320201
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 80,
+          "weighted_claims": 7.999999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 56.372549019607845,
+        "range": [
+          28.66358678977688,
+          82.70459329020957
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 11,
+          "weighted_claims": 1.0999999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T213030Z_ray-dalio",
@@ -9313,32 +10353,112 @@
     "avatar": "/avatars/bill-gates.jpg",
     "x_handle": "BillGates",
     "linkedin_slug": "williamhgates",
-    "score": 75.4,
+    "score": 68.40000000000002,
     "interval_80": [
-      69.7,
-      81.0
+      51.206896544312066,
+      84.18723587647081
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 85,
     "n_total_claims": 583,
     "sub_scores": {
       "factual": {
-        "score": 76.8,
+        "score": 68.69747899159665,
         "interval_80": [
-          70.8,
-          82.6
+          51.11055248072874,
+          84.77612095783876
         ],
         "n_resolved": 79,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 57.5,
+        "score": 51.6304347826087,
         "interval_80": [
-          37.5,
-          76.8
+          22.852876420519543,
+          80.00786911420427
         ],
         "n_resolved": 6,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 68.40000000000002,
+        "range": [
+          51.206896544312066,
+          84.18723587647081
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 85,
+          "weighted_claims": 8.499999999999986,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 68.69747899159665,
+        "range": [
+          51.11055248072874,
+          84.77612095783876
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 79,
+          "weighted_claims": 7.899999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 51.6304347826087,
+        "range": [
+          22.852876420519543,
+          80.00786911420427
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 6,
+          "weighted_claims": 0.6,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T215023Z_bill-gates_c1",
@@ -10014,23 +11134,77 @@
     "avatar": "/avatars/jim-cramer.jpg",
     "x_handle": "jimcramer",
     "linkedin_slug": null,
-    "score": 75.0,
+    "score": 55.55555555555555,
     "interval_80": [
-      60.8,
-      87.8
+      28.602718025186896,
+      81.38811291717427
     ],
     "confidence": "low",
-    "n_resolved": 12,
+    "n_resolved": 14,
     "n_total_claims": 234,
     "sub_scores": {
       "factual": {
-        "score": 75.0,
+        "score": 57.69230769230769,
         "interval_80": [
-          60.7,
-          87.8
+          30.222649108652604,
+          83.53937026776545
         ],
         "n_resolved": 12,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 55.55555555555555,
+        "range": [
+          28.602718025186896,
+          81.38811291717427
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 14,
+          "weighted_claims": 1.4000000000000001,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 57.69230769230769,
+        "range": [
+          30.222649108652604,
+          83.53937026776545
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 12,
+          "weighted_claims": 1.2,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T212136Z_jim-cramer",
@@ -10628,32 +11802,112 @@
     "avatar": "/avatars/scott-alexander.jpg",
     "x_handle": "slatestarcodex",
     "linkedin_slug": null,
-    "score": 74.6,
+    "score": 68.59504132231406,
     "interval_80": [
-      68.7,
-      80.5
+      51.14225047624832,
+      84.57518002901809
     ],
-    "confidence": "high",
-    "n_resolved": 79,
+    "confidence": "low",
+    "n_resolved": 81,
     "n_total_claims": 775,
     "sub_scores": {
       "factual": {
-        "score": 80.1,
+        "score": 65.66666666666666,
         "interval_80": [
-          71.7,
-          87.9
+          43.116354250041105,
+          86.083506941292
         ],
         "n_resolved": 35,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 70.3,
+        "score": 61.60714285714287,
         "interval_80": [
-          61.7,
-          78.5
+          39.958412840533924,
+          81.86686628093767
         ],
         "n_resolved": 44,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 68.59504132231406,
+        "range": [
+          51.14225047624832,
+          84.57518002901809
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 81,
+          "weighted_claims": 8.099999999999987,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 65.66666666666666,
+        "range": [
+          43.116354250041105,
+          86.083506941292
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 35,
+          "weighted_claims": 3.5000000000000018,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 61.60714285714287,
+        "range": [
+          39.958412840533924,
+          81.86686628093767
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 44,
+          "weighted_claims": 4.4,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T203408Z_scott-alexander",
@@ -11304,32 +12558,112 @@
     "avatar": "/avatars/bill-ackman.jpg",
     "x_handle": "BillAckman",
     "linkedin_slug": null,
-    "score": 74.5,
+    "score": 68.52517985611513,
     "interval_80": [
-      69.0,
-      79.8
+      52.240006674896186,
+      83.55073441849201
     ],
-    "confidence": "high",
-    "n_resolved": 96,
+    "confidence": "low",
+    "n_resolved": 99,
     "n_total_claims": 865,
     "sub_scores": {
       "factual": {
-        "score": 75.6,
+        "score": 68.03278688524593,
         "interval_80": [
-          69.5,
-          81.4
+          50.585334079756805,
+          84.06483660932227
         ],
         "n_resolved": 82,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 68.1,
+        "score": 56.01851851851851,
         "interval_80": [
-          53.7,
-          81.5
+          29.05434007021215,
+          81.76920514352062
         ],
         "n_resolved": 14,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 68.52517985611513,
+        "range": [
+          52.240006674896186,
+          83.55073441849201
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 99,
+          "weighted_claims": 9.89999999999998,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 68.03278688524593,
+        "range": [
+          50.585334079756805,
+          84.06483660932227
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 82,
+          "weighted_claims": 8.199999999999987,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 56.01851851851851,
+        "range": [
+          29.05434007021215,
+          81.76920514352062
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 14,
+          "weighted_claims": 1.4000000000000001,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T231029Z_bill-ackman",
@@ -12020,32 +13354,112 @@
     "avatar": "/avatars/givewell.jpg",
     "x_handle": "GiveWell",
     "linkedin_slug": "company/givewell",
-    "score": 74.5,
+    "score": 62.301587301587304,
     "interval_80": [
-      64.3,
-      84.1
+      37.41551560108629,
+      85.12975263777761
     ],
-    "confidence": "medium",
-    "n_resolved": 22,
+    "confidence": "low",
+    "n_resolved": 23,
     "n_total_claims": 190,
     "sub_scores": {
       "factual": {
-        "score": 76.3,
+        "score": 59.09090909090909,
         "interval_80": [
-          63.4,
-          87.9
+          32.3615186161364,
+          84.02933381733048
         ],
         "n_resolved": 15,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "promise": {
-        "score": 70.5,
+        "score": 54.78723404255319,
         "interval_80": [
-          52.4,
-          86.7
+          26.057122968629642,
+          82.37385465093814
         ],
         "n_resolved": 7,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 62.301587301587304,
+        "range": [
+          37.41551560108629,
+          85.12975263777761
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 23,
+          "weighted_claims": 2.3000000000000007,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 59.09090909090909,
+        "range": [
+          32.3615186161364,
+          84.02933381733048
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 15,
+          "weighted_claims": 1.5000000000000002,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 54.78723404255319,
+        "range": [
+          26.057122968629642,
+          82.37385465093814
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 7,
+          "weighted_claims": 0.7,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261010T041153Z_givewell",
@@ -12681,32 +14095,112 @@
     "avatar": "/avatars/eliezer-yudkowsky.jpg",
     "x_handle": "ESYudkowsky",
     "linkedin_slug": null,
-    "score": 74.4,
+    "score": 67.37288135593224,
     "interval_80": [
-      68.4,
-      80.2
+      49.55570688332463,
+      83.7749431205888
     ],
-    "confidence": "high",
-    "n_resolved": 79,
+    "confidence": "low",
+    "n_resolved": 78,
     "n_total_claims": 2016,
     "sub_scores": {
       "factual": {
-        "score": 76.0,
+        "score": 67.50000000000003,
         "interval_80": [
-          69.6,
-          82.1
+          49.05913177286196,
+          84.39970957908923
         ],
-        "n_resolved": 71,
-        "confidence": "high"
+        "n_resolved": 70,
+        "confidence": "low"
       },
       "prediction": {
-        "score": 60.4,
+        "score": 52.60416666666667,
         "interval_80": [
-          42.2,
-          77.8
+          24.29313032140271,
+          80.30875319375937
         ],
         "n_resolved": 8,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 67.37288135593224,
+        "range": [
+          49.55570688332463,
+          83.7749431205888
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 78,
+          "weighted_claims": 7.799999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 67.50000000000003,
+        "range": [
+          49.05913177286196,
+          84.39970957908923
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 70,
+          "weighted_claims": 6.999999999999991,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 52.60416666666667,
+        "range": [
+          24.29313032140271,
+          80.30875319375937
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 8,
+          "weighted_claims": 0.7999999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T223321Z_eliezer-yudkowsky",
@@ -13382,23 +14876,77 @@
     "avatar": "/avatars/steven-pinker.jpg",
     "x_handle": "sapinker",
     "linkedin_slug": null,
-    "score": 73.5,
+    "score": 67.80575539568353,
     "interval_80": [
-      67.9,
-      79.0
+      51.44074676670627,
+      82.95987525319491
     ],
-    "confidence": "high",
-    "n_resolved": 97,
+    "confidence": "low",
+    "n_resolved": 99,
     "n_total_claims": 879,
     "sub_scores": {
       "factual": {
-        "score": 73.5,
+        "score": 67.33576642335774,
         "interval_80": [
-          67.8,
-          79.0
+          50.80123116972718,
+          82.67240625451112
         ],
         "n_resolved": 97,
-        "confidence": "high"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 67.80575539568353,
+        "range": [
+          51.44074676670627,
+          82.95987525319491
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 99,
+          "weighted_claims": 9.89999999999998,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 67.33576642335774,
+        "range": [
+          50.80123116972718,
+          82.67240625451112
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 97,
+          "weighted_claims": 9.699999999999982,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261105T221414Z_steven-pinker",
@@ -14069,23 +15617,77 @@
     "avatar": "/avatars/nassim-taleb.jpg",
     "x_handle": "nntaleb",
     "linkedin_slug": null,
-    "score": 73.0,
+    "score": 66.79104477611945,
     "interval_80": [
-      67.2,
-      78.6
+      50.01584744975814,
+      82.37734623582867
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 94,
     "n_total_claims": 783,
     "sub_scores": {
       "factual": {
-        "score": 73.0,
+        "score": 66.79104477611945,
         "interval_80": [
-          67.1,
-          78.6
+          50.01584744975814,
+          82.37734623582867
         ],
         "n_resolved": 94,
-        "confidence": "high"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 66.79104477611945,
+        "range": [
+          50.01584744975814,
+          82.37734623582867
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 94,
+          "weighted_claims": 9.399999999999983,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 66.79104477611945,
+        "range": [
+          50.01584744975814,
+          82.37734623582867
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 94,
+          "weighted_claims": 9.399999999999983,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261105T221113Z_nassim-taleb",
@@ -14801,32 +16403,112 @@
     "avatar": "/avatars/michael-burry.jpg",
     "x_handle": "michaeljburry",
     "linkedin_slug": null,
-    "score": 72.7,
+    "score": 66.15044247787614,
     "interval_80": [
-      66.2,
-      78.8
+      47.81225579760938,
+      83.10783352453362
     ],
-    "confidence": "high",
-    "n_resolved": 72,
+    "confidence": "low",
+    "n_resolved": 73,
     "n_total_claims": 593,
     "sub_scores": {
       "factual": {
-        "score": 73.6,
+        "score": 65.5660377358491,
         "interval_80": [
-          66.7,
-          80.1
+          46.573695466486626,
+          83.12882659728875
         ],
         "n_resolved": 66,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 62.5,
+        "score": 52.71739130434782,
         "interval_80": [
-          42.7,
-          81.1
+          23.84076406165633,
+          80.92723812926181
         ],
         "n_resolved": 6,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 66.15044247787614,
+        "range": [
+          47.81225579760938,
+          83.10783352453362
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 73,
+          "weighted_claims": 7.29999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 65.5660377358491,
+        "range": [
+          46.573695466486626,
+          83.12882659728875
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 66,
+          "weighted_claims": 6.5999999999999925,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 52.71739130434782,
+        "range": [
+          23.84076406165633,
+          80.92723812926181
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 6,
+          "weighted_claims": 0.6,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T212802Z_michael-burry_c2",
@@ -15567,23 +17249,77 @@
     "avatar": "/avatars/jensen-huang.jpg",
     "x_handle": null,
     "linkedin_slug": "jenhsunhuang",
-    "score": 72.4,
+    "score": 67.00680272108849,
     "interval_80": [
-      66.8,
-      77.9
+      51.01467509646267,
+      81.91075264539964
     ],
-    "confidence": "high",
-    "n_resolved": 101,
+    "confidence": "low",
+    "n_resolved": 107,
     "n_total_claims": 688,
     "sub_scores": {
       "factual": {
-        "score": 72.4,
+        "score": 66.66666666666673,
         "interval_80": [
-          66.7,
-          77.9
+          50.30277473769246,
+          81.91445617101762
         ],
         "n_resolved": 101,
-        "confidence": "high"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 67.00680272108849,
+        "range": [
+          51.01467509646267,
+          81.91075264539964
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 107,
+          "weighted_claims": 10.699999999999978,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 66.66666666666673,
+        "range": [
+          50.30277473769246,
+          81.91445617101762
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 101,
+          "weighted_claims": 10.09999999999998,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261029T170110Z_jensen-huang_c1",
@@ -16254,32 +17990,112 @@
     "avatar": "/avatars/dario-amodei.jpg",
     "x_handle": "DarioAmodei",
     "linkedin_slug": "dario-amodei-3934934",
-    "score": 72.0,
+    "score": 67.09558823529416,
     "interval_80": [
-      66.3,
-      77.5
+      50.47532101421732,
+      82.52497785399912
     ],
-    "confidence": "high",
-    "n_resolved": 93,
+    "confidence": "low",
+    "n_resolved": 96,
     "n_total_claims": 1335,
     "sub_scores": {
       "factual": {
-        "score": 75.6,
+        "score": 67.82608695652178,
         "interval_80": [
-          69.4,
-          81.6
+          49.82904884959393,
+          84.32918056241093
         ],
-        "n_resolved": 76,
-        "confidence": "high"
+        "n_resolved": 75,
+        "confidence": "low"
       },
       "prediction": {
-        "score": 56.0,
+        "score": 52.19298245614034,
         "interval_80": [
-          42.1,
-          69.6
+          26.07275281753467,
+          77.89867447092169
         ],
         "n_resolved": 17,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 67.09558823529416,
+        "range": [
+          50.47532101421732,
+          82.52497785399912
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 96,
+          "weighted_claims": 9.599999999999982,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 67.82608695652178,
+        "range": [
+          49.82904884959393,
+          84.32918056241093
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 75,
+          "weighted_claims": 7.499999999999989,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 52.19298245614034,
+        "range": [
+          26.07275281753467,
+          77.89867447092169
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 17,
+          "weighted_claims": 1.7000000000000004,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T201833Z_dario-amodei",
@@ -16985,23 +18801,77 @@
     "avatar": "/avatars/peter-thiel.jpg",
     "x_handle": "peterthiel",
     "linkedin_slug": null,
-    "score": 71.2,
+    "score": 63.15789473684215,
     "interval_80": [
-      63.5,
-      78.5
+      42.888599535957546,
+      82.05925744081185
     ],
-    "confidence": "medium",
+    "confidence": "low",
     "n_resolved": 55,
     "n_total_claims": 673,
     "sub_scores": {
       "factual": {
-        "score": 71.2,
+        "score": 63.15789473684215,
         "interval_80": [
-          63.5,
-          78.5
+          42.888599535957546,
+          82.05925744081185
         ],
         "n_resolved": 55,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 63.15789473684215,
+        "range": [
+          42.888599535957546,
+          82.05925744081185
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 55,
+          "weighted_claims": 5.4999999999999964,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 63.15789473684215,
+        "range": [
+          42.888599535957546,
+          82.05925744081185
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 55,
+          "weighted_claims": 5.4999999999999964,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261030T001847Z_peter-thiel",
@@ -17732,32 +19602,112 @@
     "avatar": "/avatars/balaji-srinivasan.jpg",
     "x_handle": "balajis",
     "linkedin_slug": "balajisrinivasan",
-    "score": 70.6,
+    "score": 65.00000000000004,
     "interval_80": [
-      64.2,
-      76.7
+      47.09900769951167,
+      81.70106426869052
     ],
-    "confidence": "high",
-    "n_resolved": 79,
+    "confidence": "low",
+    "n_resolved": 80,
     "n_total_claims": 1569,
     "sub_scores": {
       "factual": {
-        "score": 71.9,
+        "score": 64.00000000000003,
         "interval_80": [
-          64.6,
-          78.9
+          44.30589376541222,
+          82.32085503712105
         ],
         "n_resolved": 60,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 66.3,
+        "score": 56.35593220338983,
         "interval_80": [
-          53.5,
-          78.5
+          30.496442754867648,
+          81.06342467820691
         ],
         "n_resolved": 19,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 65.00000000000004,
+        "range": [
+          47.09900769951167,
+          81.70106426869052
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 80,
+          "weighted_claims": 7.999999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 64.00000000000003,
+        "range": [
+          44.30589376541222,
+          82.32085503712105
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 60,
+          "weighted_claims": 5.999999999999995,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 56.35593220338983,
+        "range": [
+          30.496442754867648,
+          81.06342467820691
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 19,
+          "weighted_claims": 1.9000000000000006,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T211757Z_balaji-srinivasan",
@@ -18478,32 +20428,112 @@
     "avatar": "/avatars/vinod-khosla.jpg",
     "x_handle": "vkhosla",
     "linkedin_slug": "vinodkhosla",
-    "score": 69.8,
+    "score": 62.50000000000003,
     "interval_80": [
-      62.3,
-      77.1
+      41.858491315011236,
+      81.79356947305632
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 52,
     "n_total_claims": 567,
     "sub_scores": {
       "factual": {
-        "score": 72.3,
+        "score": 62.65060240963855,
         "interval_80": [
-          63.8,
-          80.4
+          40.94144465044482,
+          82.82536373082651
         ],
         "n_resolved": 43,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 57.7,
+        "score": 52.0408163265306,
         "interval_80": [
-          40.1,
-          74.7
+          24.042109007757066,
+          79.5760831459192
         ],
         "n_resolved": 9,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 62.50000000000003,
+        "range": [
+          41.858491315011236,
+          81.79356947305632
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 52,
+          "weighted_claims": 5.1999999999999975,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 62.65060240963855,
+        "range": [
+          40.94144465044482,
+          82.82536373082651
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 43,
+          "weighted_claims": 4.300000000000001,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 52.0408163265306,
+        "range": [
+          24.042109007757066,
+          79.5760831459192
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 9,
+          "weighted_claims": 0.8999999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T230120Z_vinod-khosla",
@@ -19274,41 +21304,147 @@
     "avatar": "/avatars/orsted.jpg",
     "x_handle": "Orsted",
     "linkedin_slug": "company/orsted",
-    "score": 69.6,
+    "score": 60.507246376811594,
     "interval_80": [
-      61.2,
-      77.6
+      36.603673233758514,
+      82.83062452094619
     ],
-    "confidence": "medium",
+    "confidence": "low",
     "n_resolved": 29,
     "n_total_claims": 227,
     "sub_scores": {
       "factual": {
-        "score": 83.8,
+        "score": 62.05357142857143,
         "interval_80": [
-          72.8,
-          93.2
+          35.68097628797049,
+          86.10576849433016
         ],
         "n_resolved": 16,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 45.5,
+        "score": 48.93617021276595,
         "interval_80": [
-          26.7,
-          64.6
+          20.748938473159637,
+          77.37766882653136
         ],
         "n_resolved": 7,
         "confidence": "low"
       },
       "promise": {
-        "score": 60.0,
+        "score": 52.173913043478265,
         "interval_80": [
-          40.1,
-          79.0
+          23.344667489627213,
+          80.469692380179
         ],
         "n_resolved": 6,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 60.507246376811594,
+        "range": [
+          36.603673233758514,
+          82.83062452094619
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 29,
+          "weighted_claims": 2.9000000000000012,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 62.05357142857143,
+        "range": [
+          35.68097628797049,
+          86.10576849433016
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 16,
+          "weighted_claims": 1.6000000000000003,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 48.93617021276595,
+        "range": [
+          20.748938473159637,
+          77.37766882653136
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 7,
+          "weighted_claims": 0.7,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 52.173913043478265,
+        "range": [
+          23.344667489627213,
+          80.469692380179
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 6,
+          "weighted_claims": 0.6,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261010T035849Z_rsted",
@@ -19909,32 +22045,112 @@
     "avatar": "/avatars/marc-andreessen.jpg",
     "x_handle": "pmarca",
     "linkedin_slug": "pmarca",
-    "score": 66.4,
+    "score": 62.58620689655181,
     "interval_80": [
-      60.6,
-      72.0
+      46.13080236269812,
+      78.22364014431011
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 105,
     "n_total_claims": 1009,
     "sub_scores": {
       "factual": {
-        "score": 67.1,
+        "score": 62.50000000000008,
         "interval_80": [
-          60.9,
-          73.1
+          45.37832900729698,
+          78.73598670599917
         ],
         "n_resolved": 94,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 60.0,
+        "score": 52.94117647058824,
         "interval_80": [
-          43.7,
-          75.7
+          25.384938395542335,
+          79.86141285637187
         ],
         "n_resolved": 11,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 62.58620689655181,
+        "range": [
+          46.13080236269812,
+          78.22364014431011
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 105,
+          "weighted_claims": 10.499999999999979,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 62.50000000000008,
+        "range": [
+          45.37832900729698,
+          78.73598670599917
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 94,
+          "weighted_claims": 9.399999999999983,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 52.94117647058824,
+        "range": [
+          25.384938395542335,
+          79.86141285637187
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 11,
+          "weighted_claims": 1.0999999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T205500Z_marc-andreessen",
@@ -20610,32 +22826,112 @@
     "avatar": null,
     "x_handle": null,
     "linkedin_slug": null,
-    "score": 65.2,
+    "score": 60.840707964601826,
     "interval_80": [
-      58.6,
-      71.8
+      42.106556452509345,
+      78.64708533840866
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 73,
     "n_total_claims": 1004,
     "sub_scores": {
       "factual": {
-        "score": 71.7,
+        "score": 62.19512195121951,
         "interval_80": [
-          63.1,
-          80.0
+          40.324478998397026,
+          82.56566390167193
         ],
         "n_resolved": 42,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 56.4,
+        "score": 53.16901408450704,
         "interval_80": [
-          45.7,
-          67.0
+          29.570638494389634,
+          76.30584575654805
         ],
         "n_resolved": 31,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 60.840707964601826,
+        "range": [
+          42.106556452509345,
+          78.64708533840866
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 73,
+          "weighted_claims": 7.29999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 62.19512195121951,
+        "range": [
+          40.324478998397026,
+          82.56566390167193
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 42,
+          "weighted_claims": 4.200000000000001,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 53.16901408450704,
+        "range": [
+          29.570638494389634,
+          76.30584575654805
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 31,
+          "weighted_claims": 3.1000000000000014,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261105T220706Z_jeremy-grantham",
@@ -21396,32 +23692,112 @@
     "avatar": "/avatars/ray-kurzweil.jpg",
     "x_handle": null,
     "linkedin_slug": null,
-    "score": 64.9,
+    "score": 60.16949152542378,
     "interval_80": [
-      58.3,
-      71.3
+      41.802129183122254,
+      77.70739528908034
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 78,
     "n_total_claims": 894,
     "sub_scores": {
       "factual": {
-        "score": 67.8,
+        "score": 61.926605504587194,
         "interval_80": [
-          60.7,
-          74.7
+          42.914641162745745,
+          79.87612220928884
         ],
         "n_resolved": 69,
-        "confidence": "high"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 42.3,
+        "score": 47.95918367346938,
         "interval_80": [
-          25.3,
-          59.9
+          20.423916854080808,
+          75.95789099224294
         ],
         "n_resolved": 9,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 60.16949152542378,
+        "range": [
+          41.802129183122254,
+          77.70739528908034
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 78,
+          "weighted_claims": 7.799999999999988,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 61.926605504587194,
+        "range": [
+          42.914641162745745,
+          79.87612220928884
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 69,
+          "weighted_claims": 6.8999999999999915,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 47.95918367346938,
+        "range": [
+          20.423916854080808,
+          75.95789099224294
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 9,
+          "weighted_claims": 0.8999999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261105T221810Z_ray-kurzweil",
@@ -22132,32 +24508,112 @@
     "avatar": "/avatars/nouriel-roubini.jpg",
     "x_handle": "Nouriel",
     "linkedin_slug": "nourielroubini",
-    "score": 63.3,
+    "score": 58.72641509433967,
     "interval_80": [
-      56.4,
-      70.0
+      39.30361309413268,
+      77.34678792297103
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 66,
     "n_total_claims": 294,
     "sub_scores": {
       "factual": {
-        "score": 72.1,
+        "score": 63.06818181818184,
         "interval_80": [
-          64.0,
-          79.9
+          42.0081315212756,
+          82.6460504034604
         ],
         "n_resolved": 48,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 39.8,
+        "score": 46.120689655172406,
         "interval_80": [
-          26.7,
-          53.2
+          20.837478982693476,
+          72.12190607248014
         ],
         "n_resolved": 18,
-        "confidence": "medium"
+        "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 58.72641509433967,
+        "range": [
+          39.30361309413268,
+          77.34678792297103
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 66,
+          "weighted_claims": 6.5999999999999925,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 63.06818181818184,
+        "range": [
+          42.0081315212756,
+          82.6460504034604
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 48,
+          "weighted_claims": 4.799999999999999,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 46.120689655172406,
+        "range": [
+          20.837478982693476,
+          72.12190607248014
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 18,
+          "weighted_claims": 1.8000000000000005,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T214521Z_nouriel-roubini",
@@ -22873,50 +25329,182 @@
     "avatar": "/avatars/elon-musk.jpg",
     "x_handle": "elonmusk",
     "linkedin_slug": null,
-    "score": 57.6,
+    "score": 55.78358208955228,
     "interval_80": [
-      51.8,
-      63.4
+      38.4269133614769,
+      72.73021160525983
     ],
-    "confidence": "high",
+    "confidence": "low",
     "n_resolved": 94,
     "n_total_claims": 1276,
     "sub_scores": {
       "factual": {
-        "score": 70.5,
+        "score": 60.66666666666666,
         "interval_80": [
-          61.0,
-          79.6
+          37.72557588952709,
+          82.15245265439654
         ],
         "n_resolved": 35,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "prediction": {
-        "score": 46.0,
+        "score": 48.36065573770492,
         "interval_80": [
-          33.4,
-          58.8
+          23.37664586230142,
+          73.6303877992676
         ],
         "n_resolved": 21,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "promise": {
-        "score": 53.4,
+        "score": 51.71232876712328,
         "interval_80": [
-          42.9,
-          63.8
+          28.48869484008338,
+          74.69452754280053
         ],
         "n_resolved": 33,
-        "confidence": "medium"
+        "confidence": "low"
       },
       "guidance": {
-        "score": 44.4,
+        "score": 48.88888888888889,
         "interval_80": [
-          24.0,
-          65.5
+          20.159179985370525,
+          77.89877957305295
         ],
         "n_resolved": 5,
         "confidence": "low"
+      }
+    },
+    "score_ranges": {
+      "overall": {
+        "midpoint": 55.78358208955228,
+        "range": [
+          38.4269133614769,
+          72.73021160525983
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 94,
+          "weighted_claims": 9.399999999999983,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "factual": {
+        "midpoint": 60.66666666666666,
+        "range": [
+          37.72557588952709,
+          82.15245265439654
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 35,
+          "weighted_claims": 3.5000000000000018,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "prediction": {
+        "midpoint": 48.36065573770492,
+        "range": [
+          23.37664586230142,
+          73.6303877992676
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 21,
+          "weighted_claims": 2.1000000000000005,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "promise": {
+        "midpoint": 51.71232876712328,
+        "range": [
+          28.48869484008338,
+          74.69452754280053
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 33,
+          "weighted_claims": 3.3000000000000016,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
+      },
+      "guidance": {
+        "midpoint": 48.88888888888889,
+        "range": [
+          20.159179985370525,
+          77.89877957305295
+        ],
+        "confidence": "low",
+        "inputs": {
+          "n_resolved": 5,
+          "weighted_claims": 0.5,
+          "verdicts_per_claim": {
+            "min": 1,
+            "median": 1,
+            "max": 1
+          },
+          "model_families": {
+            "distinct": [],
+            "per_claim": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "spot_checks_passed": 0
+        }
       }
     },
     "report_id": "rep_20261104T203632Z_elon-musk",
