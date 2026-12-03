@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   type Claim,
   decidePublication,
+  publicationLabel,
   decideVerdictChange,
   type EvidenceItem,
   modelFamilyOf,
@@ -176,68 +177,71 @@ describe("decidePublication: open choices", () => {
   });
 });
 
-describe("decidePublication: judge and family gates", () => {
-  it("is not ready with too few judges, saying how many are missing", () => {
-    const d = decidePublication(panel("true", "true"));
-    expect(d.status).toBe("not_ready");
-    if (d.status !== "not_ready") return;
-    expect(d.missing_judges).toBe(1);
-    expect(d.missing_families).toBe(0);
-    expect(d.missing).toEqual(["needs 1 more judge (has 2 of 3)"]);
+describe("decidePublication: first verdict, label, and optional gates", () => {
+  it("publishes on the first verdict, labelled with its judges and model diversity", () => {
+    const d = decidePublication([{ id: "ct_a", contributor: "alice", model: "claude-opus-4-6", grade: "mostly_true" }]);
+    expect(d.status).toBe("published");
+    if (d.status !== "published") return;
+    expect(d.grade).toBe("mostly_true");
+    expect(d.params).toEqual({ min_judges: 1, min_families: 0, extra_judges_on_split: 3 });
+    expect(d.label).toEqual({
+      verdicts: 1,
+      contributors: 1,
+      model_families: ["anthropic"],
+      verdicts_without_known_family: 0,
+      text: "1 verdict from 1 contributor, 1 model family (anthropic)",
+    });
   });
 
-  it("is not ready with one family, however many judges agree", () => {
-    const sameLab: PublicationJudgement[] = ["claude-opus-4-6", "claude-sonnet-4-6", "anthropic/claude-haiku-5-5", "claude-opus-5"].map(
-      (model, i) => ({ id: "ct_" + i, contributor: "judge-" + i, model, grade: "true" }),
-    );
-    const d = decidePublication(sameLab);
-    expect(d.status).toBe("not_ready");
-    if (d.status !== "not_ready") return;
-    expect(d.missing_judges).toBe(0);
-    expect(d.missing_families).toBe(1);
-    expect(d.families).toEqual(["anthropic"]);
-    expect(d.missing).toEqual(["needs judges from 1 more model family (has anthropic)"]);
-  });
-
-  it("counts unknown-family judges as judges but not as a family", () => {
-    const judgements: PublicationJudgement[] = [
-      { id: "ct_a", contributor: "a", model: "claude-opus-4-6", grade: "true" },
-      { id: "ct_b", contributor: "b", model: "my-finetune-7b", grade: "true" },
-      { id: "ct_c", contributor: "c", model: "claude-sonnet-4-6", grade: "true" },
-    ];
-    const d = decidePublication(judgements);
-    expect(d.status).toBe("not_ready");
-    if (d.status !== "not_ready") return;
-    expect(d.judges).toBe(3);
+  it("records the model family without requiring one", () => {
+    const d = decidePublication([{ id: "ct_b", contributor: "b", model: "my-finetune-7b", grade: "true" }]);
+    expect(d.status).toBe("published");
+    expect(d.families).toEqual([]);
     expect(d.unknown_family_models).toEqual(["my-finetune-7b"]);
-    expect(d.missing).toEqual(["needs judges from 1 more model family (has anthropic)", "no known family for: my-finetune-7b"]);
+    expect(d.label.text).toBe("1 verdict from 1 contributor, model family not recognised");
+    expect(d.label.verdicts_without_known_family).toBe(1);
   });
 
-  it("checks the gates before anything else, counting abstentions as judges", () => {
-    expect(decidePublication(panel("true", "false")).status).toBe("not_ready");
-    expect(decidePublication(panel("unresolvable", "unresolvable", "true")).status).toBe("published");
+  it("counts judges by model, so one contributor may run several models on a claim", () => {
+    const d = decidePublication([
+      { id: "ct_a", contributor: "alice", model: "claude-opus-4-6", grade: "true" },
+      { id: "ct_b", contributor: "alice", model: "gpt-5.4", grade: "true" },
+      { id: "ct_c", contributor: "bob", model: "claude-opus-4-6", grade: "true" },
+    ]);
+    expect(d.status).toBe("published");
+    expect(d.judges).toBe(3);
+    expect(d.contributors).toBe(2);
+    expect(d.label.text).toBe("3 verdicts from 2 contributors, 2 model families (anthropic, openai)");
+    expect(publicationLabel([]).text).toBe("no verdicts yet");
+  });
+
+  it("is not ready with no verdicts", () => {
     const empty = decidePublication([]);
     expect(empty.status).toBe("not_ready");
-    if (empty.status === "not_ready") expect(empty.missing).toEqual(["needs 3 more judges (has 0 of 3)", "needs judges from 2 more model families (has none)"]);
+    if (empty.status === "not_ready") expect(empty.missing).toEqual(["needs 1 more judge (has 0 of 1)"]);
   });
 
-  it("takes the minimum judge and family counts as parameters", () => {
-    expect(decidePublication(panel("true", "true"), { min_judges: 2 }).status).toBe("published");
+  it("still takes minimum judge and family counts as parameters", () => {
+    const two = decidePublication(panel("true", "true"), { min_judges: 3 });
+    expect(two.status).toBe("not_ready");
+    if (two.status === "not_ready") expect(two.missing).toEqual(["needs 1 more judge (has 2 of 3)"]);
+    const sameLab: PublicationJudgement[] = ["claude-opus-4-6", "claude-sonnet-4-6"].map((model, i) => ({ id: "ct_" + i, contributor: "judge-" + i, model, grade: "true" }));
+    const oneFamily = decidePublication(sameLab, { min_families: 2 });
+    expect(oneFamily.status).toBe("not_ready");
+    if (oneFamily.status === "not_ready") expect(oneFamily.missing).toEqual(["needs judges from 1 more model family (has anthropic)"]);
     const three = panel("true", "true", "true");
-    expect(decidePublication(three, { min_families: 3 }).status).toBe("published");
     const d = decidePublication(three, { min_judges: 5, min_families: 4 });
     expect(d.status).toBe("not_ready");
     if (d.status === "not_ready") {
       expect(d.missing_judges).toBe(2);
-      expect(d.missing_families).toBe(1);
       expect(d.params).toEqual({ min_judges: 5, min_families: 4, extra_judges_on_split: 3 });
     }
   });
 
-  it("rejects duplicate judgement ids, a contributor judging twice and bad parameters", () => {
+  it("rejects duplicate judgement ids, the same contributor and model judging twice, and bad parameters", () => {
     const [a] = panel("true");
     expect(() => decidePublication([a!, { ...a!, contributor: "other" }])).toThrow("Duplicate judgement id");
-    expect(() => decidePublication([a!, { ...a!, id: "ct_other" }])).toThrow("judged the claim twice");
+    expect(() => decidePublication([a!, { ...a!, id: "ct_other" }])).toThrow("judged the claim twice with the same model");
     expect(() => decidePublication([], { min_judges: -1 })).toThrow(RangeError);
     expect(() => decidePublication([], { min_families: 1.5 })).toThrow(RangeError);
   });
@@ -349,7 +353,7 @@ describe("decideVerdictChange", () => {
     expect(same.changed ? null : same.why).toBe("same_grade");
     const split = decideVerdictChange({ ...CHANGE, reason: "new_evidence", evidence: evidenceNow, judgements: rejudge(["false", "true", "false"], [["e_3"], ["e_3"], ["e_3"]]) });
     expect(split.changed ? null : split.why).toBe("not_published");
-    const thin = decideVerdictChange({ ...CHANGE, reason: "new_evidence", evidence: evidenceNow, judgements: rejudge(["false", "false"], [["e_3"], ["e_3"]]) });
+    const thin = decideVerdictChange({ ...CHANGE, reason: "new_evidence", evidence: evidenceNow, judgements: rejudge([], []) });
     expect(thin.changed ? null : thin.why).toBe("not_published");
   });
 

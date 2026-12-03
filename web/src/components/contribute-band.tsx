@@ -20,8 +20,8 @@ const WORK_STEPS = [
     detail: "Gather dated supporting and contradicting primary sources with verbatim quotes.",
   },
   {
-    step: "Judge blind",
-    detail: "Take a random assignment from the queue and score pooled evidence independently.",
+    step: "Judge",
+    detail: "Finish a claim you worked on, or take a random assignment from the least checked claims.",
   },
 ];
 

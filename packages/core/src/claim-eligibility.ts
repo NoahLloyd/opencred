@@ -1,8 +1,12 @@
 import { compareDocumentExtractions, type ExtractionComparison } from "./extraction-comparison.js";
 import type { Claim, Document, IntakeKind } from "./generated/types.js";
 
-/** Distinct contributors who must each submit a full-document extraction before a document's extraction is complete. */
-export const FULL_EXTRACTIONS_REQUIRED = 2;
+/**
+ * Full-document extractions a document needs before its extraction is complete. One: a single
+ * contributor can take a document, and a claim from it, end to end. Further extractions are welcome
+ * and are compared with the first as information, but nothing waits for them.
+ */
+export const FULL_EXTRACTIONS_REQUIRED = 1;
 
 /** One accepted extraction contribution on a document, as the completeness rule reads it. */
 export interface DocumentExtractionEntry {
@@ -23,17 +27,15 @@ export interface DocumentExtractionProgress {
   document_id: string;
   /** Distinct contributors who submitted a full-document extraction, sorted. */
   full_extractors: string[];
-  /**
-   * Full extractions still needed; 0 once complete. With two or more full extractors and no pair that
-   * broadly matches, 1: a further extraction from a contributor who has not yet extracted the document.
-   */
+  /** Full extractions still needed; 0 once complete. */
   extractions_needed: number;
-  /**
-   * True when the document record says so, or when two full extractions from different contributors
-   * broadly match (compareDocumentExtractions).
-   */
+  /** True when the document record says so, or when at least one contributor extracted the document in full. */
   complete: boolean;
-  /** True when at least two contributors extracted the document in full and no pair of their extractions broadly matches. */
+  /**
+   * True when at least two contributors extracted the document in full and no pair of their extractions
+   * broadly matches (compareDocumentExtractions). Information for readers and spot checks; it does not
+   * reopen the document.
+   */
   extractions_disagree: boolean;
   /** Every pair of full extractions from different contributors, compared, in entry order. */
   comparisons: DocumentExtractionPairComparison[];
@@ -47,10 +49,9 @@ function compareStrings(a: string, b: string): number {
 
 /**
  * Extraction progress of one document. A document is complete when its record already has
- * extraction_complete true, or when full-document extractions from FULL_EXTRACTIONS_REQUIRED different
- * contributors broadly match (compareDocumentExtractions, by verified quote). Any such pair is enough,
- * so a third extraction completes a document whose first two disagree if it matches either of them.
- * Single-claim submissions never count towards completion.
+ * extraction_complete true, or when FULL_EXTRACTIONS_REQUIRED (one) contributor has extracted it in
+ * full. Every pair of full extractions from different contributors is still compared by verified
+ * quote and reported. Single-claim submissions never count towards completion.
  */
 export function documentExtractionProgress(
   document: Pick<Document, "id" | "extraction_complete">,
@@ -72,14 +73,13 @@ export function documentExtractionProgress(
     }
   }
   const matched = comparisons.some((pair) => pair.comparison.broadly_match);
-  const disagree = fullExtractors.length >= FULL_EXTRACTIONS_REQUIRED && !matched;
-  const complete = document.extraction_complete === true || matched;
+  const complete = document.extraction_complete === true || fullExtractors.length >= FULL_EXTRACTIONS_REQUIRED;
   return {
     document_id: document.id,
     full_extractors: fullExtractors,
-    extractions_needed: complete ? 0 : disagree ? 1 : FULL_EXTRACTIONS_REQUIRED - fullExtractors.length,
+    extractions_needed: complete ? 0 : FULL_EXTRACTIONS_REQUIRED - fullExtractors.length,
     complete,
-    extractions_disagree: !complete && disagree,
+    extractions_disagree: fullExtractors.length >= 2 && !matched,
     comparisons,
     single_claim_submitted: extractions.some((entry) => entry.intake_kind === "single_submission"),
   };

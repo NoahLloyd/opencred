@@ -4,6 +4,7 @@ import {
   extractClaimContext,
   verifiedExtractionQuotes,
   normalizeCandidateQuote,
+  publicationLabel,
   suggestSources,
   validateClaim,
   validateContribution,
@@ -20,7 +21,7 @@ import {
 import { ContributionVerifier, sha256Text, type ArchiveStore, type PageArchiver, type QuoteCheckTarget, type VerifierClock } from "@opencred/verifier";
 import { bearerToken, resolveContributor, type ContributorIdentity } from "./auth";
 import type { GitHubSignIn } from "./github-sign-in";
-import { checkContribution, StateVerifierRecords } from "./checks";
+import { checkContribution, StateVerifierRecords, workedOnClaim } from "./checks";
 import type { SeedRecords } from "./seed";
 import {
   awaitingReviewers,
@@ -29,6 +30,7 @@ import {
   evidenceIdFor,
   entersRecord,
   isPublished,
+  judgementsFor,
   loadState,
   provenanceFor,
   pooledEvidence,
@@ -517,7 +519,13 @@ export async function getClaimEvidence(context: ApiContext, claimId: string): Pr
       criteria: current ? { ...current.criteria, accepted: current.accepted } : null,
       publication:
         publication?.status === "published"
-          ? { status: "published", grade: publication.grade, shown_alongside: publication.shown_alongside, insufficient_evidence_note: publication.insufficient_evidence_note }
+          ? {
+              status: "published",
+              grade: publication.grade,
+              shown_alongside: publication.shown_alongside,
+              insufficient_evidence_note: publication.insufficient_evidence_note,
+              label: publication.label,
+            }
           : { status: "unpublished" },
       provenance: provenanceFor(state, claim, at),
       evidence: pool.map((item) => (item.figure_check?.note_hidden ? { ...item, note: null, note_hidden: true } : item)),
@@ -526,25 +534,50 @@ export async function getClaimEvidence(context: ApiContext, claimId: string): Pr
   };
 }
 
-function judgeable(state: ApiState, at: string, contributor: string | null): { claim_id: string; criteria_id: string }[] {
+/** A claim that can take a verdict now, with how well checked it already is. */
+interface JudgeableClaim {
+  claim_id: string;
+  criteria_id: string;
+  verdicts: number;
+  model_families: string[];
+  published: boolean;
+}
+
+/**
+ * Claims that can take a verdict: accepted criteria, due, and verified evidence in the pool. A
+ * published claim stays on the list, since it publishes on its first verdict and gains judges after.
+ * Least checked first: fewest verdicts, then fewest model families. With a contributor, the claims
+ * that contributor has already judged under the current criteria are left out.
+ */
+function judgeable(state: ApiState, at: string, contributor: string | null): JudgeableClaim[] {
   const today = at.slice(0, 10);
-  const own = contributor ? state.contributions.map((s) => s.contribution).filter((c) => c.contributor === contributor) : [];
-  const result: { claim_id: string; criteria_id: string }[] = [];
+  const own = contributor ? state.contributions.filter(entersRecord).map((s) => s.contribution).filter((c) => c.contributor === contributor) : [];
+  const result: JudgeableClaim[] = [];
   for (const claim of state.claims.values()) {
     const current = currentCriteria(state, claim.id, at);
     if (!current?.accepted || current.criteria.judge_at > today) continue;
-    if (pooledEvidence(state, claim.id, at).length === 0 || isPublished(state, claim.id, at)) continue;
-    // A contributor may judge a claim they extracted or researched; that is recorded as provenance and
-    // spot-checked more often. They judge a claim once under the same criteria.
+    if (pooledEvidence(state, claim.id, at).length === 0) continue;
     const alreadyJudged = own.some((c) => c.kind === "verdict" && c.payload.claim_id === claim.id && c.payload.criteria_id === current.criteria.id);
-    if (!alreadyJudged) result.push({ claim_id: claim.id, criteria_id: current.criteria.id });
+    if (alreadyJudged) continue;
+    const judgements = judgementsFor(state, claim.id, current.criteria.id);
+    const label = publicationLabel(judgements);
+    result.push({
+      claim_id: claim.id,
+      criteria_id: current.criteria.id,
+      verdicts: label.verdicts,
+      model_families: label.model_families,
+      published: isPublished(state, claim.id, at),
+    });
   }
-  return result.sort((a, b) => compareStrings(a.claim_id, b.claim_id));
+  return result.sort(
+    (a, b) => a.verdicts - b.verdicts || a.model_families.length - b.model_families.length || compareStrings(a.claim_id, b.claim_id),
+  );
 }
 
 /**
  * A contributor's judging assignment: their open one if they have one, otherwise a claim drawn at
- * random from those they may judge. Judges never pick claims, so they cannot target a verdict.
+ * random from the least checked claims they may judge (fewest verdicts, then fewest model
+ * families). Assigned judges never pick claims, so they cannot target a verdict.
  */
 async function assignmentFor(context: ApiContext, state: ApiState, contributor: string, identity: ContributorIdentity, at: string) {
   const open = judgeable(state, at, contributor);
@@ -554,7 +587,8 @@ async function assignmentFor(context: ApiContext, state: ApiState, contributor: 
     .sort((a, b) => compareStrings(b.assigned_at, a.assigned_at))[0];
   if (existing) return existing;
   if (open.length === 0) return null;
-  const pick = open[context.randomIndex(open.length)]!;
+  const least = open.filter((o) => o.verdicts === open[0]!.verdicts && o.model_families.length === open[0]!.model_families.length);
+  const pick = least[context.randomIndex(least.length)]!;
   const assignment: JudgingAssignment = {
     id: "as_" + at.replace(/[-:.]/g, "") + "_" + context.randomHex(4),
     contributor,
@@ -569,8 +603,9 @@ async function assignmentFor(context: ApiContext, state: ApiState, contributor: 
 
 /**
  * GET /api/work: open work, most needed first. Free choice for steps that add material (sources,
- * extractions, criteria, reviews, research); judging only through a random assignment, issued when
- * the request carries a contributor's key.
+ * extractions, criteria, reviews, research). Judging is by random assignment from the least checked
+ * claims, issued when the request carries a contributor's key; a contributor may also judge a claim
+ * they extracted, wrote criteria for or researched, which the response lists as own_claims.
  */
 export async function listOpenWork(context: ApiContext, request: Request, options: { contributor?: string | null; limit?: unknown }): Promise<ApiResult> {
   let judge: { contributor: string; identity: ContributorIdentity } | null = null;
@@ -647,6 +682,9 @@ export async function listOpenWork(context: ApiContext, request: Request, option
   needsResearch.sort((a, b) => a.evidence_items - b.evidence_items || compareStrings(a.claim_id, b.claim_id));
 
   const assignment = judge ? await assignmentFor(context, state, judge.contributor, judge.identity, at) : null;
+  const needsVerdicts = judgeable(state, at, null);
+  const ownContributions = judge ? state.contributions.map((s) => s.contribution).filter((c) => c.contributor === judge.contributor) : [];
+  const ownClaims = judge ? judgeable(state, at, judge.contributor).filter((o) => workedOnClaim(state, ownContributions, o.claim_id)) : [];
   return {
     status: 200,
     body: {
@@ -658,12 +696,14 @@ export async function listOpenWork(context: ApiContext, request: Request, option
       criteria_needing_review: section(needsReview),
       criteria_reviewer_slots: CRITERIA_REVIEWER_SLOTS,
       claims_needing_research: section(needsResearch),
+      claims_needing_verdicts: section(needsVerdicts),
       judging: {
-        claims_awaiting_judges: judgeable(state, at, null).length,
+        claims_awaiting_judges: needsVerdicts.filter((o) => o.verdicts === 0).length,
         assignment,
+        own_claims: ownClaims,
         how: judge
-          ? "Judge only the assigned claim: read GET /api/claims/{claim_id}/evidence, then submit a verdict contribution."
-          : "Judging is by random assignment: call GET /api/work with your key as Authorization: Bearer <key> to receive one.",
+          ? "Judge the assigned claim, or one of own_claims (claims you extracted, wrote criteria for or researched): read GET /api/claims/{claim_id}/evidence, then submit a verdict contribution. A claim publishes on its first verdict and stays open to more."
+          : "Judging is by random assignment from the least checked claims: call GET /api/work with your key as Authorization: Bearer <key> to receive one.",
       },
     },
   };

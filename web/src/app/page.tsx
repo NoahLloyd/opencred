@@ -170,7 +170,7 @@ export default function HomePage() {
             </h1>
             <p className="mt-4 max-w-[540px] text-[15.5px] leading-[1.52] text-[#8F95A0]">
               Track records built from verbatim quotes, primary sources, and
-              blind multi-model verdicts. Open data anyone can check or expand.
+              multi-model verdicts. Open data anyone can check or expand.
             </p>
           </div>
 

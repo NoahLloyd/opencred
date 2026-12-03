@@ -225,7 +225,7 @@ describe("POST /api/contributions", () => {
 });
 
 describe("single-claim rule", () => {
-  it("queues the document for two full extractions and holds the claim out of scores until then", async () => {
+  it("queues the document for one full extraction and holds the claim out of scores until then", async () => {
     const context = makeContext();
     const single = await submit(context, extraction("alice", "single_submission", [PROMISE]));
     expect(single.body.records.claims).toHaveLength(1);
@@ -235,7 +235,7 @@ describe("single-claim rule", () => {
     expect(claim.context).toContain("Thank you all for coming.");
 
     let queue = (await work(context)).documents_needing_extraction;
-    expect(queue.items[0]).toMatchObject({ document_id: "d_keynote", single_claim_submitted: true, extractions_needed: 2, archive_status: "archived" });
+    expect(queue.items[0]).toMatchObject({ document_id: "d_keynote", single_claim_submitted: true, extractions_needed: 1, archive_status: "archived" });
 
     const scores = async () => {
       const document = (await Bun.file(join(dir, "documents", "d_keynote.json")).json()) as Document;
@@ -245,12 +245,6 @@ describe("single-claim rule", () => {
 
     await submit(context, extraction("bob", "document_extraction", [PROMISE, "we will open 14 new markets"]));
     queue = (await work(context)).documents_needing_extraction;
-    expect(queue.items[0]).toMatchObject({ document_id: "d_keynote", full_extractors: ["bob"], extractions_needed: 1 });
-    expect((await scores()).incomplete_extraction_claim_ids).toEqual([claim.id]);
-
-    const third = await submit(context, extraction("carol", "document_extraction", [PROMISE, "we will open 14 new markets"]));
-    expect(third.body.records.claims).toEqual([]);
-    queue = (await work(context)).documents_needing_extraction;
     expect(queue.items.find((d: { document_id: string }) => d.document_id === "d_keynote")).toBeUndefined();
     const after = await scores();
     expect(after.incomplete_extraction_claim_ids).toEqual([]);
@@ -259,26 +253,14 @@ describe("single-claim rule", () => {
 });
 
 describe("extraction comparison", () => {
-  it("keeps a document open for a third extraction while two full extractions do not broadly match", async () => {
+  it("completes a document on its first full extraction and keeps it complete when a later one differs", async () => {
     const context = makeContext();
-    await submit(context, extraction("bob", "document_extraction", [PROMISE, "we will open 14 new markets"]));
-    await submit(context, extraction("carol", "document_extraction", [PROMISE]));
     const document = async () => (await Bun.file(join(dir, "documents", "d_keynote.json")).json()) as Document;
-    expect((await document()).extraction_complete).toBe(false);
-    let queue = (await work(context)).documents_needing_extraction;
-    expect(queue.items[0]).toMatchObject({
-      document_id: "d_keynote",
-      full_extractors: ["bob", "carol"],
-      extractions_needed: 1,
-      extractions_disagree: true,
-    });
-
-    await submit(context, extraction("dan", "document_extraction", ["we will open 14 new markets"]));
-    expect((await document()).extraction_complete).toBe(false);
-
-    await submit(context, extraction("erin", "document_extraction", [PROMISE, "open 14 new markets"]));
+    await submit(context, extraction("bob", "document_extraction", [PROMISE, "we will open 14 new markets"]));
     expect((await document()).extraction_complete).toBe(true);
-    queue = (await work(context)).documents_needing_extraction;
+    await submit(context, extraction("carol", "document_extraction", [PROMISE]));
+    expect((await document()).extraction_complete).toBe(true);
+    const queue = (await work(context)).documents_needing_extraction;
     expect(queue.items.find((d: { document_id: string }) => d.document_id === "d_keynote")).toBeUndefined();
   });
 });
@@ -424,37 +406,55 @@ describe("criteria, research, judging and verdict visibility", () => {
     expect(unassigned.body.contribution.check_results.status).toBe("failed");
     expect(unassigned.body.contribution.check_results.errors.join(" ")).toContain("was not assigned");
 
+    // Before any verdict the claim leads the list of claims needing verdicts.
+    expect((await work(context)).claims_needing_verdicts.items).toEqual([{ claim_id: claimId, criteria_id: criteriaId, verdicts: 0, model_families: [], published: false }]);
+    expect((await work(context, "frank")).judging.own_claims.map((c: any) => c.claim_id)).toEqual([claimId]);
+    expect((await work(context, "henry")).judging.own_claims).toEqual([]);
+
     const judges: [string, string, string][] = [
       ["frank", "claude-opus-5-5", "true"],
       ["henry", "gpt-5.4", "mostly_true"],
       ["ivan", "gemini-3-pro", "true"],
     ];
     for (const [index, [judge, model, grade]] of judges.entries()) {
-      const assignment = (await work(context, judge)).judging.assignment;
-      expect(assignment).toMatchObject({ contributor: judge, claim_id: claimId, criteria_id: criteriaId });
-      expect((await work(context, judge)).judging.assignment.id).toBe(assignment.id);
+      // Frank researched the claim, so he judges it without an assignment; the others are assigned it.
+      if (judge !== "frank") {
+        const assignment = (await work(context, judge)).judging.assignment;
+        expect(assignment).toMatchObject({ contributor: judge, claim_id: claimId, criteria_id: criteriaId });
+        expect((await work(context, judge)).judging.assignment.id).toBe(assignment.id);
+      }
       const submitted = await verdict(judge, model, grade);
       expect(submitted.body.contribution.check_results).toMatchObject({ status: "passed", judge_independent_of_claim: judge !== "frank" });
-      if (index === 0) expect(((await (await handleClaimEvidenceGet(context, claimId)).json()) as any).provenance.steps.verdict).toEqual([]);
+      expect(submitted.body.contribution.model_family).toBe(["anthropic", "openai", "google"][index]!);
 
-      const listed = await contributions(context, "?kind=verdict");
-      const shown = listed.contributions.filter((c: any) => c.contribution.check_results.status === "passed");
-      if (index < judges.length - 1) {
-        for (const view of shown) {
-          expect(view.contribution.payload.grade).toBeUndefined();
-          expect(view.contribution.payload.rationale).toBeUndefined();
-          expect(view.hidden).toContain("hidden");
-        }
-      } else {
-        expect(shown.map((v: any) => v.contribution.payload.grade).sort()).toEqual(["mostly_true", "true", "true"]);
+      if (index === 0) {
+        // The claim publishes on its first verdict, labelled with its judges and model diversity.
+        const first = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
+        expect(first.publication).toMatchObject({
+          status: "published",
+          grade: "true",
+          label: { verdicts: 1, contributors: 1, model_families: ["anthropic"], text: "1 verdict from 1 contributor, 1 model family (anthropic)" },
+        });
+        expect(first.provenance.steps.verdict).toEqual(["frank"]);
+        const listed = await contributions(context, "?kind=verdict");
+        const shown = listed.contributions.filter((c: any) => c.contribution.check_results.status === "passed");
+        expect(shown.map((v: any) => v.contribution.payload.grade)).toEqual(["true"]);
+        const again = await verdict("frank", "claude-opus-5-5", "true");
+        expect(again.body.contribution.check_results.errors.join(" ")).toContain("already judged");
       }
     }
 
     const published = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
     expect(published.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
+    expect(published.publication.label.text).toBe("3 verdicts from 3 contributors, 3 model families (anthropic, google, openai)");
     expect(published.provenance.steps.verdict).toEqual(["frank", "henry", "ivan"]);
     expect(published.provenance.multi_step_contributors).toEqual([{ contributor: "frank", steps: ["research", "verdict"] }]);
-    expect((await work(context, "judy")).judging).toMatchObject({ claims_awaiting_judges: 0, assignment: null });
+    // A published claim stays open to more verdicts, but no longer counts as awaiting its first.
+    const later = await work(context, "judy");
+    expect(later.judging).toMatchObject({ claims_awaiting_judges: 0, assignment: { contributor: "judy", claim_id: claimId } });
+    expect(later.claims_needing_verdicts.items).toEqual([
+      { claim_id: claimId, criteria_id: criteriaId, verdicts: 3, model_families: ["anthropic", "google", "openai"], published: true },
+    ]);
   });
 });
 
@@ -553,7 +553,7 @@ describe("auditor accounts", () => {
     expect(rerun.body.contribution.check_results.status).toBe("passed");
     expect(rerun.body.records).toEqual({ persons: [], documents: [], claims: [], evidence: [] });
     const queued = (await work(context)).documents_needing_extraction.items[0];
-    expect(queued).toMatchObject({ document_id: "d_keynote", full_extractors: [], extractions_needed: 2 });
+    expect(queued).toMatchObject({ document_id: "d_keynote", full_extractors: [], extractions_needed: 1 });
 
     const auditorWork = await (await handleWorkGet(new Request("http://localhost/api/work", { headers: { authorization: "Bearer auditor-secret" } }), context)).json();
     expect((auditorWork as any).judging.assignment).toBeNull();

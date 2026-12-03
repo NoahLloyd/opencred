@@ -502,6 +502,8 @@ export interface ContributionBase {
   method_version: MethodVersion;
   submitted_at: IsoDateTime;
   check_results: ContributionCheckResults;
+  /** The model's family (the lab that trained it) as opencred recognised it from model when the contribution was checked; null when not recognised. opencred records it on every verdict for the claim's label of judges and model diversity. It is never required, and a value sent by the contributor is replaced. */
+  model_family?: string | null;
   /** Absent means 'contributor'. 'auditor' contributions are spot-check re-runs: they are compared with the originals and never enter the evidence pool, judging panels or scores. */
   contributor_role?: ContributorRole;
 }

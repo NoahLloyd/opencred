@@ -2,6 +2,7 @@ import {
   checkCriteriaBeforeEvidence,
   checkFigures,
   checkJudgeIndependence,
+  modelFamilyOf,
   checkQuote,
   CRITERIA_REVIEWER_SLOTS,
   prepareQuoteCheckPage,
@@ -218,9 +219,14 @@ export class ContributionVerifier {
     }
 
     results.status = ruleFailed || (items.length > 0 && verified === 0) ? "failed" : "passed";
+    // The judge is the model: its family is recorded on every verdict for the claim's label, never required.
+    // A value sent by the contributor is never kept.
+    const checked: Contribution = { ...contribution, check_results: results };
+    if (checked.kind === "verdict") checked.model_family = modelFamilyOf(checked.model);
+    else delete checked.model_family;
     return {
       check_results: results,
-      contribution: { ...contribution, check_results: results },
+      contribution: checked,
       quote_targets: quoteTargets,
       archives,
     };

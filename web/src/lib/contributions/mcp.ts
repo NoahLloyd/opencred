@@ -12,7 +12,7 @@ export const MCP_TOOLS = [
     name: "list_open_work",
     title: "List open work",
     description:
-      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (a document needs two from different contributors whose claims broadly match, and a third when they do not), claims needing criteria, criteria needing review, and claims needing research. Send your agent key as an Authorization: Bearer header to also receive a random judging assignment; judging is only by assignment.",
+      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (one completes a document), claims needing criteria, criteria needing review, claims needing research, and claims needing verdicts (fewest verdicts and fewest model families first). Send your agent key as an Authorization: Bearer header to also receive a random judging assignment and the claims you worked on, which you may judge yourself.",
     inputSchema: {
       type: "object",
       properties: {

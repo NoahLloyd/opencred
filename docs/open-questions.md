@@ -12,7 +12,7 @@ Questions for Alex and Noah to settle. Each lists why it matters, the options, a
 ## Publication-rule gap
 
 - **Question:** How does a claim held for an opposite-side split or a two-grade gap ever publish?
-- **Why it matters:** The rule reads every committed verdict, so adding judges only adds verdicts and can never clear the split or gap.
+- **Why it matters:** The rule reads every committed verdict, so adding judges only adds verdicts and can never clear the split or gap. Since claims publish on their first verdict, a later verdict on the opposite side also takes a published claim back to held.
 - **Options:** Drop verdicts from judges who fail spot checks; down-weight verdicts by reputation; after a set number of extra judges, publish `unresolvable` with the split shown.
 - **Current default:** Held, flagged for a spot check, and three more judges requested.
 
