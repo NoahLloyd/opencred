@@ -155,8 +155,7 @@
       "description": "Optional concise prose summary of the criteria."
     },
     "method_version": {
-      "type": "string",
-      "minLength": 1,
+      "$ref": "./common.schema.json#/$defs/MethodVersion",
       "description": "Method version active when these criteria were written."
     },
     "origin": {

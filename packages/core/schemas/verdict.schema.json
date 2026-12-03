@@ -53,8 +53,7 @@
       "$ref": "./common.schema.json#/$defs/EvidenceBasis"
     },
     "method_version": {
-      "type": "string",
-      "minLength": 1,
+      "$ref": "./common.schema.json#/$defs/MethodVersion",
       "description": "Method version hash under which this verdict was produced."
     },
     "judged_at": {

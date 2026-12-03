@@ -23,6 +23,11 @@
       "pattern": "^[0-9a-f]{64}$",
       "description": "Lowercase 64-character hexadecimal SHA-256 digest."
     },
+    "MethodVersion": {
+      "type": "string",
+      "pattern": "^mv_[0-9a-f]{16}$",
+      "description": "Method version: 'mv_' plus the first 16 lowercase hex characters of the SHA-256 over the method-defining files (computeMethodVersion)."
+    },
     "HttpUrl": {
       "type": "string",
       "format": "uri",
@@ -475,6 +480,14 @@
         "other"
       ],
       "description": "Category of public source document for coverage reporting."
+    },
+    "DocumentArchiveStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "archived"
+      ],
+      "description": "Whether opencred has fetched and hashed its own copy of a document's text. 'pending' documents (such as imported records awaiting the archiver) have no text hash or archive link yet."
     },
     "EvidenceIndependence": {
       "type": "string",

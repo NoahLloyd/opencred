@@ -7,17 +7,13 @@
   "script": "packages/core/scripts/convert-etak.ts",
   "records": {
     "person": 33,
-    "document": 0,
+    "document": 328,
     "claim": 590,
     "criteria": 590,
     "evidence_item": 0,
     "verdict": 590
   },
   "not_mapped": {
-    "documents": {
-      "count": 328,
-      "reason": "Document requires text_sha256 of opencred's archived page text; Etak's export has no page text. Sources are listed in etak-unmapped.json under the document_id their claims already reference."
-    },
     "evidence_items": {
       "count": 2423,
       "reason": "EvidenceItem requires a verbatim quote, note, publisher and independence; Etak's export has only title, url and published date. Links are kept in etak-unmapped.json as research leads."
