@@ -1,4 +1,5 @@
 import {
+  CRITERIA_REVIEWER_SLOTS,
   documentExtractionProgress,
   extractClaimContext,
   verifiedExtractionQuotes,
@@ -22,6 +23,7 @@ import type { GitHubSignIn } from "./github-sign-in";
 import { checkContribution, StateVerifierRecords } from "./checks";
 import type { SeedRecords } from "./seed";
 import {
+  awaitingReviewers,
   claimIdFor,
   currentCriteria,
   evidenceIdFor,
@@ -622,7 +624,7 @@ export async function listOpenWork(context: ApiContext, request: Request, option
     }));
 
   const needsCriteria: { claim_id: string; person_id: string; proposition: string }[] = [];
-  const needsReview: { claim_id: string; criteria_id: string; submitted_at: string; reviews: Record<string, number> }[] = [];
+  const needsReview: { claim_id: string; criteria_id: string; submitted_at: string; reviews: Record<string, number>; awaiting_reviewers: string[] }[] = [];
   const needsResearch: { claim_id: string; criteria_id: string; evidence_items: number }[] = [];
   for (const claim of state.claims.values()) {
     if (claim.claim_type === "not_checkable") continue;
@@ -632,12 +634,17 @@ export async function listOpenWork(context: ApiContext, request: Request, option
     } else if (!current.accepted) {
       const reviews = { accept: 0, revise: 0, reject: 0 };
       for (const review of current.criteria.reviews) reviews[review.decision]++;
-      needsReview.push({ claim_id: claim.id, criteria_id: current.criteria.id, submitted_at: current.criteria.submitted_at, reviews });
+      needsReview.push({ claim_id: claim.id, criteria_id: current.criteria.id, submitted_at: current.criteria.submitted_at, reviews, awaiting_reviewers: awaitingReviewers(current.criteria, at) });
     } else if (!isPublished(state, claim.id, at)) {
       needsResearch.push({ claim_id: claim.id, criteria_id: current.criteria.id, evidence_items: pooledEvidence(state, claim.id, at).length });
     }
   }
-  needsReview.sort((a, b) => compareStrings(a.submitted_at, b.submitted_at) || compareStrings(a.claim_id, b.claim_id));
+  needsReview.sort(
+    (a, b) =>
+      Number(b.awaiting_reviewers.length > 0) - Number(a.awaiting_reviewers.length > 0) ||
+      compareStrings(a.submitted_at, b.submitted_at) ||
+      compareStrings(a.claim_id, b.claim_id),
+  );
   needsResearch.sort((a, b) => a.evidence_items - b.evidence_items || compareStrings(a.claim_id, b.claim_id));
 
   const assignment = judge ? await assignmentFor(context, state, judge.contributor, judge.identity, at) : null;
@@ -650,6 +657,7 @@ export async function listOpenWork(context: ApiContext, request: Request, option
       documents_needing_extraction: section(extraction),
       claims_needing_criteria: section(needsCriteria),
       criteria_needing_review: section(needsReview),
+      criteria_reviewer_slots: CRITERIA_REVIEWER_SLOTS,
       claims_needing_research: section(needsResearch),
       judging: {
         claims_awaiting_judges: judgeable(state, at, null).length,

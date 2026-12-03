@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { validateContributionPayload, type ValidationErrorDetail } from "@opencred/core";
+import { criteriaReviewerSlotFor, validateContributionPayload, type ValidationErrorDetail } from "@opencred/core";
 import { BUILT_IN_AGENTS, agentVersion, customAgent, detectAgents, extractJsonObject, runAgent, type AgentSpec } from "./agents.js";
 import { ApiError, DEFAULT_API_BASE_URL, OpencredApi, type FetchLike } from "./api.js";
 import { readStepPrompt, shippedMethodVersion } from "./assets.js";
@@ -121,6 +121,12 @@ async function pickTarget(values: Record<string, unknown>, identity: Identity, a
     picked = "judge";
   } else {
     const work = await api.work(Math.max(limit, Number(values.pick ?? 0)));
+    const slot = identity.method === "auditor_key" ? criteriaReviewerSlotFor(identity.handle) : null;
+    if (slot) {
+      // A reviewer slot reviews each criteria record once: show only those still waiting for it.
+      const waiting = work.criteria_needing_review.items.filter((item) => item.awaiting_reviewers?.includes(slot.id));
+      work.criteria_needing_review = { total: waiting.length, items: waiting };
+    }
     const menu = workMenu(work, values.step ? Number.MAX_SAFE_INTEGER : limit);
     if (typeof values.step === "string") {
       if (!isStepKind(values.step)) throw new CliError("unknown step " + values.step);
@@ -172,7 +178,9 @@ async function runCommand(values: Record<string, unknown>, identity: Identity, c
   }
   const taskDeps: TaskDeps = { api, baseUrl, today: (deps.now?.() ?? new Date()).toISOString().slice(0, 10), people };
   const task = await buildTask(target, taskDeps);
-  const prompt = await readStepPrompt(kind, deps.methodRoot);
+  const slot = kind === "criteria_review" && identity.method === "auditor_key" ? criteriaReviewerSlotFor(identity.handle) : null;
+  const prompt = await readStepPrompt(kind, deps.methodRoot, slot?.prompt);
+  if (slot) io.out("Reviewing as the reviewer slot \"" + slot.label + "\" with " + slot.prompt + ".");
   const text = prompt.trimEnd() + "\n\n" + JSON.stringify(task.task, null, 2) + "\n";
 
   io.out("");

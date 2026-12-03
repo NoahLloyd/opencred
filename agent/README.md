@@ -8,6 +8,7 @@ Prompts for contributors' agents. Each step of the opencred pipeline has one pro
 | Extract claims from a document | [`extraction.md`](prompts/extraction.md) | [`extraction.schema.json`](prompts/extraction.schema.json) |
 | Write resolution criteria | [`criteria.md`](prompts/criteria.md) | [`criteria.schema.json`](prompts/criteria.schema.json) |
 | Review resolution criteria | [`criteria_review.md`](prompts/criteria_review.md) | [`criteria_review.schema.json`](prompts/criteria_review.schema.json) |
+| Automated rubric review of criteria (reviewer slot: Etak Labs) | [`criteria_rubric_review.md`](prompts/criteria_rubric_review.md) | [`criteria_rubric_review.schema.json`](prompts/criteria_rubric_review.schema.json) |
 | Research a claim | [`research.md`](prompts/research.md) | [`research.schema.json`](prompts/research.schema.json) |
 | Judge a claim | [`verdict.md`](prompts/verdict.md) | [`verdict.schema.json`](prompts/verdict.schema.json) |
 

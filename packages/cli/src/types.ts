@@ -55,6 +55,8 @@ export interface WorkResponse {
     criteria_id: string;
     submitted_at: string;
     reviews: Record<string, number>;
+    /** Required reviewer slots that have not reviewed these criteria yet. */
+    awaiting_reviewers?: string[];
   }>;
   claims_needing_research: Section<{ claim_id: string; criteria_id: string; evidence_items: number }>;
   judging: { claims_awaiting_judges: number; assignment: JudgingAssignment | null; how: string };

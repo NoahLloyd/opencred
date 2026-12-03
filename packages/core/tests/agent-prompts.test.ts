@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import _Ajv2020 from "ajv/dist/2020.js";
 import _addFormats from "ajv-formats";
-import { ALL_SCHEMAS, CONTRIBUTION_KINDS, validateContribution } from "../src/index.js";
+import { ALL_SCHEMAS, CONTRIBUTION_KINDS, CRITERIA_REVIEWER_SLOTS, validateContribution } from "../src/index.js";
 
 const promptsDir = resolve(dirname(fileURLToPath(import.meta.url)), "../../../agent/prompts");
 
@@ -69,13 +69,27 @@ function asContribution(kind: string, payload: unknown): unknown {
 }
 
 describe("agent prompts", () => {
-  it("has exactly one prompt and one output schema per contribution kind", () => {
-    const expected = CONTRIBUTION_KINDS.flatMap((kind) => [`${kind}.md`, `${kind}.schema.json`]).sort();
+  const slotPrompts = CRITERIA_REVIEWER_SLOTS.map((slot) => slot.prompt.replace(/^agent\/prompts\//, "").replace(/\.md$/, ""));
+
+  it("has exactly one prompt and one output schema per contribution kind and per reviewer slot", () => {
+    const expected = [...CONTRIBUTION_KINDS, ...slotPrompts].flatMap((kind) => [`${kind}.md`, `${kind}.schema.json`]).sort();
     expect(readdirSync(promptsDir).sort()).toEqual(expected);
   });
 
+  it("gives each reviewer slot a published rubric whose output is a criteria review", () => {
+    for (const name of slotPrompts) {
+      const prompt = readPrompt(name);
+      expect(prompt).toContain("## Rubric");
+      for (const item of ["Manipulation", "Vagueness", "Slant", "When in doubt, accept"]) expect(prompt).toContain(item);
+      expect(readOutputSchema(name).$ref).toBe("https://opencred.org/schemas/contribution.schema.json#/$defs/CriteriaReviewContributionPayload");
+      const example = exampleOutput(prompt);
+      expect(ajv.compile(readOutputSchema(name))(example)).toBe(true);
+      expect(validateContribution(asContribution("criteria_review", example)).valid).toBe(true);
+    }
+  });
+
   it("shares one identical ground-rules section that treats page content as data", () => {
-    const sections = CONTRIBUTION_KINDS.map((kind) => groundRules(readPrompt(kind)));
+    const sections = [...CONTRIBUTION_KINDS, ...slotPrompts].map((kind) => groundRules(readPrompt(kind)));
     expect(sections[0]).toContain(UNTRUSTED_DATA_RULE);
     for (const section of sections) expect(section).toBe(sections[0]!);
   });

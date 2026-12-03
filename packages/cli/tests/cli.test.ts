@@ -94,7 +94,7 @@ interface Call {
   body: unknown;
 }
 
-function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "failed"; errors?: string[] } = {}) {
+function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "failed"; errors?: string[]; criteriaNeedingReview?: unknown[] } = {}) {
   const calls: Call[] = [];
   const fetch = async (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
     const method = init?.method ?? "GET";
@@ -108,7 +108,11 @@ function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "fail
       if (key?.startsWith("key-")) return json({ contributor: key.slice(4), role: "contributor", identity: { verified: true, method: "github" } });
       return json({ error: "That key is not valid" }, 401);
     }
-    if (parsed.pathname === "/api/work") return json(work(key ? (options.assignment ?? null) : null));
+    if (parsed.pathname === "/api/work") {
+      const open = work(key ? (options.assignment ?? null) : null);
+      const reviews = options.criteriaNeedingReview ?? [];
+      return json({ ...open, criteria_needing_review: { total: reviews.length, items: reviews } });
+    }
     if (parsed.pathname === "/api/claims/c_claim1") return json(claimContext);
     if (parsed.pathname === "/api/claims/c_claim1/evidence") return json(evidence);
     if (parsed.pathname === "/api/contributions" && method === "POST") {
@@ -427,6 +431,26 @@ describe("identity", () => {
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.headers.Authorization).toBe("Bearer key-dana");
     expect((post.body as Record<string, unknown>).contributor).toBe("dana");
+  });
+
+  it("runs a reviewer slot's published rubric prompt, only on criteria still waiting for that slot", async () => {
+    const item = (claim: string, awaiting: string[]) => ({ claim_id: claim, criteria_id: "cr_claim1", submitted_at: "2026-12-01T00:00:00Z", reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: awaiting });
+    const api = mockApi({ criteriaNeedingReview: [item("c_done", []), item("c_claim1", ["etak-labs"])] });
+    const h = harness([], api.fetch);
+    await signIn(h, "etak-labs", "secret-key");
+    const agent = fakeAgent(JSON.stringify({ claim_id: "c_claim1", criteria_id: "cr_claim1", decision: "accept", notes: "No rubric failure." }));
+    expect(await main(["run", "--api", API, "--model", "claude-haiku-5-5", "--step", "criteria_review", "--pick", "1", "--yes", ...agent.flags], h.deps)).toBe(0);
+    expect(agent.ran()!.input).toContain("# Automated rubric review of resolution criteria");
+    expect(h.text()).toContain("Etak Labs automated rubric review");
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.body).toMatchObject({ kind: "criteria_review", model: "claude-haiku-5-5", payload: { claim_id: "c_claim1", decision: "accept" } });
+    expect(await main(["run", "--api", API, "--model", "m", "--step", "criteria_review", "--pick", "2", "--yes", ...agent.flags], h.deps)).toBe(1);
+
+    const contributor = harness([], api.fetch);
+    await signIn(contributor);
+    const peer = fakeAgent(JSON.stringify(promptExample("criteria_review")));
+    expect(await main(["run", "--api", API, "--model", "m", "--step", "criteria_review", "--pick", "2", "--dry-run", ...peer.flags], contributor.deps)).toBe(0);
+    expect(peer.ran()!.input).toContain("# Review resolution criteria for a claim");
   });
 
   it("sends an auditor key as a bearer token", async () => {
