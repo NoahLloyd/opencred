@@ -2,9 +2,10 @@
 
 :root {
   --bg-ground: #08090a;
-  --bg-surface: #111215;
-  --bg-elevated: #16181d;
-  --border-hairline: rgba(255, 255, 255, 0.07);
+  --bg-panel: #0e0f12;
+  --bg-surface: #121317;
+  --bg-elevated: #181a20;
+  --border-hairline: rgba(255, 255, 255, 0.08);
   --border-subtle: rgba(255, 255, 255, 0.06);
   --ink-primary: #f7f8f8;
   --ink-secondary: #9ba1a6;
@@ -31,9 +32,9 @@ html {
 body {
   background-color: var(--bg-ground);
   background-image: radial-gradient(
-    55% 32% at 50% 0%,
-    rgba(255, 255, 255, 0.035),
-    transparent 70%
+    70% 420px at 50% 0%,
+    rgba(255, 255, 255, 0.042),
+    transparent 72%
   );
   background-repeat: no-repeat;
   color: var(--ink-primary);

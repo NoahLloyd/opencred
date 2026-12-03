@@ -34,10 +34,12 @@ export function StageMark({
         r="5.5"
         fill="none"
         stroke={color}
-        strokeWidth="1.5"
-        pathLength={isMedium ? 16 : undefined}
-        strokeDasharray={isMedium ? '1.15 0.85' : undefined}
-        strokeDashoffset={isMedium ? 0.5 : undefined}
+        strokeWidth={isMedium ? 1.35 : 1.5}
+        pathLength={isMedium ? 12 : undefined}
+        strokeDasharray={isMedium ? '1.8 1.2' : undefined}
+        strokeDashoffset={isMedium ? 0.9 : undefined}
+        strokeLinecap={isMedium ? 'round' : undefined}
+        strokeOpacity={isMedium ? 0.84 : undefined}
       />
       {share >= 0.995 ? (
         <circle
@@ -45,14 +47,14 @@ export function StageMark({
           cy="7"
           r="3.5"
           fill={color}
-          fillOpacity={isMedium ? 0.82 : undefined}
+          fillOpacity={isMedium ? 0.8 : undefined}
           stroke="none"
         />
       ) : share > 0.005 ? (
         <path
           d={pieWedgePath(share)}
           fill={color}
-          fillOpacity={isMedium ? 0.82 : undefined}
+          fillOpacity={isMedium ? 0.8 : undefined}
           stroke="none"
         />
       ) : null}

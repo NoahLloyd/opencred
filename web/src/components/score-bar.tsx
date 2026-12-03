@@ -33,23 +33,23 @@ export function ScoreBar({
   className = "",
 }: ScoreBarProps) {
   const clamped = Math.max(0, Math.min(100, score));
-  const filledCount = Math.round(clamped / 10);
+  const filledCount = Math.max(0, Math.min(10, Math.round(clamped / 10)));
   const fillClass = TONE_BG_CLASS[getScoreTone(clamped)];
   const config = SIZE_CONFIG[size];
   const isMedium = confidence === "medium";
 
   return (
     <div
-      className={`inline-flex items-center ${config.gap} ${
-        isMedium ? "opacity-65" : ""
-      } ${className}`}
+      className={`inline-flex items-center ${config.gap} ${className}`}
       aria-hidden="true"
     >
       {Array.from({ length: 10 }, (_, idx) => (
         <span
           key={idx}
           className={`${config.pill} ${
-            idx < filledCount ? fillClass : "bg-white/[0.11]"
+            idx < filledCount
+              ? `${fillClass} ${isMedium ? "opacity-[0.86]" : ""}`
+              : "bg-white/[0.11]"
           }`}
         />
       ))}

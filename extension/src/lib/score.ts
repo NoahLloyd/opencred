@@ -33,11 +33,13 @@ export function shouldShowInlineMark(subject: Pick<Subject, 'confidence'>): bool
 }
 
 export const COLORS = {
-  good: '#22C55E',
-  goodLightText: '#15803D',
-  neutralDark: '#D4D4D8',
+  goodDark: '#34D399',
+  goodLight: '#10B981',
+  goodLightText: '#047857',
+  neutralDark: '#E4E4E7',
   neutralLight: '#71717A',
-  low: '#F59E0B',
+  lowDark: '#F59E0B',
+  lowLight: '#D97706',
   lowLightText: '#B45309',
 } as const;
 
@@ -49,9 +51,9 @@ export const SUB_SCORE_ORDER: Array<{ key: SubScoreKey; label: string }> = [
 ];
 
 export function scoreColor(score: number, surface: SurfaceTheme = 'dark'): string {
-  if (score >= 75) return COLORS.good;
+  if (score >= 75) return surface === 'dark' ? COLORS.goodDark : COLORS.goodLight;
   if (score >= 65) return surface === 'dark' ? COLORS.neutralDark : COLORS.neutralLight;
-  return COLORS.low;
+  return surface === 'dark' ? COLORS.lowDark : COLORS.lowLight;
 }
 
 export function outcomeMeta(
@@ -59,42 +61,44 @@ export function outcomeMeta(
   surface: SurfaceTheme = 'dark',
 ): { label: string; dotColor: string; textColor: string } {
   const isLight = surface === 'light';
+  const goodDot = isLight ? COLORS.goodLight : COLORS.goodDark;
+  const lowDot = isLight ? COLORS.lowLight : COLORS.lowDark;
   switch (outcome) {
     case 'true':
       return {
         label: 'True',
-        dotColor: COLORS.good,
-        textColor: isLight ? COLORS.goodLightText : COLORS.good,
+        dotColor: goodDot,
+        textColor: isLight ? COLORS.goodLightText : COLORS.goodDark,
       };
     case 'mostly_true':
       return {
         label: 'Mostly true',
-        dotColor: COLORS.good,
-        textColor: isLight ? COLORS.goodLightText : COLORS.good,
+        dotColor: goodDot,
+        textColor: isLight ? COLORS.goodLightText : COLORS.goodDark,
       };
     case 'mixed':
       return {
         label: 'Mixed',
         dotColor: isLight ? COLORS.neutralLight : '#A1A1AF',
-        textColor: isLight ? '#475569' : '#A1A1AF',
+        textColor: isLight ? '#52525B' : '#A1A1AF',
       };
     case 'mostly_false':
       return {
         label: 'Mostly false',
-        dotColor: COLORS.low,
-        textColor: isLight ? COLORS.lowLightText : COLORS.low,
+        dotColor: lowDot,
+        textColor: isLight ? COLORS.lowLightText : COLORS.lowDark,
       };
     case 'false':
       return {
         label: 'False',
-        dotColor: COLORS.low,
-        textColor: isLight ? COLORS.lowLightText : COLORS.low,
+        dotColor: lowDot,
+        textColor: isLight ? COLORS.lowLightText : COLORS.lowDark,
       };
     default:
       return {
         label: 'Mixed',
         dotColor: isLight ? COLORS.neutralLight : '#A1A1AF',
-        textColor: isLight ? '#475569' : '#A1A1AF',
+        textColor: isLight ? '#52525B' : '#A1A1AF',
       };
   }
 }
@@ -140,11 +144,13 @@ export function createStageMarkSvg(
   ring.setAttribute('r', '5.5');
   ring.setAttribute('fill', 'none');
   ring.setAttribute('stroke', color);
-  ring.setAttribute('stroke-width', '1.5');
+  ring.setAttribute('stroke-width', isMedium ? '1.35' : '1.5');
   if (isMedium) {
-    ring.setAttribute('pathLength', '16');
-    ring.setAttribute('stroke-dasharray', '1.15 0.85');
-    ring.setAttribute('stroke-dashoffset', '0.5');
+    ring.setAttribute('pathLength', '12');
+    ring.setAttribute('stroke-dasharray', '1.8 1.2');
+    ring.setAttribute('stroke-dashoffset', '0.9');
+    ring.setAttribute('stroke-linecap', 'round');
+    ring.setAttribute('stroke-opacity', '0.84');
   }
   svg.appendChild(ring);
 
@@ -155,7 +161,7 @@ export function createStageMarkSvg(
     full.setAttribute('r', '3.5');
     full.setAttribute('fill', color);
     if (isMedium) {
-      full.setAttribute('fill-opacity', '0.82');
+      full.setAttribute('fill-opacity', '0.80');
     }
     full.setAttribute('stroke', 'none');
     svg.appendChild(full);
@@ -164,7 +170,7 @@ export function createStageMarkSvg(
     wedge.setAttribute('d', pieWedgePath(share));
     wedge.setAttribute('fill', color);
     if (isMedium) {
-      wedge.setAttribute('fill-opacity', '0.82');
+      wedge.setAttribute('fill-opacity', '0.80');
     }
     wedge.setAttribute('stroke', 'none');
     svg.appendChild(wedge);

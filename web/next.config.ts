@@ -15,6 +15,7 @@ const handleRedirects = subjects
   }));
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   async redirects() {

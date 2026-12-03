@@ -112,9 +112,12 @@ export function StageMark({
         r="5.5"
         fill="none"
         stroke={color}
-        strokeWidth="1.5"
-        strokeDasharray={isMedium || isLow ? "2.4 1.8" : undefined}
-        strokeOpacity={isLow ? 0.65 : isMedium ? 0.85 : 1}
+        strokeWidth={isMedium || isLow ? 1.35 : 1.5}
+        pathLength={isMedium || isLow ? 12 : undefined}
+        strokeDasharray={isMedium || isLow ? "1.8 1.2" : undefined}
+        strokeDashoffset={isMedium || isLow ? 0.9 : undefined}
+        strokeLinecap={isMedium || isLow ? "round" : undefined}
+        strokeOpacity={isLow ? 0.65 : isMedium ? 0.84 : 1}
       />
       {!isLow &&
         (share >= 0.995 ? (
@@ -123,13 +126,13 @@ export function StageMark({
             cy="7"
             r="3.5"
             fill={color}
-            fillOpacity={isMedium ? 0.78 : 1}
+            fillOpacity={isMedium ? 0.8 : 1}
           />
         ) : (
           <path
             d={pie(share)}
             fill={color}
-            fillOpacity={isMedium ? 0.78 : 1}
+            fillOpacity={isMedium ? 0.8 : 1}
           />
         ))}
     </svg>

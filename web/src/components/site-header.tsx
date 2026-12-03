@@ -4,75 +4,69 @@ import { StageMark } from "@/components/stage-mark";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 h-16 bg-[#08090A]/80 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-[1000px] items-center justify-between px-6 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-10">
-        <div className="flex items-center justify-self-start">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-[14.5px] font-medium tracking-[-0.02em] text-[#F7F8F8] transition-opacity hover:opacity-85"
-          >
-            <StageMark variant="brand" size={15} />
-            <span>opencred</span>
-          </Link>
-        </div>
-
-        <nav
-          aria-label="Primary"
-          className="hidden items-center gap-8 text-[13.5px] text-[#8A8F98] sm:flex"
+    <header className="sticky top-0 z-40 h-14 border-b border-white/[0.06] bg-[#08090A]/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-full max-w-[1120px] items-center justify-between px-6 sm:px-8">
+        {/* Left: Brand mark + lowercase wordmark locked strictly to page column */}
+        <Link
+          href="/"
+          className="inline-flex h-8 items-center gap-2 text-[14.5px] font-medium tracking-[-0.02em] text-[#F7F8F8] transition-opacity hover:opacity-85"
         >
-          <Link
-            href="/#index"
-            className="transition-colors hover:text-[#F7F8F8]"
-          >
-            Index
-          </Link>
-          <Link
-            href="/#live"
-            className="transition-colors hover:text-[#F7F8F8]"
-          >
-            Live
-          </Link>
-          <Link
-            href="/#extension"
-            className="transition-colors hover:text-[#F7F8F8]"
-          >
-            Extension
-          </Link>
-        </nav>
+          <StageMark variant="brand" size={16} />
+          <span>opencred</span>
+        </Link>
 
-        <div className="flex items-center justify-self-end">
+        {/* Right: Linear-exact unified navigation + divider + dark-elevated secondary CTA */}
+        <div className="flex items-center gap-1 sm:gap-1.5">
           <nav
-            aria-label="Mobile navigation"
-            className="flex items-center gap-4 text-[13px] text-[#8A8F98] sm:hidden"
+            aria-label="Primary"
+            className="hidden items-center gap-0.5 text-[13px] text-[#8F95A0] md:flex"
           >
             <Link
               href="/#index"
-              className="transition-colors hover:text-[#F7F8F8]"
+              className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:bg-white/[0.05] hover:text-[#F7F8F8]"
             >
               Index
             </Link>
             <Link
               href="/#live"
-              className="transition-colors hover:text-[#F7F8F8]"
+              className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:bg-white/[0.05] hover:text-[#F7F8F8]"
             >
               Live
             </Link>
             <Link
               href="/#extension"
-              className="transition-colors hover:text-[#F7F8F8]"
+              className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:bg-white/[0.05] hover:text-[#F7F8F8]"
             >
               Extension
             </Link>
+            <Link
+              href="/api/subjects"
+              className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:bg-white/[0.05] hover:text-[#F7F8F8]"
+            >
+              API
+            </Link>
           </nav>
+
+          <span
+            aria-hidden="true"
+            className="mx-2 hidden h-3.5 w-px bg-white/[0.14] md:block"
+          />
 
           <a
             href={REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="hidden text-[13.5px] text-[#8A8F98] transition-colors hover:text-[#F7F8F8] sm:inline-flex"
+            className="inline-flex h-8 items-center rounded-[6px] px-2.5 text-[13px] text-[#8F95A0] transition-colors hover:bg-white/[0.05] hover:text-[#F7F8F8]"
           >
             GitHub
           </a>
+
+          <Link
+            href="/#connect"
+            className="ml-1 inline-flex h-8 items-center rounded-[7px] border border-white/[0.12] bg-white/[0.08] px-3 text-[13px] font-medium leading-none text-[#F7F8F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:border-white/[0.18] hover:bg-white/[0.13]"
+          >
+            Connect agent
+          </Link>
         </div>
       </div>
     </header>

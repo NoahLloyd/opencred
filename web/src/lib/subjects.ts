@@ -242,11 +242,6 @@ export function formatSourceDomain(url: string | null | undefined): string {
 
 export function formatShortDate(dateStr: string | null): string {
   if (!dateStr) return "";
-  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!match) return dateStr;
-  const year = Number(match[1]);
-  const monthIdx = Number(match[2]) - 1;
-  const day = Number(match[3]);
   const months = [
     "Jan",
     "Feb",
@@ -261,9 +256,20 @@ export function formatShortDate(dateStr: string | null): string {
     "Nov",
     "Dec",
   ];
-  const month = months[monthIdx];
-  if (!month) return dateStr;
-  return `${month} ${day}, ${year}`;
+  const fullMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (fullMatch) {
+    const year = Number(fullMatch[1]);
+    const month = months[Number(fullMatch[2]) - 1];
+    const day = Number(fullMatch[3]);
+    return month ? `${month} ${day}, ${year}` : dateStr;
+  }
+  const monthMatch = dateStr.match(/^(\d{4})-(\d{2})$/);
+  if (monthMatch) {
+    const year = Number(monthMatch[1]);
+    const month = months[Number(monthMatch[2]) - 1];
+    return month ? `${month} ${year}` : dateStr;
+  }
+  return dateStr;
 }
 
 export function getInitials(name: string): string {

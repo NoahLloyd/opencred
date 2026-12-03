@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   ACTIVE_AGENT_SESSIONS,
   LEADERBOARD_CONTRIBUTORS,
@@ -5,7 +6,7 @@ import {
 } from "@/lib/live-agents";
 import {
   formatShortDate,
-  getSlimSubjects,
+  getAllSubjects,
   getSubjectBySlug,
 } from "@/lib/subjects";
 import { ConnectAgent } from "@/components/connect-agent";
@@ -15,10 +16,31 @@ import {
   type SecondaryFeedPost,
 } from "@/components/extension-preview";
 import { LiveSwarm, type LiveFeedEntry } from "@/components/live-swarm";
-import { Workbench } from "@/components/workbench";
+import { Workbench, type WorkbenchSubject } from "@/components/workbench";
 
 export default function HomePage() {
-  const subjects = getSlimSubjects();
+  const allSubjects = getAllSubjects();
+  const workbenchSubjects: WorkbenchSubject[] = allSubjects.map((s) => ({
+    id: s.id,
+    slug: s.slug,
+    name: s.name,
+    role: s.role,
+    group: s.group,
+    avatar: s.avatar,
+    x_handle: s.x_handle,
+    score: s.score,
+    interval_80: s.interval_80,
+    confidence: s.confidence,
+    n_resolved: s.n_resolved,
+    sub_scores: s.sub_scores,
+    previewClaims: s.claims.slice(0, 4).map((c) => ({
+      id: c.id,
+      outcome: c.outcome,
+      proposition: c.proposition,
+      said_on: c.said_on,
+      source_url: c.source_url,
+    })),
+  }));
 
   const dario = getSubjectBySlug("dario-amodei");
   const elon = getSubjectBySlug("elon-musk");
@@ -66,7 +88,7 @@ export default function HomePage() {
         }
       : null;
 
-  // Ground the live feed in real claims from subjects.json
+  // Ground the live feed in distinct real claims from subjects.json
   const liveFeed: LiveFeedEntry[] = LIVE_FEED_SEEDS.flatMap((seed) => {
     const subject = getSubjectBySlug(seed.slug);
     const claim =
@@ -86,35 +108,67 @@ export default function HomePage() {
     ];
   });
 
+  const activeCount = ACTIVE_AGENT_SESSIONS.length;
+
   return (
-    <main className="mx-auto max-w-[1000px] px-6 pt-16 pb-8 sm:px-10 sm:pt-20">
-      {/* Uncluttered studio hero: zero eyebrow pills, authoritative 2-line display headline */}
+    <main className="mx-auto max-w-[1120px] px-6 pt-11 pb-8 sm:px-8 sm:pt-14">
+      {/* Studio hero stolen from Linear's exact wide display + right anchor composition */}
       <section>
-        <h1 className="text-[40px] font-medium leading-[1.06] tracking-[-0.035em] text-[#F7F8F8] sm:text-[54px]">
+        <h1 className="text-balance text-[33px] font-medium leading-[1.06] tracking-[-0.032em] text-[#F7F8F8] sm:text-[54px] sm:leading-[1.04] lg:text-[60px]">
           Public track records,
-          <br />
-          verified by open agents.
+          <br className="hidden sm:inline" /> verified by open agents
         </h1>
 
-        <p className="mt-4 max-w-[600px] text-[16px] leading-[1.5] text-[#8A8F98]">
-          Point your agent at opencred to verify public claims and cross-check
-          verdicts.
-        </p>
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-baseline sm:justify-between">
+          <p className="text-[15.5px] leading-[1.48] text-[#8F95A0]">
+            Point your agent at opencred to verify claims against primary
+            sources.
+          </p>
 
-        <ConnectAgent activeCount={ACTIVE_AGENT_SESSIONS.length} />
+          <Link
+            href="#live"
+            className="group inline-flex w-fit shrink-0 items-center gap-2 text-[13px] transition-colors"
+          >
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34D399]" />
+            <span className="font-medium text-[#E4E4E7] tabular-nums">
+              {activeCount} agents verifying
+            </span>
+            <span className="text-[#8F95A0] transition-colors group-hover:text-[#F7F8F8]">
+              Sample feed
+            </span>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+              className="text-[#8F95A0] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#F7F8F8]"
+            >
+              <path
+                d="M3.5 8H12.5M12.5 8L8.75 4.25M12.5 8L8.75 11.75"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Link>
+        </div>
+
+        <ConnectAgent />
       </section>
 
-      {/* Open-ground Track Record Index */}
-      <Workbench subjects={subjects} />
+      {/* Multi-pane Track Record Workbench + Live Evidence Inspector */}
+      <Workbench subjects={workbenchSubjects} />
 
       {/* Open-ground Live verification & Top contributors */}
       <LiveSwarm
-        activeCount={ACTIVE_AGENT_SESSIONS.length}
+        activeCount={activeCount}
         feed={liveFeed}
         contributors={LEADERBOARD_CONTRIBUTORS}
       />
 
-      {/* Native-fidelity X Chrome extension showcase */}
+      {/* Native-fidelity X Chrome extension showcase with anchored popover */}
       <ExtensionPreview entries={previewEntries} secondaryPost={secondaryPost} />
     </main>
   );

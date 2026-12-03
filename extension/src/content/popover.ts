@@ -1,5 +1,6 @@
 import {
   createStageMarkSvg,
+  filledSegmentCount,
   formatClaimCount,
   formatScore,
   normalizeConfidence,
@@ -25,7 +26,7 @@ function createChevronSvg(): SVGSVGElement {
   svg.setAttribute('aria-hidden', 'true');
 
   const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', 'M4.5 2.5L8 6L4.5 9.5');
+  path.setAttribute('d', 'M6 2.5L9.5 6L6 9.5');
   path.setAttribute('stroke', 'currentColor');
   path.setAttribute('stroke-width', '1.5');
   path.setAttribute('stroke-linecap', 'round');
@@ -43,7 +44,7 @@ const POPOVER_STYLES = `
   left: 0;
   z-index: 2147483647;
   pointer-events: none;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -93,23 +94,25 @@ const POPOVER_STYLES = `
   pointer-events: auto;
   user-select: text;
   background: var(--oc-bg);
-  border: 1px solid var(--oc-border);
+  border: none;
   box-shadow: var(--oc-shadow);
   color: var(--oc-ink-primary);
 }
 
 .oc-card[data-theme="dark"] {
   --oc-bg: #111215;
-  --oc-border: rgba(255, 255, 255, 0.10);
   --oc-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 16px 40px rgba(0, 0, 0, 0.56),
-    0 4px 14px rgba(0, 0, 0, 0.36);
-  --oc-ink-primary: #F4F4F6;
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 20px 50px -12px rgba(0, 0, 0, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.40);
+  --oc-ink-primary: #F7F8F8;
   --oc-ink-body: #DCDCE4;
-  --oc-ink-secondary: #A1A1AF;
-  --oc-ink-muted: #858594;
-  --oc-track: rgba(255, 255, 255, 0.085);
+  --oc-ink-secondary: #9BA1A6;
+  --oc-ink-footer: #C8CCD4;
+  --oc-ink-muted: #7C828D;
+  --oc-track: rgba(255, 255, 255, 0.11);
+  --oc-range-span: rgba(255, 255, 255, 0.28);
   --oc-divider: rgba(255, 255, 255, 0.075);
   --oc-hover-bg: rgba(255, 255, 255, 0.05);
   --oc-focus-ring: rgba(255, 255, 255, 0.34);
@@ -117,41 +120,39 @@ const POPOVER_STYLES = `
 
 .oc-card[data-theme="light"] {
   --oc-bg: #FFFFFF;
-  --oc-border: rgba(15, 23, 42, 0.10);
   --oc-shadow:
-    0 12px 32px rgba(15, 23, 42, 0.12),
-    0 2px 6px rgba(15, 23, 42, 0.06);
-  --oc-ink-primary: #0F172A;
-  --oc-ink-body: #1E293B;
-  --oc-ink-secondary: #475569;
-  --oc-ink-muted: #64748B;
-  --oc-track: rgba(15, 23, 42, 0.08);
-  --oc-divider: rgba(15, 23, 42, 0.08);
-  --oc-hover-bg: rgba(15, 23, 42, 0.04);
-  --oc-focus-ring: rgba(15, 23, 42, 0.32);
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 10px 24px rgba(0, 0, 0, 0.08);
+  --oc-ink-primary: #18181B;
+  --oc-ink-body: #27272A;
+  --oc-ink-secondary: #52525B;
+  --oc-ink-footer: #3F3F46;
+  --oc-ink-muted: #71717A;
+  --oc-track: rgba(0, 0, 0, 0.12);
+  --oc-range-span: rgba(0, 0, 0, 0.24);
+  --oc-divider: rgba(0, 0, 0, 0.075);
+  --oc-hover-bg: rgba(0, 0, 0, 0.04);
+  --oc-focus-ring: rgba(24, 24, 27, 0.32);
 }
 
-.oc-top {
-  padding: 14px 16px;
+.oc-header-wrap {
+  padding: 14px 16px 0;
 }
 
-.oc-header {
+.oc-header-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-}
-
-.oc-identity {
-  min-width: 0;
-  flex: 1;
-  padding-top: 1px;
+  gap: 10px;
 }
 
 .oc-name {
-  font-size: 13.5px;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.015em;
   color: var(--oc-ink-primary);
   white-space: nowrap;
@@ -159,8 +160,25 @@ const POPOVER_STYLES = `
   text-overflow: ellipsis;
 }
 
-.oc-role {
-  margin-top: 2px;
+.oc-score-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.oc-score-value {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--oc-ink-primary);
+}
+
+.oc-meta-line {
+  margin-top: 3px;
+  min-width: 0;
   font-size: 11.5px;
   font-weight: 400;
   line-height: 1.3;
@@ -170,85 +188,109 @@ const POPOVER_STYLES = `
   text-overflow: ellipsis;
 }
 
-.oc-score-col {
+.oc-body {
+  padding: 14px 16px 14px;
+}
+
+.oc-range {
+  margin-bottom: 0;
+}
+
+.oc-range--with-bars {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--oc-divider);
+}
+
+.oc-range-head {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  flex-shrink: 0;
-}
-
-.oc-score-inline {
-  display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
 
-.oc-score-value {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
+.oc-range-label {
+  font-weight: 400;
+  color: var(--oc-ink-secondary);
+}
+
+.oc-range-val {
+  font-weight: 500;
   color: var(--oc-ink-primary);
 }
 
-.oc-claims-count {
-  margin-top: 3px;
-  font-size: 11px;
-  font-weight: 450;
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-  color: var(--oc-ink-muted);
-  white-space: nowrap;
+.oc-range-track {
+  position: relative;
+  margin-top: 8px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--oc-track);
+}
+
+.oc-range-span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--oc-range-span);
+}
+
+.oc-range-point {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 8px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: var(--oc-ink-primary);
+  box-shadow: 0 0 0 1px var(--oc-bg);
 }
 
 .oc-bars {
-  margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .oc-bar-row {
-  display: grid;
-  grid-template-columns: 76px 1fr 36px;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .oc-bar-label {
   font-size: 12px;
-  font-weight: 450;
+  font-weight: 400;
   line-height: 1.2;
   color: var(--oc-ink-secondary);
   white-space: nowrap;
 }
 
-.oc-bar-track {
-  position: relative;
-  height: 4px;
+.oc-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.oc-segments {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.oc-segment {
+  width: 3px;
+  height: 11px;
   border-radius: 999px;
   background: var(--oc-track);
-  overflow: hidden;
-}
-
-.oc-bar-interval {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 999px;
-  opacity: 0.30;
-  pointer-events: none;
-}
-
-.oc-bar-fill {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-  border-radius: 999px;
 }
 
 .oc-bar-val {
+  width: 28px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
@@ -267,7 +309,7 @@ const POPOVER_STYLES = `
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
-  color: var(--oc-ink-secondary);
+  color: var(--oc-ink-footer);
   text-decoration: none;
   transition: background-color 120ms ease, color 120ms ease;
 }
@@ -287,7 +329,7 @@ const POPOVER_STYLES = `
   width: 12px;
   height: 12px;
   flex-shrink: 0;
-  opacity: 0.72;
+  opacity: 0.75;
   transition: transform 120ms ease, opacity 120ms ease;
 }
 
@@ -303,32 +345,24 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
   card.setAttribute('data-theme', surface);
   card.setAttribute('aria-label', `${subject.name} opencred record`);
 
-  // Top section: identity on left, score + claims count on right, sub-score bars beneath.
-  const top = document.createElement('div');
-  top.className = 'oc-top';
+  const confidence = normalizeConfidence(subject.confidence);
+  const subs = orderedSubScores(subject.sub_scores, { excludeLowConfidence: true });
+  // When only one sub-score exists and equals the headline score, qualify the claim count instead of repeating the same row.
+  const singleSub = subs.length === 1 ? subs[0] : undefined;
+  const redundantSingleSub =
+    singleSub && Math.abs(singleSub.value - subject.score) < 0.5 ? singleSub : null;
+  const visibleSubs = redundantSingleSub ? [] : subs;
 
-  const header = document.createElement('div');
-  header.className = 'oc-header';
+  // Header section: clean name + score lockup on row 1, full-width claims/confidence subline on row 2.
+  const headerWrap = document.createElement('div');
+  headerWrap.className = 'oc-header-wrap';
 
-  const identity = document.createElement('div');
-  identity.className = 'oc-identity';
+  const headerRow = document.createElement('div');
+  headerRow.className = 'oc-header-row';
 
   const nameEl = document.createElement('div');
   nameEl.className = 'oc-name';
   nameEl.textContent = subject.name;
-  identity.appendChild(nameEl);
-
-  if (subject.role) {
-    const roleEl = document.createElement('div');
-    roleEl.className = 'oc-role';
-    roleEl.textContent = subject.role;
-    identity.appendChild(roleEl);
-  }
-
-  const confidence = normalizeConfidence(subject.confidence);
-
-  const scoreCol = document.createElement('div');
-  scoreCol.className = 'oc-score-col';
 
   const scoreInline = document.createElement('div');
   scoreInline.className = 'oc-score-inline';
@@ -338,77 +372,145 @@ function populateCard(card: HTMLDivElement, subject: Subject, surface: SurfaceTh
   scoreVal.className = 'oc-score-value';
   scoreVal.textContent = formatScore(subject.score);
   scoreInline.appendChild(scoreVal);
-  scoreCol.appendChild(scoreInline);
 
-  if (typeof subject.n_resolved === 'number' && Number.isFinite(subject.n_resolved)) {
-    const countEl = document.createElement('div');
-    countEl.className = 'oc-claims-count';
-    const claimsText = formatClaimCount(subject.n_resolved);
-    countEl.textContent =
-      confidence === 'medium'
-        ? `Medium · ${claimsText}`
-        : confidence === 'low'
-          ? `Low · ${claimsText}`
-          : claimsText;
-    scoreCol.appendChild(countEl);
-  }
+  headerRow.appendChild(nameEl);
+  headerRow.appendChild(scoreInline);
+  headerWrap.appendChild(headerRow);
 
-  header.appendChild(identity);
-  header.appendChild(scoreCol);
-  top.appendChild(header);
+  const hasClaims = typeof subject.n_resolved === 'number' && Number.isFinite(subject.n_resolved);
+  if (hasClaims || confidence !== 'high') {
+    const metaLine = document.createElement('div');
+    metaLine.className = 'oc-meta-line';
 
-  const subs = orderedSubScores(subject.sub_scores, { excludeLowConfidence: true });
-  if (subs.length > 0) {
-    const bars = document.createElement('div');
-    bars.className = 'oc-bars';
-
-    for (const item of subs) {
-      const row = document.createElement('div');
-      row.className = 'oc-bar-row';
-
-      const label = document.createElement('span');
-      label.className = 'oc-bar-label';
-      label.textContent = item.label;
-
-      const track = document.createElement('div');
-      track.className = 'oc-bar-track';
-
-      const barColor = scoreColor(item.value, surface);
-
-      if (item.interval_80) {
-        const low = Math.max(0, Math.min(100, item.interval_80[0]));
-        const high = Math.max(low, Math.min(100, item.interval_80[1]));
-        if (high > low) {
-          const intervalEl = document.createElement('div');
-          intervalEl.className = 'oc-bar-interval';
-          intervalEl.style.left = `${low}%`;
-          intervalEl.style.width = `${high - low}%`;
-          intervalEl.style.backgroundColor = barColor;
-          track.appendChild(intervalEl);
-        }
+    const parts: string[] = [];
+    if (hasClaims) {
+      if (redundantSingleSub) {
+        const safe = Math.max(0, Math.round(subject.n_resolved));
+        parts.push(
+          `${safe} ${redundantSingleSub.label.toLowerCase()} ${safe === 1 ? 'claim' : 'claims'}`,
+        );
+      } else {
+        parts.push(formatClaimCount(subject.n_resolved));
       }
-
-      const fill = document.createElement('div');
-      fill.className = 'oc-bar-fill';
-      const pct = Math.max(0, Math.min(100, item.value));
-      fill.style.width = `${pct}%`;
-      fill.style.backgroundColor = barColor;
-      track.appendChild(fill);
-
-      const val = document.createElement('span');
-      val.className = 'oc-bar-val';
-      val.textContent = formatScore(item.value);
-
-      row.appendChild(label);
-      row.appendChild(track);
-      row.appendChild(val);
-      bars.appendChild(row);
     }
 
-    top.appendChild(bars);
+    if (confidence === 'medium') {
+      parts.push('Medium confidence');
+    } else if (confidence === 'low') {
+      parts.push('Low confidence');
+    }
+
+    metaLine.textContent = parts.join(' · ');
+    headerWrap.appendChild(metaLine);
   }
 
-  card.appendChild(top);
+  card.appendChild(headerWrap);
+
+  const hasInterval =
+    confidence === 'medium' &&
+    Array.isArray(subject.interval_80) &&
+    subject.interval_80.length === 2 &&
+    Number.isFinite(subject.interval_80[0]) &&
+    Number.isFinite(subject.interval_80[1]);
+
+  if (hasInterval || visibleSubs.length > 0) {
+    const body = document.createElement('div');
+    body.className = 'oc-body';
+
+    if (hasInterval && subject.interval_80) {
+      const low = Math.max(0, Math.min(100, subject.interval_80[0]));
+      const high = Math.max(low, Math.min(100, subject.interval_80[1]));
+      const point = Math.max(0, Math.min(100, subject.score));
+
+      const rangeWrap = document.createElement('div');
+      rangeWrap.className = visibleSubs.length > 0 ? 'oc-range oc-range--with-bars' : 'oc-range';
+
+      const rangeHead = document.createElement('div');
+      rangeHead.className = 'oc-range-head';
+
+      const rangeLabel = document.createElement('span');
+      rangeLabel.className = 'oc-range-label';
+      rangeLabel.textContent = '80% range';
+
+      const rangeVal = document.createElement('span');
+      rangeVal.className = 'oc-range-val';
+      rangeVal.textContent = `${Math.round(low)} to ${Math.round(high)}`;
+
+      rangeHead.appendChild(rangeLabel);
+      rangeHead.appendChild(rangeVal);
+      rangeWrap.appendChild(rangeHead);
+
+      const rangeTrack = document.createElement('div');
+      rangeTrack.className = 'oc-range-track';
+
+      const rangeSpan = document.createElement('div');
+      rangeSpan.className = 'oc-range-span';
+      rangeSpan.style.left = `${low}%`;
+      rangeSpan.style.width = `${Math.max(4, high - low)}%`;
+      rangeTrack.appendChild(rangeSpan);
+
+      const rangePoint = document.createElement('div');
+      rangePoint.className = 'oc-range-point';
+      rangePoint.style.left = `${point}%`;
+      rangeTrack.appendChild(rangePoint);
+
+      rangeWrap.appendChild(rangeTrack);
+      body.appendChild(rangeWrap);
+    }
+
+    if (visibleSubs.length > 0) {
+      const bars = document.createElement('div');
+      bars.className = 'oc-bars';
+
+      for (const item of visibleSubs) {
+        const row = document.createElement('div');
+        row.className = 'oc-bar-row';
+
+        const label = document.createElement('span');
+        label.className = 'oc-bar-label';
+        label.textContent = item.label;
+
+        const right = document.createElement('div');
+        right.className = 'oc-bar-right';
+
+        const segments = document.createElement('div');
+        segments.className = 'oc-segments';
+        segments.setAttribute('aria-hidden', 'true');
+
+        const clamped = Math.max(0, Math.min(100, item.value));
+        const filled = filledSegmentCount(clamped, 10);
+        const barColor = scoreColor(clamped, surface);
+        const fillOpacity = item.confidence === 'medium' ? '0.86' : '1';
+
+        for (let idx = 0; idx < 10; idx += 1) {
+          const seg = document.createElement('span');
+          seg.className = 'oc-segment';
+          if (idx < filled) {
+            seg.style.backgroundColor = barColor;
+            seg.style.opacity = fillOpacity;
+          }
+          segments.appendChild(seg);
+        }
+
+        const val = document.createElement('span');
+        val.className = 'oc-bar-val';
+        val.textContent = formatScore(item.value);
+
+        right.appendChild(segments);
+        right.appendChild(val);
+
+        row.appendChild(label);
+        row.appendChild(right);
+        bars.appendChild(row);
+      }
+
+      body.appendChild(bars);
+    }
+
+    card.appendChild(body);
+  } else {
+    headerWrap.style.paddingBottom = '14px';
+  }
 
   const recordLink = document.createElement('a');
   recordLink.className = 'oc-footer-link';
