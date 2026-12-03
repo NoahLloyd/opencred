@@ -6,6 +6,7 @@ import {
   normalizeConfidence,
   resolveSubjectParam,
 } from "@/lib/subjects";
+import { LegacyDarkShell } from "@/components/legacy-dark-shell";
 import { SubjectView } from "@/components/subject-view";
 
 export function generateStaticParams() {
@@ -82,5 +83,12 @@ export default async function SubjectPage({
   // The imported record renders with the page; SubjectView then keeps it current from the subjects
   // API, which merges in claims published through the contribution API and recomputes the scores.
   // A person who exists only in the contribution store has no imported record and loads the same way.
-  return <SubjectView slug={resolved?.subject.slug ?? slug} initial={resolved?.subject ?? null} />;
+  return (
+    <LegacyDarkShell>
+      <SubjectView
+        slug={resolved?.subject.slug ?? slug}
+        initial={resolved?.subject ?? null}
+      />
+    </LegacyDarkShell>
+  );
 }

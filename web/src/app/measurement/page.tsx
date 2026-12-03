@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import measurement from "@/data/measurement.json";
 import { REPO_URL } from "@/lib/site";
+import { LegacyDarkShell } from "@/components/legacy-dark-shell";
 
 export const metadata: Metadata = {
   title: "Measurement",
@@ -138,6 +139,7 @@ export default function MeasurementPage() {
   ];
 
   return (
+    <LegacyDarkShell>
     <main className="mx-auto max-w-[1000px] px-6 pt-10 pb-12 sm:px-10">
       <div>
         <Link
@@ -390,5 +392,6 @@ export default function MeasurementPage() {
         </p>
       </section>
     </main>
+    </LegacyDarkShell>
   );
 }
