@@ -1,6 +1,6 @@
 import { isSpotCheckAuditor, type Claim, type Contribution, type Criteria, type Document } from "@opencred/core";
 import type { ContributionVerification, ContributionVerifier, VerifierRecords } from "@opencred/verifier";
-import { criteriaForClaim, currentCriteria, isPublished, pooledEvidence, type ApiState } from "./state";
+import { criteriaForClaim, currentCriteria, pooledEvidence, type ApiState } from "./state";
 
 /** The verifier's record lookups, answered from the API state. */
 export class StateVerifierRecords implements VerifierRecords {
@@ -27,6 +27,17 @@ export class StateVerifierRecords implements VerifierRecords {
   }
 }
 
+/** True when the contributor has accepted earlier work on the claim: its document's extraction, its criteria or its research. */
+export function workedOnClaim(state: ApiState, own: readonly Contribution[], claimId: string): boolean {
+  const claim = state.claims.get(claimId);
+  return own.some(
+    (c) =>
+      c.check_results.status !== "failed" &&
+      ((c.kind === "extraction" && claim !== undefined && c.payload.document_id === claim.document_id) ||
+        ((c.kind === "criteria" || c.kind === "research") && c.payload.claim_id === claimId)),
+  );
+}
+
 export interface ContributionCheckContext {
   verifier: ContributionVerifier;
   state: ApiState;
@@ -36,7 +47,7 @@ export interface ContributionCheckContext {
 
 /**
  * Rules the API adds to the verifier's checks, which need the stored records: role separation and
- * blind random judging. An auditor's verdict is a spot-check re-run of a sampled claim, so the
+ * who may judge which claim. An auditor's verdict is a spot-check re-run of a sampled claim, so the
  * judging rules for the open pipeline do not apply to it.
  */
 function apiRuleErrors(contribution: Contribution, context: ContributionCheckContext): string[] {
@@ -71,12 +82,19 @@ function apiRuleErrors(contribution: Contribution, context: ContributionCheckCon
     if (!current || current.criteria.id !== criteriaId || !current.accepted) {
       errors.push("judging: criteria " + criteriaId + " are not the accepted current criteria of claim " + claimId);
     }
-    if (isPublished(state, claimId, at)) errors.push("judging: claim " + claimId + " is already published");
-    if (!context.assignedClaimIds.has(claimId)) {
-      errors.push("judging: claim " + claimId + " was not assigned to " + contribution.contributor + "; take a judging assignment from GET /api/work");
+    // A published claim stays open to further verdicts: it publishes on its first and gains judges after.
+    // A contributor who extracted, wrote criteria for or researched the claim may judge it without an
+    // assignment, so one contributor can take a claim end to end; anyone else judges by assignment.
+    if (!context.assignedClaimIds.has(claimId) && !workedOnClaim(state, priorByContributor, claimId)) {
+      errors.push(
+        "judging: claim " + claimId + " was not assigned to " + contribution.contributor +
+          "; take a judging assignment from GET /api/work, or judge a claim you extracted, wrote criteria for or researched",
+      );
     }
-    if (priorByContributor.some((c) => c.kind === "verdict" && c.payload.claim_id === claimId && c.payload.criteria_id === criteriaId)) {
-      errors.push("judging: " + contribution.contributor + " already judged claim " + claimId + " under criteria " + criteriaId);
+    // The judge is the model: a contributor may run several models on a claim, one verdict per model.
+    const model = contribution.model.trim().toLowerCase();
+    if (priorByContributor.some((c) => c.kind === "verdict" && c.check_results.status !== "failed" && c.payload.claim_id === claimId && c.payload.criteria_id === criteriaId && c.model.trim().toLowerCase() === model)) {
+      errors.push("judging: " + contribution.contributor + " already judged claim " + claimId + " under criteria " + criteriaId + " with model " + contribution.model);
     }
     const pool = new Set(pooledEvidence(state, claimId, at).map((item) => item.id));
     const outside = contribution.payload.evidence_used.filter((id) => !pool.has(id));

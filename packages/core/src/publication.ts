@@ -13,8 +13,10 @@ import { type ScoringSample, type ScoringSampleOptions, sampleClaimsForScoring }
 import { type ScorableClaim, type TrackRecordScores, scoreTrackRecord } from "./scoring.js";
 import { GRADED_VERDICTS, VERDICT_GRADES, assertValidRecord, isGradedVerdict, isScoredClaimType } from "./validate.js";
 
-export const PUBLICATION_DEFAULT_MIN_JUDGES = 3;
-export const PUBLICATION_DEFAULT_MIN_FAMILIES = 2;
+/** A claim publishes on its first verdict; how well checked it is shows on its label (publicationLabel). */
+export const PUBLICATION_DEFAULT_MIN_JUDGES = 1;
+/** Model families are recorded on every verdict and shown, never required. */
+export const PUBLICATION_DEFAULT_MIN_FAMILIES = 0;
 export const PUBLICATION_DEFAULT_EXTRA_JUDGES_ON_SPLIT = 3;
 
 /**
@@ -77,21 +79,25 @@ export function modelFamilyOf(model: string): string | null {
   return null;
 }
 
-/** One blind judge's verdict on a claim, as the publication rule reads it (from a verdict contribution). */
+/**
+ * One verdict on a claim, as the publication rule reads it (from a verdict contribution). The judge is
+ * the model; the contributor is the account that ran it. A contributor may run several models on a
+ * claim, one verdict per model.
+ */
 export interface PublicationJudgement {
   /** Verdict contribution id. */
   id: string;
-  /** Contributor account; one judgement per contributor per claim. */
+  /** Contributor account that ran the judge. */
   contributor: string;
-  /** Model id recorded on the contribution. */
+  /** Model id recorded on the contribution: the judge. One judgement per contributor and model per claim. */
   model: string;
   grade: VerdictGrade;
 }
 
 export interface PublicationRuleOptions {
-  /** Minimum distinct judges, abstentions included. Defaults to 3. */
+  /** Minimum verdicts, abstentions included. Defaults to 1. */
   min_judges?: number;
-  /** Minimum distinct known model families among the judges. Defaults to 2. */
+  /** Minimum distinct known model families among the judges. Defaults to 0: families are recorded, not required. */
   min_families?: number;
   /** Judges to request when a claim is held. Defaults to 3. */
   extra_judges_on_split?: number;
@@ -103,8 +109,26 @@ export interface PublicationRuleParams {
   extra_judges_on_split: number;
 }
 
+/** How well checked a claim is, shown wherever its verdict is shown. */
+export interface PublicationLabel {
+  /** Verdicts on the claim, one per judge (contributor and model). */
+  verdicts: number;
+  /** Distinct contributor accounts behind those verdicts. */
+  contributors: number;
+  /** Distinct known model families, sorted. */
+  model_families: string[];
+  /** Verdicts whose model matched no known family. */
+  verdicts_without_known_family: number;
+  /** The label in words, for example "3 verdicts from 2 contributors, 2 model families (anthropic, openai)". */
+  text: string;
+}
+
 interface PublicationPanel {
+  /** Verdicts on the panel, one per judge (contributor and model). */
   judges: number;
+  /** Distinct contributor accounts behind the verdicts. */
+  contributors: number;
+  label: PublicationLabel;
   /** Distinct known families, sorted. */
   families: string[];
   /** Distinct model ids with no known family, sorted; they count as judges but add no family. */
@@ -164,6 +188,27 @@ function plural(n: number, word: string): string {
   return n + " " + word + (n === 1 ? "" : "s");
 }
 
+/**
+ * The label of judges and model diversity for a set of verdicts on one claim. Families come from
+ * modelFamilyOf; a model with no known family counts as a verdict and adds no family.
+ */
+export function publicationLabel(judgements: readonly Pick<PublicationJudgement, "contributor" | "model">[]): PublicationLabel {
+  const families = [...new Set(judgements.map((j) => modelFamilyOf(j.model)).filter((family): family is string => family !== null))].sort(compareStrings);
+  const contributors = new Set(judgements.map((j) => j.contributor)).size;
+  const unknown = judgements.filter((j) => modelFamilyOf(j.model) === null).length;
+  const familyText =
+    families.length === 0
+      ? "model family not recognised"
+      : families.length + (families.length === 1 ? " model family" : " model families") + " (" + families.join(", ") + ")";
+  return {
+    verdicts: judgements.length,
+    contributors,
+    model_families: families,
+    verdicts_without_known_family: unknown,
+    text: judgements.length === 0 ? "no verdicts yet" : plural(judgements.length, "verdict") + " from " + plural(contributors, "contributor") + ", " + familyText,
+  };
+}
+
 function resolveParams(options: PublicationRuleOptions): PublicationRuleParams {
   const params: PublicationRuleParams = {
     min_judges: options.min_judges ?? PUBLICATION_DEFAULT_MIN_JUDGES,
@@ -179,8 +224,10 @@ function resolveParams(options: PublicationRuleOptions): PublicationRuleParams {
 /**
  * Applies the publication rule (how-it-works, "Publication rule") to one claim's blind judgements.
  *
- * Gates first: at least min_judges distinct judges from at least min_families known model families,
- * abstentions included. Any not_yet_due holds the claim until its judge_at date. Otherwise, with
+ * Gates first: at least min_judges verdicts from at least min_families known model families,
+ * abstentions included. By default that is one verdict from any model, so a claim publishes on its
+ * first verdict and carries a label of how many judges and model families stand behind it. Any
+ * not_yet_due holds the claim until its judge_at date. Otherwise, with
  * mixed on both sides for the same-side test and on neither side for the opposite-side test:
  * identical committed verdicts publish; same-side verdicts one grade apart publish the grade nearer
  * mixed with the others shown; abstentions are shown as "n of m judges found the evidence
@@ -193,12 +240,13 @@ export function decidePublication(
 ): PublicationDecision {
   const params = resolveParams(options);
   const ids = new Set<string>();
-  const contributors = new Set<string>();
+  const judges = new Set<string>();
   for (const judgement of judgements) {
+    const judge = JSON.stringify([judgement.contributor, judgement.model.trim().toLowerCase()]);
     if (ids.has(judgement.id)) throw new Error("Duplicate judgement id: " + judgement.id);
-    if (contributors.has(judgement.contributor)) throw new Error("Contributor judged the claim twice: " + judgement.contributor);
+    if (judges.has(judge)) throw new Error("Contributor judged the claim twice with the same model: " + judgement.contributor + " (" + judgement.model + ")");
     ids.add(judgement.id);
-    contributors.add(judgement.contributor);
+    judges.add(judge);
   }
 
   const sorted = [...judgements].sort((a, b) => compareStrings(a.id, b.id));
@@ -213,6 +261,8 @@ export function decidePublication(
   }
   const panel: PublicationPanel = {
     judges: sorted.length,
+    contributors: new Set(sorted.map((j) => j.contributor)).size,
+    label: publicationLabel(sorted),
     families: [...families].sort(compareStrings),
     unknown_family_models: [...unknownModels].sort(compareStrings),
     grade_counts: gradeCounts,

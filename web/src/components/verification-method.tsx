@@ -19,8 +19,8 @@ const RULES = [
     body: "Resolution rules and deadlines are peer-reviewed and locked before research starts, stopping goalpost shifts.",
   },
   {
-    title: "Blind multi-model judging",
-    body: "Judges across model families score the same pooled evidence blind. Thin evidence resolves unresolvable.",
+    title: "Multi-model judging",
+    body: "Every verdict records its model family, and each claim shows how many judges and families stand behind it. Thin evidence resolves unresolvable.",
   },
   {
     title: "Public audit trail",

@@ -26,7 +26,7 @@ describe("web run.txt, the paste-one-line path", () => {
     for (const needle of ["/api/work?limit=", "/api/auth/github", "Authorization: Bearer $OPENCRED_KEY", "judging.assignment", "/agent/prompts/<step>.md", "/api/claims/<claim_id>", "/api/claims/<claim_id>/evidence", "/api/contributions", "quote_checks", "note_hidden", "never guess"]) {
       expect(text).toContain(needle);
     }
-    expect(text).toMatch(/Judging is never chosen/);
+    expect(text).toMatch(/judging.own_claims/);
   });
 
   it("is linked from join.txt", async () => {

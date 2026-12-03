@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { computeRepoMethodVersion } from "@opencred/core/method-version-node";
 import { extractJsonObject, splitCommandLine } from "../src/agents.js";
 import { shippedMethodVersion, writeMethodAssets } from "../src/assets.js";
+import { workMenu } from "../src/display.js";
 import { resolveIdentity } from "../src/identity.js";
 import { main, type CliDeps } from "../src/run.js";
 
@@ -279,15 +280,20 @@ describe("opencred run: picking work", () => {
     expect(h.text()).toContain("Result:      rejected");
   });
 
-  it("refuses to let a contributor choose a claim to judge", async () => {
+  it("lets a contributor choose to judge only a claim they worked on", async () => {
     const api = mockApi();
     const h = harness([], api.fetch);
     await signIn(h);
     const agent = fakeAgent("{}");
     const code = await main(["run", "--api", API, "--model", "m1", "--step", "verdict", ...agent.flags], h.deps);
     expect(code).toBe(1);
-    expect(h.errors()).toContain("judging is by random assignment only");
+    expect(h.errors()).toContain("only a claim you extracted, wrote criteria for or researched");
     expect(agent.ran()).toBeNull();
+
+    const own = { ...work(), judging: { claims_awaiting_judges: 1, assignment: null, own_claims: [{ claim_id: "c_claim1", criteria_id: "cr_claim1", verdicts: 0, model_families: [], published: false }], how: "" } };
+    const menu = workMenu(own, 5);
+    expect(menu.lines).toContain("  4. c_claim1 (you worked on this claim; 0 verdicts so far)");
+    expect(menu.entries.find((entry) => entry.key === "4")!.target).toEqual({ step: "verdict", claim_id: "c_claim1", criteria_id: "cr_claim1" });
   });
 });
 

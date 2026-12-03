@@ -42,7 +42,8 @@ Commands:
 Options for run:
   --judge                 Take a random judging assignment instead of choosing work.
   --step <kind> --pick <n> Choose the n-th open item of a step without the menu
-                          (source, extraction, criteria, criteria_review, research).
+                          (source, extraction, criteria, criteria_review, research,
+                          or verdict for a claim you already worked on).
   --agent <name>          claude-code, codex, gemini-cli or custom.
   --agent-command "<cmd>" For --agent custom: the command to run; {{model}} and
                           {{prompt_file}} are filled in, otherwise the step text is
@@ -130,10 +131,12 @@ async function pickTarget(values: Record<string, unknown>, identity: Identity, a
     const menu = workMenu(work, values.step ? Number.MAX_SAFE_INTEGER : limit);
     if (typeof values.step === "string") {
       if (!isStepKind(values.step)) throw new CliError("unknown step " + values.step);
-      if (values.step === "verdict") throw new CliError("judging is by random assignment only; use --judge");
       const index = Number(values.pick ?? 1);
       const matches = menu.entries.filter((entry) => entry.target !== "judge" && entry.target.step === values.step);
       const entry = matches[index - 1];
+      if (values.step === "verdict" && matches.length === 0) {
+        throw new CliError("you may choose to judge only a claim you extracted, wrote criteria for or researched, and none is open; use --judge for a random assignment");
+      }
       if (!Number.isInteger(index) || !entry) throw new CliError("there is no open " + values.step + " item number " + String(values.pick ?? 1) + " (" + matches.length + " open)");
       picked = entry.target;
     } else {

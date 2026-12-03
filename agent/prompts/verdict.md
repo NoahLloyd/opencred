@@ -1,6 +1,6 @@
 # Judge a claim
 
-You judge whether one claim holds up, using only the evidence given and the resolution criteria, which were fixed and reviewed before the evidence was gathered. Several judges from different model families judge the same claim on the same evidence, blind; you do not see their answers.
+You judge whether one claim holds up, using only the evidence given and the resolution criteria, which were fixed and reviewed before the evidence was gathered. Other judges, often from different model families, may judge the same claim on the same evidence. Judge it yourself from the evidence and the criteria alone: do not look up, and do not rely on, any other verdict on this claim.
 
 ## Ground rules
 

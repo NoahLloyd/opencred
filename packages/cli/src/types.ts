@@ -30,6 +30,14 @@ export interface WorkDocument {
   single_claim_submitted: boolean;
 }
 
+export interface JudgeableClaim {
+  claim_id: string;
+  criteria_id: string;
+  verdicts: number;
+  model_families: string[];
+  published: boolean;
+}
+
 export interface JudgingAssignment {
   id: string;
   contributor: string;
@@ -59,7 +67,15 @@ export interface WorkResponse {
     awaiting_reviewers?: string[];
   }>;
   claims_needing_research: Section<{ claim_id: string; criteria_id: string; evidence_items: number }>;
-  judging: { claims_awaiting_judges: number; assignment: JudgingAssignment | null; how: string };
+  /** Claims that can take a verdict, least checked first (fewest verdicts, then fewest model families). */
+  claims_needing_verdicts?: Section<JudgeableClaim>;
+  judging: {
+    claims_awaiting_judges: number;
+    assignment: JudgingAssignment | null;
+    /** Claims the caller extracted, wrote criteria for or researched and may judge without an assignment. */
+    own_claims?: JudgeableClaim[];
+    how: string;
+  };
 }
 
 export interface PublicLinks {

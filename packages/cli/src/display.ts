@@ -18,8 +18,9 @@ function gapText(person: WorkResponse["people_with_coverage_gaps"]["items"][numb
 }
 
 /**
- * The open work, most needed first within each step, numbered for picking. Judging has no list:
- * the one entry takes a random assignment, because a judge who chose claims could target a verdict.
+ * The open work, most needed first within each step, numbered for picking. Judging lists only the
+ * claims the contributor already worked on, which they may take end to end; any other claim comes
+ * by random assignment from the least checked, because a judge who chose claims could target a verdict.
  */
 export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntry[]; lines: string[] } {
   const entries: MenuEntry[] = [];
@@ -73,9 +74,15 @@ export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntr
       line: item.claim_id + " (" + item.evidence_items + " evidence items pooled)",
     }))
   );
-  lines.push("", STEPS.verdict.title + " (" + work.judging.claims_awaiting_judges + " claims await judges)");
+  lines.push("", STEPS.verdict.title + " (" + work.judging.claims_awaiting_judges + " claims await a first verdict)");
+  for (const claim of (work.judging.own_claims ?? []).slice(0, limit)) {
+    const key = String(entries.length + 1);
+    const line = claim.claim_id + " (you worked on this claim; " + claim.verdicts + " verdict" + (claim.verdicts === 1 ? "" : "s") + " so far)";
+    entries.push({ key, target: { step: "verdict", claim_id: claim.claim_id, criteria_id: claim.criteria_id }, line });
+    lines.push(key.padStart(3) + ". " + line);
+  }
   entries.push({ key: "j", target: "judge", line: "Take a random judging assignment" });
-  lines.push("  j. Take a random judging assignment (judges never pick claims)");
+  lines.push("  j. Take a random judging assignment from the least checked claims");
   return { entries, lines };
 }
 
