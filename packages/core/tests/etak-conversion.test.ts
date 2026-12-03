@@ -349,13 +349,13 @@ describe("Committed Etak records (data/etak)", () => {
       expect([subject.score, subject.interval_80, subject.confidence, subject.n_resolved]).toEqual([
         overall.midpoint,
         overall.range,
-        overall.confidence,
+        (ranges.overall as ScoreRange & { status: "scored" }).record_confidence,
         overall.inputs.n_resolved,
       ]);
       expect(Object.keys(subject.sub_scores).sort()).toEqual(Object.keys(expected).filter((key) => key !== "overall").sort());
       for (const [type, sub] of Object.entries(subject.sub_scores)) {
         const range = subject.score_ranges[type]!;
-        expect(sub).toEqual({ score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.confidence });
+        expect(sub).toEqual({ score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: (ranges.by_type[type as keyof typeof ranges.by_type] as ScoreRange & { status: "scored" }).record_confidence });
       }
       for (const range of Object.values(subject.score_ranges)) {
         expect(range.inputs.verdicts_per_claim).toEqual({ min: 1, median: 1, max: 1 });
