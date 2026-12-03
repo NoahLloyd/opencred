@@ -11,6 +11,10 @@
       "types": "./dist/src/index.d.ts",
       "import": "./dist/src/index.js"
     },
+    "./method-version-node": {
+      "types": "./dist/src/method-version-node.d.ts",
+      "import": "./dist/src/method-version-node.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "scripts": {
