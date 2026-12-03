@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/criteria.schema.json",
+  "title": "Criteria",
+  "description": "Immutable, peer-reviewed resolution criteria fixed before research evidence is accepted for a claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "claim_id",
+    "grade_standards",
+    "judge_at",
+    "evidence_needed",
+    "submitted_at",
+    "reviews"
+  ],
+  "$defs": {
+    "CriteriaGradeStandards": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "true",
+        "mostly_true",
+        "mixed",
+        "mostly_false",
+        "false"
+      ],
+      "description": "Concrete resolution standard for each graded verdict, with optional guidance for non-graded outcomes.",
+      "properties": {
+        "true": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conditions under which the claim resolves true."
+        },
+        "mostly_true": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conditions under which the claim resolves mostly_true."
+        },
+        "mixed": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conditions under which the claim resolves mixed."
+        },
+        "mostly_false": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conditions under which the claim resolves mostly_false."
+        },
+        "false": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conditions under which the claim resolves false."
+        },
+        "unresolvable": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional guidance on what constitutes insufficient evidence to resolve the claim."
+        },
+        "not_yet_due": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional guidance on when the claim is still before its resolution date."
+        }
+      }
+    },
+    "CriteriaReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "reviewer",
+        "decision",
+        "notes",
+        "submitted_at"
+      ],
+      "description": "A peer review of a criteria record by another contributor.",
+      "properties": {
+        "id": {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        "reviewer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Contributor identifier who reviewed the criteria."
+        },
+        "decision": {
+          "$ref": "./common.schema.json#/$defs/CriteriaReviewDecision"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Neutral review notes explaining the decision or requested adjustments."
+        },
+        "submitted_at": {
+          "$ref": "./common.schema.json#/$defs/IsoDateTime"
+        },
+        "contribution_id": {
+          "$ref": "./common.schema.json#/$defs/RecordId",
+          "description": "Optional link to the criteria_review Contribution record."
+        }
+      }
+    }
+  },
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "claim_id": {
+      "$ref": "./common.schema.json#/$defs/RecordId",
+      "description": "Identifier of the Claim record these criteria govern."
+    },
+    "grade_standards": {
+      "$ref": "#/$defs/CriteriaGradeStandards"
+    },
+    "judge_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDate",
+      "description": "Calendar date (YYYY-MM-DD) on or after which the claim may be judged."
+    },
+    "evidence_needed": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Specific evidence types or independent sources needed to evaluate the claim."
+    },
+    "submitted_at": {
+      "$ref": "./common.schema.json#/$defs/IsoDateTime",
+      "description": "Immutable submission timestamp; mechanically verified to precede all evidence for the claim."
+    },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CriteriaReview"
+      },
+      "description": "Peer reviews recorded against this criteria version."
+    },
+    "supersedes_criteria_id": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/RecordId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Identifier of an earlier Criteria record replaced by this new immutable version, if any."
+    },
+    "summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional concise prose summary of the criteria."
+    },
+    "method_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Method version active when these criteria were written."
+    },
+    "origin": {
+      "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  }
+}

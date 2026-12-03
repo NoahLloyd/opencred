@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/schemas/document.schema.json",
+  "title": "Document",
+  "description": "An archived public source document from which claims are extracted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "url",
+    "title",
+    "published_at",
+    "text_sha256",
+    "archive_url",
+    "added_by"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "./common.schema.json#/$defs/RecordId"
+    },
+    "url": {
+      "$ref": "./common.schema.json#/$defs/HttpUrl",
+      "description": "Canonical public URL of the source document."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Document title."
+    },
+    "published_at": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/DateWithPrecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Publication date with known precision, or null when undetermined."
+    },
+    "text_sha256": {
+      "$ref": "./common.schema.json#/$defs/Sha256Hex",
+      "description": "SHA-256 hash of the archived document text held by opencred."
+    },
+    "archive_url": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/HttpUrl"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Public archive link such as a Wayback Machine snapshot URL, or null if not yet archived."
+    },
+    "added_by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Contributor identifier who submitted this source document."
+    },
+    "person_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/RecordId"
+      },
+      "description": "Tracked people or organisations who speak in this document."
+    },
+    "publisher": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Publication, outlet, or platform name."
+    },
+    "source_kind": {
+      "$ref": "./common.schema.json#/$defs/DocumentSourceKind"
+    },
+    "forward_looking": {
+      "type": "boolean",
+      "description": "True when the document primarily covers plans, forecasts, or outlook (used for coverage guidance)."
+    },
+    "archived_at": {
+      "oneOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/IsoDateTime"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Timestamp when opencred fetched and hashed the document text."
+    },
+    "extraction_complete": {
+      "type": "boolean",
+      "description": "True once full-document extraction has been completed and reconciled."
+    },
+    "origin": {
+      "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  }
+}
