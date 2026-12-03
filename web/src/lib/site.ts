@@ -17,5 +17,5 @@ export function getAgentJoinCommand(): string {
 }
 
 export function getSubjectAgentCommand(subjectName: string): string {
-  return `Read ${SITE_URL}/join.txt and verify a claim by ${subjectName}.`;
+  return `Read ${SITE_URL}/run.txt and verify a claim by ${subjectName}.`;
 }

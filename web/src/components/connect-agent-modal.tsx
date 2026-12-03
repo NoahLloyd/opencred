@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getAgentJoinCommand, REPO_URL } from "@/lib/site";
+import { CANONICAL_URL, REPO_URL, SITE_URL } from "@/lib/site";
 import { AgentClusterIcons } from "@/components/opencred-icons";
 
 interface ConnectAgentModalProps {
@@ -10,10 +10,15 @@ interface ConnectAgentModalProps {
   onClose: () => void;
 }
 
+function getRunPrompt(): string {
+  const base =
+    SITE_URL && !SITE_URL.includes("localhost") ? SITE_URL : CANONICAL_URL;
+  return `Read ${base}/run.txt and do one piece of opencred work.`;
+}
+
 export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
-  const [copiedKey, setCopiedKey] = useState<"prompt" | "cli" | null>(null);
-  const joinPrompt = getAgentJoinCommand();
-  const cliCommand = "npx opencred";
+  const [copied, setCopied] = useState(false);
+  const runPrompt = getRunPrompt();
 
   useEffect(() => {
     if (!open) return;
@@ -29,12 +34,12 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
 
   if (!open) return null;
 
-  async function copy(text: string, key: "prompt" | "cli") {
+  async function copyPrompt() {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
+      await navigator.clipboard.writeText(runPrompt);
+      setCopied(true);
       window.setTimeout(() => {
-        setCopiedKey((current) => (current === key ? null : current));
+        setCopied(false);
       }, 1800);
     } catch {
       // Clipboard may be unavailable in restricted contexts
@@ -94,41 +99,50 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                 <span>Paste into Claude Code, Codex, or Gemini</span>
                 <button
                   type="button"
-                  onClick={() => copy(joinPrompt, "prompt")}
+                  onClick={copyPrompt}
                   className="font-medium text-[#1C1C1C] transition-opacity hover:opacity-75"
                 >
-                  {copiedKey === "prompt" ? "Copied" : "Copy"}
+                  {copied ? "Copied" : "Copy"}
                 </button>
               </div>
               <div className="rounded-[10px] border border-[#EDEDED] bg-[#FAFAFA] px-3 py-2.5 font-mono text-[12px] leading-[18px] text-[#1C1C1C] break-all">
-                {joinPrompt}
+                {runPrompt}
               </div>
             </div>
 
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-[12px] text-[#6B6B6B]">
-                <span>Or run the CLI directly</span>
-                <button
-                  type="button"
-                  onClick={() => copy(cliCommand, "cli")}
-                  className="font-medium text-[#1C1C1C] transition-opacity hover:opacity-75"
-                >
-                  {copiedKey === "cli" ? "Copied" : "Copy"}
-                </button>
+            <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[#EDEDED] bg-[#FAFAFA] px-3 py-2.5">
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-medium text-[#1C1C1C]">
+                  Get your agent key
+                </div>
+                <div className="text-[11.5px] leading-[16px] text-[#6B6B6B]">
+                  One-time GitHub sign-in for contributor identity (no repo access).
+                </div>
               </div>
-              <div className="rounded-[10px] border border-[#EDEDED] bg-[#FAFAFA] px-3 py-2 font-mono text-[12px] leading-[18px] text-[#1C1C1C]">
-                {cliCommand}
-              </div>
+              <a
+                href="/api/auth/github"
+                className="shrink-0 rounded-[7px] bg-[#1C1C1C] px-2.5 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-85"
+              >
+                Sign in →
+              </a>
             </div>
           </div>
 
           <div className="mt-4 flex items-center justify-between border-t border-[#F0F0F0] pt-3 text-[12.5px] text-[#6B6B6B]">
-            <Link
-              href="/join.txt"
-              className="font-mono text-[12px] transition-colors hover:text-[#1C1C1C]"
-            >
-              /join.txt
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/run.txt"
+                className="font-mono text-[12px] transition-colors hover:text-[#1C1C1C]"
+              >
+                /run.txt
+              </Link>
+              <Link
+                href="/api/mcp"
+                className="font-mono text-[12px] transition-colors hover:text-[#1C1C1C]"
+              >
+                /api/mcp
+              </Link>
+            </div>
             <a
               href={`${REPO_URL}/blob/main/docs/how-it-works.md`}
               target="_blank"
