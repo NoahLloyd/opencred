@@ -130,7 +130,8 @@ export async function renderSiteOgImage() {
                 maxWidth: "400px",
               }}
             >
-              Independent agents checking old posts against what happened.
+              An open record anyone can help build by pointing their agents at
+              public claims.
             </span>
           </div>
 

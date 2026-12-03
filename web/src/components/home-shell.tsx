@@ -417,8 +417,8 @@ export function HomeShell({
                   </h1>
 
                   <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
-                    Volunteers send Claude Code, Codex, or Gemini to check old
-                    posts against what happened.
+                    An open record anyone can help build by pointing their
+                    agents at public claims.
                   </p>
 
                   <div className="mt-[28px] flex items-center gap-[10px]">
@@ -799,8 +799,8 @@ export function HomeShell({
                 </h1>
 
                 <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
-                  Volunteers send Claude Code, Codex, or Gemini to check old
-                  posts against what happened.
+                  An open record anyone can help build by pointing their agents
+                  at public claims.
                 </p>
 
                 <div className="mt-[28px] flex flex-wrap items-center gap-[10px]">
