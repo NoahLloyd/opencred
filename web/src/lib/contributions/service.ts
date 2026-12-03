@@ -1,6 +1,7 @@
 import {
   documentExtractionProgress,
   extractClaimContext,
+  verifiedExtractionQuotes,
   normalizeCandidateQuote,
   suggestSources,
   validateClaim,
@@ -11,6 +12,7 @@ import {
   type Claim,
   type Contribution,
   type Document,
+  type DocumentExtractionEntry,
   type EvidenceItem,
   type Person,
 } from "@opencred/core";
@@ -45,6 +47,11 @@ export interface ApiContext {
   bulkArchiver?: PageArchiver;
   /** The seed records, loaded on first use. */
   seed(): Promise<SeedRecords>;
+  /**
+   * The current method version, computed from the method files when @opencred/core was built
+   * (CURRENT_METHOD_VERSION). Contributions declaring any other version are refused.
+   */
+  methodVersion: string;
   /** Auditor accounts and their keys (see auditorKeysFromEnvironment). */
   auditorKeys: ReadonlyMap<string, string>;
   clock: VerifierClock;
@@ -95,6 +102,19 @@ function json(value: unknown): string {
 function newContributionId(context: ApiContext, now: Date): string {
   const stamp = now.toISOString().replace(/[-:.]/g, "");
   return "ct_" + stamp + "_" + context.randomHex(4);
+}
+
+/** Accepted extraction contributions as the completeness rule reads them, by document id, oldest first. */
+function extractionEntriesByDocument(contributions: readonly StoredContribution[]): Map<string, DocumentExtractionEntry[]> {
+  const byDocument = new Map<string, DocumentExtractionEntry[]>();
+  for (const stored of contributions) {
+    const c = stored.contribution;
+    if (!entersRecord(stored) || c.kind !== "extraction") continue;
+    const list = byDocument.get(c.payload.document_id) ?? [];
+    list.push({ contributor: c.contributor, intake_kind: c.payload.intake_kind, verified_quotes: verifiedExtractionQuotes(c) });
+    byDocument.set(c.payload.document_id, list);
+  }
+  return byDocument;
 }
 
 /** Records a contribution points at that must exist before it can be checked; empty when all are present. */
@@ -291,9 +311,7 @@ async function materialize(context: ApiContext, state: ApiState, stored: StoredC
       written.claims.push(claim.id);
     }
 
-    const extractions = [...state.contributions, stored]
-      .filter((s) => entersRecord(s) && s.contribution.kind === "extraction" && s.contribution.payload.document_id === documentId)
-      .map((s) => ({ contributor: s.contribution.contributor, intake_kind: (s.contribution as Extract<Contribution, { kind: "extraction" }>).payload.intake_kind }));
+    const extractions = extractionEntriesByDocument([...state.contributions, stored]).get(documentId) ?? [];
     const progress = documentExtractionProgress(document, extractions);
     await saveDocument(existing, { ...document, extraction_complete: progress.complete });
   }
@@ -353,6 +371,18 @@ export async function submitContribution(context: ApiContext, request: Request, 
   const validation = validateContribution(candidate);
   if (!validation.valid) {
     return { status: 400, body: { error: "Contribution does not match the Contribution schema", errors: validation.errors } };
+  }
+
+  if (validation.data.method_version !== context.methodVersion) {
+    return {
+      status: 409,
+      body: {
+        error:
+          "method_version " + validation.data.method_version + " is not opencred's current method version " + context.methodVersion +
+          ". Update your checkout of the opencred repository (agent/prompts and packages/core), rerun the work with the current method, and submit again.",
+        method_version: context.methodVersion,
+      },
+    };
   }
 
   const state = await loadState(context.store, await context.seed());
@@ -563,14 +593,7 @@ export async function listOpenWork(context: ApiContext, request: Request, option
     .filter((p) => p.suggested_sources.length > 0)
     .sort((a, b) => a.documents - b.documents || compareStrings(a.person_id, b.person_id));
 
-  const extractionsByDocument = new Map<string, { contributor: string; intake_kind: "single_submission" | "document_extraction" }[]>();
-  for (const stored of state.contributions) {
-    const c = stored.contribution;
-    if (!entersRecord(stored) || c.kind !== "extraction") continue;
-    const list = extractionsByDocument.get(c.payload.document_id) ?? [];
-    list.push({ contributor: c.contributor, intake_kind: c.payload.intake_kind });
-    extractionsByDocument.set(c.payload.document_id, list);
-  }
+  const extractionsByDocument = extractionEntriesByDocument(state.contributions);
   const extraction = documents
     .map((d) => ({ document: d, progress: documentExtractionProgress(d, extractionsByDocument.get(d.id) ?? []) }))
     .filter(({ progress }) => !progress.complete)
@@ -588,6 +611,7 @@ export async function listOpenWork(context: ApiContext, request: Request, option
       archive_status: d.archive_status ?? "archived",
       full_extractors: progress.full_extractors,
       extractions_needed: progress.extractions_needed,
+      extractions_disagree: progress.extractions_disagree,
       single_claim_submitted: progress.single_claim_submitted,
     }));
 
@@ -615,6 +639,7 @@ export async function listOpenWork(context: ApiContext, request: Request, option
     status: 200,
     body: {
       generated_at: at,
+      method_version: context.methodVersion,
       people_with_coverage_gaps: section(people),
       documents_needing_extraction: section(extraction),
       claims_needing_criteria: section(needsCriteria),

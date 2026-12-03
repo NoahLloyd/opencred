@@ -15,12 +15,16 @@
       "types": "./dist/src/method-version-node.d.ts",
       "import": "./dist/src/method-version-node.js"
     },
+    "./current-method-version": {
+      "types": "./dist/current-method-version.d.ts",
+      "import": "./dist/current-method-version.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "scripts": {
     "generate:types": "bun scripts/generate-types.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && tsc -p tsconfig.build.json",
+    "build": "tsc --noEmit && tsc -p tsconfig.build.json && bun scripts/write-method-version.ts",
     "test": "bun test"
   },
   "dependencies": {

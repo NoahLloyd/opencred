@@ -1,4 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { CURRENT_METHOD_VERSION } from "@opencred/core/current-method-version";
 import { HostRateLimiter, PageArchiver, PageFetcher, systemClock, WaybackClient } from "@opencred/verifier";
 import { after } from "next/server";
 import { RecordStoreArchiveStore } from "./archive-store";
@@ -33,6 +34,7 @@ export function apiContextFromEnvironment(env: Record<string, string | undefined
     archiver,
     bulkArchiver,
     seed: loadEtakSeed,
+    methodVersion: CURRENT_METHOD_VERSION.version,
     auditorKeys: auditorKeysFromEnvironment(env),
     clock: systemClock,
     randomHex: (bytes) => randomBytes(bytes).toString("hex"),

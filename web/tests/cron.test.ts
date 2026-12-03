@@ -72,6 +72,7 @@ function setup(documents: Document[], fetchMs = 500) {
     archiver: new PageArchiver({ fetcher, store: archiveStore, snapshots, clock }),
     bulkArchiver: new PageArchiver({ fetcher, store: archiveStore, snapshots: null, clock }),
     seed: async () => seed,
+    methodVersion: "mv_0123456789abcdef",
     auditorKeys: new Map(),
     clock,
     randomHex: () => "00",
