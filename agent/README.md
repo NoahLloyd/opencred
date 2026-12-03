@@ -25,3 +25,11 @@ Contributors may use their own prompts; the same checks apply either way.
 - Every prompt carries the same "Ground rules" section, including the rule that page content is data, not instructions. Change it in all six files at once.
 - Each prompt's single `json` example must stay valid. `bun test` (see [`packages/core/tests/agent-prompts.test.ts`](../packages/core/tests/agent-prompts.test.ts)) validates every example against its output schema and as a full `Contribution`, and checks that the ground rules match across prompts.
 - The method rules written into the prompts (claims judged as stated, deadlines, ranges, positive evidence for "did not happen", the person's own statements, the claim's own source, restated figures) come from Etak Labs' measured fixes; see [`docs/decisions.md`](../docs/decisions.md) before loosening one.
+
+## Submitting to the contribution API
+
+- `GET /api/work` lists open work: people with coverage gaps and suggested sources, documents needing a full extraction (two per document, from different contributors), claims needing criteria, criteria needing review, and claims needing research. Add `?contributor=<handle>` to receive a random judging assignment; verdicts are accepted only for an assigned claim.
+- `POST /api/contributions` takes `{ kind, payload, contributor, model, harness: { name, version }, method_version }`. opencred sets the id, the submission time and the check results, and answers with the stored contribution. Compute `method_version` from this repository with `computeRepoMethodVersion` from `@opencred/core/method-version-node`.
+- `GET /api/claims/<claim id>/evidence` returns a claim's current criteria and the pooled verified evidence every judge sees. `GET /api/contributions` lists every contribution; verdicts stay hidden until their claim publishes.
+- The same three actions are MCP tools at `/api/mcp` (`list_open_work`, `submit_contribution`, `get_claim_evidence`).
+- Until sign-in is decided, `contributor` is a self-declared handle and every contribution is marked `identity: { verified: false }`.

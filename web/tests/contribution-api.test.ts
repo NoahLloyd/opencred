@@ -1,0 +1,466 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { recomputePersonScores, type Claim, type Document, type Person } from "@opencred/core";
+import { HostRateLimiter, PageArchiver, PageFetcher, type TransportRequest, type TransportResponse, type VerifierClock } from "@opencred/verifier";
+import { RecordStoreArchiveStore } from "../src/lib/contributions/archive-store";
+import {
+  handleClaimEvidenceGet,
+  handleContributionsGet,
+  handleContributionsPost,
+  handleCronGet,
+  handleMcpGet,
+  handleMcpRequest,
+  handleWorkGet,
+} from "../src/lib/contributions/handlers";
+import { loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
+import type { ApiContext } from "../src/lib/contributions/service";
+import { FileSystemRecordStore, RecordExistsError, storeFromEnvironment } from "../src/lib/contributions/store";
+
+const KEYNOTE = "https://news.example/keynote";
+const REPORT = "https://stats.example/report";
+const PAGES: Record<string, string> = {
+  [KEYNOTE]: "<html><body><p>Thank you all for coming. We will ship two million units in 2025, and we will open 14 new markets.</p></body></html>",
+  [REPORT]: "<html><body><p>The company shipped 2.1 million units in 2025, according to its annual filing.</p></body></html>",
+};
+
+const ADA: Person = { id: "s_ada", slug: "ada-example", name: "Ada Example", kind: "person", public_links: {} };
+const PENDING_KEYNOTE: Document = {
+  id: "d_keynote",
+  url: KEYNOTE,
+  title: "Keynote",
+  published_at: { date: "2024-03-01", precision: "day" },
+  text_sha256: null,
+  archive_url: null,
+  archive_status: "pending",
+  added_by: "etak",
+  person_ids: ["s_ada"],
+  extraction_complete: false,
+};
+const SEED: SeedRecords = { persons: [ADA], documents: [PENDING_KEYNOTE], claims: [], criteria: [] };
+
+/** A clock that moves one second on every reading, so every submission gets a later timestamp. */
+class SteppingClock implements VerifierClock {
+  private time = Date.parse("2026-12-03T12:00:00.000Z");
+  now(): Date {
+    this.time += 1000;
+    return new Date(this.time);
+  }
+  async sleep(): Promise<void> {}
+}
+
+let dir: string;
+let fetched: string[];
+
+function makeContext(seed: SeedRecords = SEED): ApiContext {
+  const store = new FileSystemRecordStore(dir);
+  const archiveStore = new RecordStoreArchiveStore(store);
+  const clock = new SteppingClock();
+  const transport = async (request: TransportRequest): Promise<TransportResponse> => {
+    fetched.push(request.url.href);
+    const page = PAGES[request.url.href];
+    if (page === undefined) return { status: 404, headers: {}, body: new Uint8Array() };
+    return { status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: new TextEncoder().encode(page) };
+  };
+  const fetcher = new PageFetcher({ transport, resolveHost: async () => ["93.184.216.34"], rateLimiter: new HostRateLimiter({ intervalMs: 0, clock }) });
+  let counter = 0;
+  return {
+    store,
+    archiveStore,
+    archiver: new PageArchiver({ fetcher, store: archiveStore, snapshots: null, clock }),
+    seed: async () => seed,
+    auditorKeys: new Map([["etak-labs", "auditor-secret"]]),
+    clock,
+    randomHex: (bytes) => (counter++).toString(16).padStart(bytes * 2, "0"),
+    randomIndex: () => 0,
+    waitUntil: () => {},
+  };
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "opencred-api-"));
+  fetched = [];
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const META = { model: "claude-opus-5-5", harness: { name: "claude-code", version: "2.1.0" }, method_version: "mv_0123456789abcdef" };
+
+function post(context: ApiContext, body: unknown, headers: Record<string, string> = {}) {
+  const request = new Request("http://localhost/api/contributions", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+  return handleContributionsPost(request, context);
+}
+
+async function submit(context: ApiContext, body: Record<string, unknown>, headers: Record<string, string> = {}) {
+  const response = await post(context, { ...META, ...body }, headers);
+  return { status: response.status, body: (await response.json()) as any };
+}
+
+async function work(context: ApiContext, contributor?: string) {
+  const url = "http://localhost/api/work" + (contributor ? "?contributor=" + contributor : "");
+  return (await (await handleWorkGet(new Request(url), context)).json()) as any;
+}
+
+async function contributions(context: ApiContext, query = "") {
+  return (await (await handleContributionsGet(new Request("http://localhost/api/contributions" + query), context)).json()) as any;
+}
+
+function extraction(contributor: string, intake_kind: "single_submission" | "document_extraction", quotes: string[]) {
+  return {
+    contributor,
+    kind: "extraction",
+    payload: {
+      person_id: "s_ada",
+      document_id: "d_keynote",
+      intake_kind,
+      claims: quotes.map((quote) => ({
+        quote,
+        said_on: { date: "2024-03-01", precision: "day" },
+        claim_type: "promise",
+        proposition: "Ada Example's company would ship two million units in 2025.",
+        due_date: { date: "2025", precision: "year" },
+        stated_probability: null,
+        hedging: null,
+        topic: "shipments",
+      })),
+    },
+  };
+}
+
+const PROMISE = "We will ship two million units in 2025";
+
+describe("POST /api/contributions", () => {
+  it("rejects malformed, schema-invalid and badly identified contributions without storing them", async () => {
+    const context = makeContext();
+    expect((await post(context, "{not json")).status).toBe(400);
+    const invalid = await submit(context, { contributor: "alice", kind: "extraction", payload: { person_id: "s_ada" } });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.errors.length).toBeGreaterThan(0);
+    expect((await submit(context, { ...extraction("-bad-", "single_submission", [PROMISE]) })).status).toBe(400);
+    const reserved = await submit(context, { ...extraction("etak", "single_submission", [PROMISE]) });
+    expect(reserved.status).toBe(400);
+    expect(reserved.body.error).toContain("reserved");
+    const unknown = await submit(context, {
+      contributor: "alice",
+      kind: "criteria_review",
+      payload: { claim_id: "c_missing", criteria_id: "cr_missing", decision: "accept", notes: "Fine." },
+    });
+    expect(unknown.status).toBe(422);
+    expect(unknown.body.errors).toContain("claim c_missing not found");
+    expect((await contributions(context)).total).toBe(0);
+    expect(fetched).toEqual([]);
+  });
+
+  it("stores a valid contribution with server-set id, time and checks, and marks the identity unverified", async () => {
+    const context = makeContext();
+    const result = await submit(context, {
+      ...extraction("alice", "single_submission", [PROMISE]),
+      id: "ct_mine",
+      submitted_at: "2020-01-01T00:00:00Z",
+      check_results: { status: "passed" },
+      contributor_role: "auditor",
+    });
+    expect(result.status).toBe(201);
+    expect(result.body.contribution.contributor_role).toBe("contributor");
+    const { contribution, identity } = result.body;
+    expect(contribution.id).toMatch(/^ct_20261203T\d{9}Z_[0-9a-f]{8}$/);
+    expect(contribution.id).not.toBe("ct_mine");
+    expect(contribution.submitted_at.startsWith("2026-12-03T12:00:")).toBe(true);
+    expect(contribution.contributor).toBe("alice");
+    expect(contribution.model).toBe("claude-opus-5-5");
+    expect(contribution.harness).toEqual({ name: "claude-code", version: "2.1.0" });
+    expect(contribution.check_results.status).toBe("passed");
+    expect(contribution.check_results.quote_checks[0].verified).toBe(true);
+    expect(identity).toEqual({ verified: false, method: "self_declared" });
+    expect(fetched).toEqual([KEYNOTE]);
+
+    const listed = await contributions(context);
+    expect(listed.total).toBe(1);
+    expect(listed.contributions[0].identity.verified).toBe(false);
+  });
+
+  it("stores a contribution whose quotes all fail, as failed, and adds no records", async () => {
+    const context = makeContext();
+    const result = await submit(context, extraction("alice", "single_submission", ["We will ship ten million units"]));
+    expect(result.status).toBe(201);
+    expect(result.body.contribution.check_results.status).toBe("failed");
+    expect(result.body.records.claims).toEqual([]);
+    expect((await work(context)).documents_needing_extraction.items[0].single_claim_submitted).toBe(false);
+  });
+});
+
+describe("single-claim rule", () => {
+  it("queues the document for two full extractions and holds the claim out of scores until then", async () => {
+    const context = makeContext();
+    const single = await submit(context, extraction("alice", "single_submission", [PROMISE]));
+    expect(single.body.records.claims).toHaveLength(1);
+    const claimPath = join(dir, "claims", single.body.records.claims[0] + ".json");
+    const claim = (await Bun.file(claimPath).json()) as Claim;
+    expect(claim.intake_kind).toBe("single_submission");
+    expect(claim.context).toContain("Thank you all for coming.");
+
+    let queue = (await work(context)).documents_needing_extraction;
+    expect(queue.items[0]).toMatchObject({ document_id: "d_keynote", single_claim_submitted: true, extractions_needed: 2, archive_status: "archived" });
+
+    const scores = async () => {
+      const document = (await Bun.file(join(dir, "documents", "d_keynote.json")).json()) as Document;
+      return recomputePersonScores([claim], [{ claim_id: claim.id, grade: "true" }], { seed: "s" }, [document]);
+    };
+    expect((await scores()).incomplete_extraction_claim_ids).toEqual([claim.id]);
+
+    await submit(context, extraction("bob", "document_extraction", [PROMISE, "we will open 14 new markets"]));
+    queue = (await work(context)).documents_needing_extraction;
+    expect(queue.items[0]).toMatchObject({ document_id: "d_keynote", full_extractors: ["bob"], extractions_needed: 1 });
+    expect((await scores()).incomplete_extraction_claim_ids).toEqual([claim.id]);
+
+    const third = await submit(context, extraction("carol", "document_extraction", [PROMISE]));
+    expect(third.body.records.claims).toEqual([]);
+    queue = (await work(context)).documents_needing_extraction;
+    expect(queue.items.find((d: { document_id: string }) => d.document_id === "d_keynote")).toBeUndefined();
+    const after = await scores();
+    expect(after.incomplete_extraction_claim_ids).toEqual([]);
+    expect(after.sample.sampled.map((c) => c.id)).toEqual([claim.id]);
+  });
+});
+
+describe("criteria, research, judging and verdict visibility", () => {
+  it("runs a claim from criteria to a published verdict, hiding verdicts until it publishes", async () => {
+    const context = makeContext();
+    const extracted = await submit(context, extraction("alice", "document_extraction", [PROMISE]));
+    const claimId: string = extracted.body.records.claims[0];
+    expect((await work(context)).claims_needing_criteria.items.map((c: { claim_id: string }) => c.claim_id)).toEqual([claimId]);
+
+    const criteria = await submit(context, {
+      contributor: "dave",
+      kind: "criteria",
+      payload: {
+        claim_id: claimId,
+        grade_standards: {
+          true: "Two million or more units shipped in 2025.",
+          mostly_true: "Between 1.8 and 2 million units shipped in 2025.",
+          mixed: "Between 1.5 and 1.8 million units shipped in 2025.",
+          mostly_false: "Between 1 and 1.5 million units shipped in 2025.",
+          false: "Fewer than 1 million units shipped in 2025.",
+        },
+        judge_at: "2026-01-31",
+        evidence_needed: ["Company filing with 2025 unit shipments"],
+      },
+    });
+    expect(criteria.body.contribution.check_results.status).toBe("passed");
+    const criteriaId = "cr_" + criteria.body.contribution.id.slice(3);
+    expect((await work(context)).criteria_needing_review.items[0]).toMatchObject({ claim_id: claimId, criteria_id: criteriaId });
+
+    const review = (contributor: string) =>
+      submit(context, { contributor, kind: "criteria_review", payload: { claim_id: claimId, criteria_id: criteriaId, decision: "accept", notes: "Clear bands." } });
+    const own = await review("dave");
+    expect(own.body.contribution.check_results.status).toBe("failed");
+    expect(own.body.contribution.check_results.errors.join(" ")).toContain("cannot review");
+    expect((await review("erin")).body.contribution.check_results.status).toBe("passed");
+    expect((await work(context)).claims_needing_research.items[0]).toMatchObject({ claim_id: claimId, evidence_items: 0 });
+
+    const research = await submit(context, {
+      contributor: "frank",
+      kind: "research",
+      payload: {
+        claim_id: claimId,
+        criteria_id: criteriaId,
+        evidence: [
+          {
+            url: REPORT,
+            publisher: "Stats Example",
+            published_at: { date: "2026-02-01", precision: "day" },
+            quote: "The company shipped 2.1 million units in 2025",
+            note: "Shipments in 2025 were 2.1 million units.",
+            independence: "official_record",
+          },
+          {
+            url: REPORT,
+            publisher: "Stats Example",
+            published_at: { date: "2026-02-01", precision: "day" },
+            quote: "The company shipped 3 million units in 2025",
+            note: "A different figure.",
+            independence: "official_record",
+          },
+        ],
+      },
+    });
+    expect(research.body.contribution.check_results.status).toBe("passed");
+    expect(research.body.contribution.check_results.criteria_before_evidence).toBe(true);
+    expect(research.body.records.evidence).toHaveLength(1);
+
+    const evidence = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
+    expect(evidence.counts).toEqual({ pooled: 1, dropped_unverified: 1, notes_hidden: 0 });
+    expect(evidence.evidence[0].quote).toBe("The company shipped 2.1 million units in 2025");
+    expect(evidence.criteria).toMatchObject({ id: criteriaId, accepted: true });
+    expect(evidence.publication).toEqual({ status: "unpublished" });
+    expect((await handleClaimEvidenceGet(context, "c_missing")).status).toBe(404);
+
+    expect((await work(context, "frank")).judging.assignment).toBeNull();
+    expect((await work(context)).judging).toMatchObject({ claims_awaiting_judges: 1, assignment: null });
+
+    const verdict = (contributor: string, model: string, grade: string) =>
+      submit(context, {
+        contributor,
+        model,
+        kind: "verdict",
+        payload: {
+          claim_id: claimId,
+          criteria_id: criteriaId,
+          grade,
+          on_time: true,
+          rationale: "The filing reports 2.1 million units shipped in 2025.",
+          evidence_used: [evidence.evidence[0].id],
+          evidence_basis: "official_record",
+        },
+      });
+
+    const unassigned = await verdict("mallory", "gpt-5.4", "false");
+    expect(unassigned.body.contribution.check_results.status).toBe("failed");
+    expect(unassigned.body.contribution.check_results.errors.join(" ")).toContain("was not assigned");
+
+    const judges: [string, string, string][] = [
+      ["grace", "claude-opus-5-5", "true"],
+      ["henry", "gpt-5.4", "mostly_true"],
+      ["ivan", "gemini-3-pro", "true"],
+    ];
+    for (const [index, [judge, model, grade]] of judges.entries()) {
+      const assignment = (await work(context, judge)).judging.assignment;
+      expect(assignment).toMatchObject({ contributor: judge, claim_id: claimId, criteria_id: criteriaId });
+      expect((await work(context, judge)).judging.assignment.id).toBe(assignment.id);
+      const submitted = await verdict(judge, model, grade);
+      expect(submitted.body.contribution.check_results).toMatchObject({ status: "passed", judge_independent_of_claim: true });
+
+      const listed = await contributions(context, "?kind=verdict");
+      const shown = listed.contributions.filter((c: any) => c.contribution.check_results.status === "passed");
+      if (index < judges.length - 1) {
+        for (const view of shown) {
+          expect(view.contribution.payload.grade).toBeUndefined();
+          expect(view.contribution.payload.rationale).toBeUndefined();
+          expect(view.hidden).toContain("hidden");
+        }
+      } else {
+        expect(shown.map((v: any) => v.contribution.payload.grade).sort()).toEqual(["mostly_true", "true", "true"]);
+      }
+    }
+
+    const published = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
+    expect(published.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
+    expect((await work(context, "judy")).judging).toMatchObject({ claims_awaiting_judges: 0, assignment: null });
+  });
+});
+
+describe("auditor accounts", () => {
+  it("need their key, get the auditor role, and add nothing to the record", async () => {
+    const context = makeContext();
+    const noKey = await submit(context, extraction("etak-labs", "document_extraction", [PROMISE]));
+    expect(noKey.status).toBe(401);
+    const wrongKey = await submit(context, extraction("Etak-Labs", "document_extraction", [PROMISE]), { authorization: "Bearer nope" });
+    expect(wrongKey.status).toBe(401);
+
+    const rerun = await submit(context, extraction("etak-labs", "document_extraction", [PROMISE]), { authorization: "Bearer auditor-secret" });
+    expect(rerun.status).toBe(201);
+    expect(rerun.body.contribution.contributor_role).toBe("auditor");
+    expect(rerun.body.identity).toEqual({ verified: true, method: "auditor_key" });
+    expect(rerun.body.contribution.check_results.status).toBe("passed");
+    expect(rerun.body.records).toEqual({ persons: [], documents: [], claims: [], evidence: [] });
+    const queued = (await work(context)).documents_needing_extraction.items[0];
+    expect(queued).toMatchObject({ document_id: "d_keynote", full_extractors: [], extractions_needed: 2 });
+
+    const auditorWork = await (await handleWorkGet(new Request("http://localhost/api/work?contributor=etak-labs", { headers: { authorization: "Bearer auditor-secret" } }), context)).json();
+    expect((auditorWork as any).judging.assignment).toBeNull();
+  });
+});
+
+describe("POST /api/mcp", () => {
+  async function rpc(context: ApiContext, message: unknown) {
+    const response = await handleMcpRequest(new Request("http://localhost/api/mcp", { method: "POST", body: JSON.stringify(message) }), context);
+    return { status: response.status, body: response.status === 202 ? null : ((await response.json()) as any) };
+  }
+
+  it("initialises and lists the three tools", async () => {
+    const context = makeContext();
+    const init = await rpc(context, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
+    expect(init.body.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "opencred" } });
+    expect((await rpc(context, { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
+    const tools = await rpc(context, { jsonrpc: "2.0", id: 2, method: "tools/list" });
+    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(["list_open_work", "submit_contribution", "get_claim_evidence"]);
+    expect((await rpc(context, { jsonrpc: "2.0", id: 3, method: "resources/list" })).body.error.code).toBe(-32601);
+    expect(handleMcpGet().status).toBe(405);
+  });
+
+  it("calls each tool through the same code as the HTTP routes", async () => {
+    const context = makeContext();
+    const call = (id: number, name: string, args: unknown) => rpc(context, { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
+
+    const submitted = await call(1, "submit_contribution", { contribution: { ...META, ...extraction("alice", "single_submission", [PROMISE]) } });
+    expect(submitted.body.result.isError).toBe(false);
+    const claimId = submitted.body.result.structuredContent.records.claims[0];
+    expect(JSON.parse(submitted.body.result.content[0].text).contribution.contributor).toBe("alice");
+
+    const open = await call(2, "list_open_work", { limit: 5 });
+    expect(open.body.result.structuredContent.documents_needing_extraction.items[0].document_id).toBe("d_keynote");
+
+    const evidence = await call(3, "get_claim_evidence", { claim_id: claimId });
+    expect(evidence.body.result.structuredContent.claim.id).toBe(claimId);
+    expect((await call(4, "get_claim_evidence", { claim_id: "c_missing" })).body.result.isError).toBe(true);
+    expect((await call(5, "submit_contribution", { contribution: { kind: "verdict" } })).body.result.isError).toBe(true);
+    expect((await call(6, "no_such_tool", {})).body.error.code).toBe(-32602);
+  });
+});
+
+describe("GET /api/cron/process", () => {
+  it("refuses without the cron secret and archives pending documents with it", async () => {
+    const context = makeContext();
+    const request = (auth?: string) => new Request("http://localhost/api/cron/process", { headers: auth ? { authorization: auth } : {} });
+    expect((await handleCronGet(request("Bearer s3cret"), context, undefined)).status).toBe(503);
+    expect((await handleCronGet(request("Bearer wrong"), context, "s3cret")).status).toBe(401);
+    const response = await handleCronGet(request("Bearer s3cret"), context, "s3cret");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ pending_documents: 1, archived: ["d_keynote"], failed: [], remaining: 0 });
+    const document = (await Bun.file(join(dir, "documents", "d_keynote.json")).json()) as Document;
+    expect(document).toMatchObject({ archive_status: "archived", archive_url: null });
+    expect(document.text_sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("record stores and seed", () => {
+  it("creates file records once and lists them by prefix", async () => {
+    const store = new FileSystemRecordStore(dir);
+    await store.create("contributions/ct_1.json", "{}");
+    await expect(store.create("contributions/ct_1.json", "{}")).rejects.toBeInstanceOf(RecordExistsError);
+    await store.write("documents/d_1.json", "1");
+    await store.write("documents/d_1.json", "2");
+    expect(await store.read("documents/d_1.json")).toBe("2");
+    expect(await store.list("contributions/")).toEqual(["contributions/ct_1.json"]);
+    expect(await store.list("missing/")).toEqual([]);
+    await expect(store.read("../escape.json")).rejects.toThrow("invalid record key");
+  });
+
+  it("refuses writes with 503 on Vercel when no Blob token is set", async () => {
+    const context = { ...makeContext(), store: storeFromEnvironment({ VERCEL: "1" }) };
+    const response = await post(context, { ...META, ...extraction("alice", "single_submission", [PROMISE]) });
+    expect(response.status).toBe(503);
+    expect(((await response.json()) as any).error).toContain("BLOB_READ_WRITE_TOKEN");
+    expect(storeFromEnvironment({ BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_x" }).constructor.name).toBe("VercelBlobRecordStore");
+  });
+
+  it("serves the Etak records as open work", async () => {
+    const seed = await loadEtakSeed();
+    expect(await loadEtakSeed()).toBe(seed);
+    const manifest = JSON.parse(await readFile(new URL("../../data/etak/manifest.json", import.meta.url), "utf8"));
+    expect(seed.claims).toHaveLength(manifest.records.claim);
+    expect(seed.criteria).toHaveLength(manifest.records.criteria);
+    expect(seed.documents).toHaveLength(manifest.records.document);
+    const started = performance.now();
+    const open = await work(makeContext(seed));
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(open.documents_needing_extraction.total).toBe(seed.documents.length);
+    expect(open.criteria_needing_review.total).toBeGreaterThan(0);
+    expect(open.people_with_coverage_gaps.total).toBe(seed.persons.length);
+  });
+});

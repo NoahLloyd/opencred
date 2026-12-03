@@ -10,6 +10,7 @@
   "scripts": {
     "dev:web": "bun --filter @opencred/web dev",
     "dev:extension": "bun --filter @opencred/extension dev",
-    "build": "bun --filter '*' build"
+    "build": "bun --filter '*' build",
+    "postinstall": "bun --filter '@opencred/core' --filter '@opencred/verifier' build"
   }
 }
