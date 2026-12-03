@@ -288,17 +288,31 @@ describe("Person schema", () => {
           name: "GiveWell",
           kind: "organisation",
           group: "orgs",
-          public_links: { x_handle: "GiveWell", linkedin_slug: "company/givewell" },
+          public_links: {
+            x_handle: "GiveWell",
+            linkedin_slug: "company/givewell",
+            bluesky_handle: "givewell.org",
+          },
+        })
+      ).valid
+    ).toBe(true);
+    expect(
+      validatePerson(
+        makePerson({
+          public_links: { x_handle: "GaryMarcus", linkedin_slug: null, bluesky_handle: null },
         })
       ).valid
     ).toBe(true);
   });
 
-  it("rejects invalid kind, bad slug, non-http URL, and extra properties", () => {
+  it("rejects invalid kind, bad slug, non-http URL, empty bluesky_handle, and extra properties", () => {
     expect(validatePerson(makePerson({ kind: "organization" })).valid).toBe(false);
     expect(validatePerson(makePerson({ slug: "Jeff_Bezos" })).valid).toBe(false);
     expect(
       validatePerson(makePerson({ public_links: { website: "javascript:alert(1)" } })).valid
+    ).toBe(false);
+    expect(
+      validatePerson(makePerson({ public_links: { bluesky_handle: "" } })).valid
     ).toBe(false);
     expect(validatePerson(makePerson({ extra_field: true })).valid).toBe(false);
   });

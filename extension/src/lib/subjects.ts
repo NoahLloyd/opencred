@@ -8,6 +8,7 @@ export interface SubjectIndex {
   bySlug: Map<string, Subject>;
   byXHandle: Map<string, Subject>;
   byLinkedInKey: Map<string, Subject>;
+  byBlueskyHandle: Map<string, Subject>;
 }
 
 const RESERVED_X_PATHS = new Set([
@@ -92,10 +93,44 @@ export function extractLinkedInKeyFromHref(href: string, baseOrigin = 'https://w
   }
 }
 
+export const BLUESKY_ROOT_PATH_RE = /^\/profile\/([^/?#]+)\/?$/i;
+export const BLUESKY_HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+export function normalizeBlueskyHandle(raw: string): string {
+  return raw.trim().replace(/^@+/, '').toLowerCase();
+}
+
+export function extractBlueskyHandleFromHref(
+  href: string,
+  baseOrigin = 'https://bsky.app',
+): string | null {
+  try {
+    const url = new URL(href, baseOrigin);
+    const host = url.hostname.toLowerCase();
+    if (
+      host !== 'bsky.app' &&
+      host !== 'www.bsky.app' &&
+      host !== new URL(baseOrigin).hostname.toLowerCase()
+    ) {
+      return null;
+    }
+    const match = url.pathname.match(BLUESKY_ROOT_PATH_RE);
+    const rawSegment = match?.[1];
+    if (!rawSegment) return null;
+    const handle = normalizeBlueskyHandle(decodeURIComponent(rawSegment));
+    if (!handle || handle.startsWith('did:') || handle.includes('/')) return null;
+    if (!BLUESKY_HANDLE_RE.test(handle)) return null;
+    return handle;
+  } catch {
+    return null;
+  }
+}
+
 export function buildSubjectIndex(subjects: Subject[]): SubjectIndex {
   const bySlug = new Map<string, Subject>();
   const byXHandle = new Map<string, Subject>();
   const byLinkedInKey = new Map<string, Subject>();
+  const byBlueskyHandle = new Map<string, Subject>();
 
   for (const subject of subjects) {
     if (!subject?.slug || !subject?.name) continue;
@@ -106,6 +141,12 @@ export function buildSubjectIndex(subjects: Subject[]): SubjectIndex {
     if (subject.linkedin_slug) {
       byLinkedInKey.set(normalizeLinkedInSlug(subject.linkedin_slug), subject);
     }
+    if (subject.bluesky_handle) {
+      const normalized = normalizeBlueskyHandle(subject.bluesky_handle);
+      if (normalized) {
+        byBlueskyHandle.set(normalized, subject);
+      }
+    }
   }
 
   return {
@@ -113,6 +154,7 @@ export function buildSubjectIndex(subjects: Subject[]): SubjectIndex {
     bySlug,
     byXHandle,
     byLinkedInKey,
+    byBlueskyHandle,
   };
 }
 
@@ -199,6 +241,13 @@ export function isValidSubjectList(value: unknown): value is Subject[] {
       item.linkedin_slug !== null &&
       item.linkedin_slug !== undefined &&
       typeof item.linkedin_slug !== 'string'
+    ) {
+      return false;
+    }
+    if (
+      item.bluesky_handle !== null &&
+      item.bluesky_handle !== undefined &&
+      typeof item.bluesky_handle !== 'string'
     ) {
       return false;
     }

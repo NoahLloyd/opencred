@@ -21,7 +21,7 @@ export function createInlineMark(
   host.style.justifyContent = 'center';
   host.style.alignSelf = 'center';
   host.style.verticalAlign = '-2px';
-  host.style.margin = platform === 'x' ? '0' : '0 0 0 5px';
+  host.style.margin = platform === 'x' ? '0' : platform === 'bluesky' ? '0 0 0 4px' : '0 0 0 5px';
   host.style.padding = '0';
   host.style.flexShrink = '0';
   host.style.lineHeight = '0';
