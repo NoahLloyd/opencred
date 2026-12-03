@@ -2,11 +2,29 @@ import { createHash } from "node:crypto";
 import { systemClock, type VerifierClock } from "./clock.js";
 import { extractPageText } from "./extract.js";
 import type { PageFetcher } from "./fetcher.js";
-import type { ArchiveRecord, ArchiveStore } from "./store.js";
-import type { SnapshotRequester } from "./wayback.js";
+import type { ArchiveRecord, ArchiveSnapshot, ArchiveStore } from "./store.js";
+import { hostMatches, type SnapshotRequester } from "./wayback.js";
 
 /** By default an archive younger than this is reused instead of fetching the page again. */
 export const DEFAULT_ARCHIVE_REUSE_MS = 24 * 60 * 60 * 1000;
+/** Wayback requests per archived page, the first included; after the last failure the snapshot stays failed. */
+export const DEFAULT_SNAPSHOT_MAX_ATTEMPTS = 3;
+/** A request still pending after this long is taken to have been lost (for example in a restart) and counts as a failed attempt. */
+export const DEFAULT_SNAPSHOT_STALE_MS = 3 * 60 * 60 * 1000;
+
+const SKIP_REASON = "host is on the snapshot skip list";
+
+/**
+ * Where an archived page's Wayback snapshot stands: an outcome (`saved`, `skipped`, or `failed` once
+ * every attempt has failed), a request still `in_flight`, or `due` for its next attempt (`attempts`
+ * made so far).
+ */
+export type SnapshotProgress =
+  | { state: "saved"; archive_url: string }
+  | { state: "skipped" }
+  | { state: "failed" }
+  | { state: "in_flight" }
+  | { state: "due"; attempts: number };
 
 export interface ArchivedPage {
   record: ArchiveRecord;
@@ -26,6 +44,10 @@ export interface PageArchiverOptions {
   store: ArchiveStore;
   /** Wayback Machine client; null to skip snapshot requests. */
   snapshots: SnapshotRequester | null;
+  /** Hosts (and their subdomains) never sent to Wayback; their pages are recorded as skipped. */
+  snapshotSkipHosts?: readonly string[];
+  snapshotMaxAttempts?: number;
+  snapshotStaleAfterMs?: number;
   clock?: VerifierClock;
   reuseWithinMs?: number;
 }
@@ -33,12 +55,17 @@ export interface PageArchiverOptions {
 /**
  * Fetches a cited URL, extracts its text, stores the text under its SHA-256 with an archive record,
  * and requests a Wayback Machine snapshot of the cited URL in the background, so the check never
- * waits for the archive. A stored archive of the same URL younger than reuseWithinMs is reused.
+ * waits for the archive. A stored archive of the same URL younger than reuseWithinMs is reused. Pages on
+ * a skip-listed host get no snapshot request; a failed request can be tried again with retrySnapshot,
+ * up to snapshotMaxAttempts in all.
  */
 export class PageArchiver {
   private readonly fetcher: PageFetcher;
   private readonly store: ArchiveStore;
   private readonly snapshots: SnapshotRequester | null;
+  private readonly skipHosts: readonly string[];
+  private readonly maxAttempts: number;
+  private readonly staleAfterMs: number;
   private readonly clock: VerifierClock;
   private readonly reuseWithinMs: number;
 
@@ -46,6 +73,9 @@ export class PageArchiver {
     this.fetcher = options.fetcher;
     this.store = options.store;
     this.snapshots = options.snapshots;
+    this.skipHosts = options.snapshotSkipHosts ?? [];
+    this.maxAttempts = options.snapshotMaxAttempts ?? DEFAULT_SNAPSHOT_MAX_ATTEMPTS;
+    this.staleAfterMs = options.snapshotStaleAfterMs ?? DEFAULT_SNAPSHOT_STALE_MS;
     this.clock = options.clock ?? systemClock;
     this.reuseWithinMs = options.reuseWithinMs ?? DEFAULT_ARCHIVE_REUSE_MS;
   }
@@ -71,7 +101,11 @@ export class PageArchiver {
       byte_length: page.body.length,
       title: extracted.title,
       text_sha256: textSha256,
-      snapshot: this.snapshots ? { status: "pending", requested_at: fetchedAt } : { status: "not_requested" },
+      snapshot: this.skipsSnapshot(url)
+        ? { status: "skipped", reason: SKIP_REASON }
+        : this.snapshots
+          ? { status: "pending", requested_at: fetchedAt, attempt: 1 }
+          : { status: "not_requested" },
     };
     await this.store.putRecord(record);
     return { record, text: extracted.text, reused: false, snapshot: this.requestSnapshot(record) };
@@ -87,9 +121,51 @@ export class PageArchiver {
     return { record, text, reused: true, snapshot: Promise.resolve(record) };
   }
 
+  /** True when the URL's host is on the snapshot skip list. */
+  skipsSnapshot(url: string): boolean {
+    return hostMatches(url, this.skipHosts);
+  }
+
+  /** Where a stored record's snapshot stands; see SnapshotProgress. */
+  snapshotProgress(record: ArchiveRecord): SnapshotProgress {
+    const snapshot = record.snapshot;
+    if (snapshot.status === "saved") return { state: "saved", archive_url: snapshot.archive_url };
+    if (snapshot.status === "skipped") return { state: "skipped" };
+    if (snapshot.status === "not_requested") return { state: "due", attempts: 0 };
+    const attempts = snapshot.attempt ?? 1;
+    const age = this.clock.now().getTime() - Date.parse(snapshot.requested_at);
+    if (snapshot.status === "pending" && !(age >= this.staleAfterMs)) return { state: "in_flight" };
+    return attempts >= this.maxAttempts ? { state: "failed" } : { state: "due", attempts };
+  }
+
+  /**
+   * Starts the next snapshot attempt for a stored record whose progress is `due`, and settles with the
+   * record once the outcome is stored. A skip-listed host is stored as skipped with no request. Any
+   * other record, or an archiver without a Wayback client, is returned as it is.
+   */
+  async retrySnapshot(record: ArchiveRecord): Promise<ArchiveRecord> {
+    const progress = this.snapshotProgress(record);
+    if (progress.state !== "due") return record;
+    if (this.skipsSnapshot(record.url)) return this.storeSnapshot(record, { status: "skipped", reason: SKIP_REASON });
+    if (!this.snapshots) return record;
+    const pending = await this.storeSnapshot(record, { status: "pending", requested_at: this.clock.now().toISOString(), attempt: progress.attempts + 1 });
+    return pending === record ? record : this.requestSnapshot(pending);
+  }
+
+  /** Stores the record with a new snapshot state; on a store error returns the record unchanged. */
+  private async storeSnapshot(record: ArchiveRecord, snapshot: ArchiveSnapshot): Promise<ArchiveRecord> {
+    const updated: ArchiveRecord = { ...record, snapshot };
+    try {
+      await this.store.putRecord(updated);
+      return updated;
+    } catch {
+      return record;
+    }
+  }
+
   private async requestSnapshot(record: ArchiveRecord): Promise<ArchiveRecord> {
     if (!this.snapshots || record.snapshot.status !== "pending") return record;
-    const requestedAt = record.snapshot.requested_at;
+    const { requested_at: requestedAt, attempt } = record.snapshot;
     const outcome = await this.snapshots
       .requestSnapshot(record.url)
       .catch((error: unknown) => ({ status: "failed" as const, error: `snapshot request threw: ${(error as Error).message}` }));
@@ -98,13 +174,13 @@ export class PageArchiver {
       ...record,
       snapshot:
         outcome.status === "saved"
-          ? { status: "saved", requested_at: requestedAt, completed_at: completedAt, archive_url: outcome.archive_url }
-          : { status: "failed", requested_at: requestedAt, completed_at: completedAt, error: outcome.error },
+          ? { status: "saved", requested_at: requestedAt, completed_at: completedAt, archive_url: outcome.archive_url, attempt }
+          : { status: "failed", requested_at: requestedAt, completed_at: completedAt, error: outcome.error, attempt },
     };
     try {
       await this.store.putRecord(updated);
     } catch (error) {
-      return { ...record, snapshot: { status: "failed", requested_at: requestedAt, completed_at: completedAt, error: `snapshot result not stored: ${(error as Error).message}` } };
+      return { ...record, snapshot: { status: "failed", requested_at: requestedAt, completed_at: completedAt, error: `snapshot result not stored: ${(error as Error).message}`, attempt } };
     }
     return updated;
   }

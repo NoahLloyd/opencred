@@ -48,8 +48,9 @@ export interface ApiContext {
   archiveStore: ArchiveStore;
   archiver: PageArchiver;
   /**
-   * The same archiver without Wayback snapshot requests, for bulk archiving by the cron job past its
-   * per-run snapshot allowance. When absent the cron job uses archiver for every page.
+   * The same archiver without Wayback snapshot requests, for bulk archiving by the cron job, which then
+   * requests snapshots through archiver within its per-run allowance. When absent the cron job archives
+   * with archiver, so every page gets a request as it is archived.
    */
   bulkArchiver?: PageArchiver;
   /** The seed records, loaded on first use. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { WaybackClient } from "../src/index.js";
+import { DEFAULT_SNAPSHOT_SKIP_HOSTS, hostMatches, parseHostList, WaybackClient } from "../src/index.js";
 import { FakeClock } from "./helpers.js";
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
@@ -106,5 +106,23 @@ describe("WaybackClient without credentials", () => {
     const client = new WaybackClient({ fetch: ok.fetch, clock, requestIntervalMs: 5_000 });
     await Promise.all([client.requestSnapshot("https://example.com/"), client.requestSnapshot("https://example.com/"), client.requestSnapshot("https://example.com/")]);
     expect(clock.sleeps).toEqual([5_000, 10_000]);
+  });
+});
+
+describe("snapshot skip list", () => {
+  it("parses a comma-separated host list", () => {
+    expect(parseHostList(" X.com, *.example.org ,, .news.example., ")).toEqual(["x.com", "example.org", "news.example"]);
+    expect(parseHostList(undefined)).toEqual([]);
+  });
+
+  it("matches a host and its subdomains, not other hosts that end the same way", () => {
+    const hosts = ["x.com", "example.org"];
+    expect(hostMatches("https://x.com/a/status/1", hosts)).toBe(true);
+    expect(hostMatches("https://mobile.x.com/a", hosts)).toBe(true);
+    expect(hostMatches("https://WWW.Example.org./page", hosts)).toBe(true);
+    expect(hostMatches("https://notx.com/a", hosts)).toBe(false);
+    expect(hostMatches("https://example.org.evil.test/", hosts)).toBe(false);
+    expect(hostMatches("not a url", hosts)).toBe(false);
+    expect(hostMatches("https://x.com/", DEFAULT_SNAPSHOT_SKIP_HOSTS)).toBe(false);
   });
 });

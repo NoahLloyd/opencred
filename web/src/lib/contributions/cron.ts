@@ -1,4 +1,5 @@
 import { validateDocument, type Document } from "@opencred/core";
+import type { ArchiveRecord, SnapshotProgress } from "@opencred/verifier";
 import type { ApiContext, ApiResult } from "./service";
 import { runSpotChecks } from "./oversight";
 import { loadState } from "./state";
@@ -7,7 +8,7 @@ import { loadState } from "./state";
  * How one cron run spends its time. The Railway cron service (web/scripts/run-cron.ts) calls the
  * route hourly and waits up to 10 minutes for the answer; archiving stops starting new pages at
  * archiveBudgetMs, so a run ends well inside that, with room for fetches already running (each is
- * capped at 30 s by the fetcher), for the snapshot-link pass and for the response, and runs never overlap.
+ * capped at 30 s by the fetcher), for the snapshot pass and for the response, and runs never overlap.
  */
 export interface PendingWorkOptions {
   /** Most documents to archive in one run. */
@@ -16,15 +17,16 @@ export interface PendingWorkOptions {
   concurrency: number;
   /** No new document starts archiving after this many milliseconds from the start of the run. */
   archiveBudgetMs: number;
-  /** The snapshot-link pass stops after this many milliseconds from the start of the run. */
+  /** The snapshot pass stops after this many milliseconds from the start of the run. */
   totalBudgetMs: number;
   /**
    * Wayback snapshot requests per run. Captures are spaced 5 s apart and run in the background after
    * the response; capping them keeps one run's queue (30 x 5 s, plus polling) well inside the hour
-   * before the next run. Later pages are archived with no snapshot requested.
+   * before the next run. Archived documents still without a snapshot outcome wait for later runs,
+   * those never attempted first.
    */
   snapshotsPerRun: number;
-  /** Lookups at once in the snapshot-link pass. */
+  /** Lookups at once in the snapshot pass. */
   linkConcurrency: number;
 }
 
@@ -70,10 +72,13 @@ async function pool<T>(items: readonly T[], width: number, shouldStop: () => boo
 
 /**
  * The cron job: archive documents still pending (imported records and others opencred has not
- * fetched), and copy finished Wayback snapshots onto archived documents. Pending documents are
- * grouped by host; up to `concurrency` hosts are fetched at once, each host's documents in id order
- * one after another through the shared per-host rate limiter, largest hosts first. No document
- * starts after the archive budget, so the run ends cleanly and the rest wait for the next run.
+ * fetched), then take every archived document without a snapshot outcome towards one. Pending
+ * documents are grouped by host; up to `concurrency` hosts are fetched at once, each host's documents
+ * in id order one after another through the shared per-host rate limiter, largest hosts first. No
+ * document starts after the archive budget, so the run ends cleanly and the rest wait for the next
+ * run. The snapshot pass records `snapshot_status` (and the link, when saved) once a page's snapshot
+ * is saved, skipped or has failed every attempt, and starts up to `snapshotsPerRun` requests for
+ * pages that are due one: never requested (archived by the cron job), or failed with attempts left.
  */
 export async function processPendingWork(context: ApiContext, overrides: Partial<PendingWorkOptions> = {}): Promise<ApiResult> {
   const options = { ...DEFAULT_PENDING_WORK_OPTIONS, ...overrides };
@@ -82,6 +87,7 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
 
   const state = await loadState(context.store, await context.seed());
   const documents = [...state.documents.values()].sort((a, b) => compareStrings(a.id, b.id));
+  const current = new Map(documents.map((d) => [d.id, d]));
   const pending = documents.filter((d) => d.archive_status === "pending");
 
   const byHost = new Map<string, Document[]>();
@@ -95,7 +101,7 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
 
   const archived: string[] = [];
   const failed: { document_id: string; error: string }[] = [];
-  const snapshots: Promise<unknown>[] = [];
+  const background: Promise<unknown>[] = [];
   let started = 0;
   let snapshotsRequested = 0;
   let stoppedBy: "done" | "limit" | "time_budget" = "done";
@@ -111,23 +117,25 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
     return false;
   };
 
+  // Without a bulk archiver every page gets its snapshot request as it is archived, with no cap.
+  const pageArchiver = context.bulkArchiver ?? context.archiver;
   await pool(lanes, options.concurrency, stopArchiving, async (lane) => {
     for (const document of lane) {
       if (stopArchiving()) return;
       started += 1;
-      const withSnapshot = snapshotsRequested < options.snapshotsPerRun || !context.bulkArchiver;
-      if (withSnapshot) snapshotsRequested += 1;
-      const archiver = withSnapshot ? context.archiver : context.bulkArchiver!;
       try {
-        const page = await archiver.archive(document.url);
-        snapshots.push(page.snapshot);
-        await saveDocument(context, {
+        const page = await pageArchiver.archive(document.url);
+        if (!page.reused && page.record.snapshot.status === "pending") snapshotsRequested += 1;
+        background.push(page.snapshot);
+        const updated: Document = {
           ...document,
           text_sha256: page.record.text_sha256,
           archive_status: "archived",
           archived_at: page.record.fetched_at,
-          archive_url: page.record.snapshot.status === "saved" ? page.record.snapshot.archive_url : null,
-        });
+          archive_url: null,
+        };
+        await saveDocument(context, updated);
+        current.set(document.id, updated);
         archived.push(document.id);
       } catch (error) {
         failed.push({ document_id: document.id, error: (error as Error).message });
@@ -135,18 +143,41 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
     }
   });
   const archiveSeconds = elapsed() / 1000;
-  context.waitUntil(Promise.all(snapshots));
 
   const linked: string[] = [];
-  const toLink = documents.filter((d) => d.archive_status !== "pending" && d.archive_url === null && d.text_sha256);
-  let linkChecked = 0;
-  await pool(toLink, options.linkConcurrency, () => elapsed() >= options.totalBudgetMs, async (document) => {
-    linkChecked += 1;
+  const recorded = { saved: 0, skipped: 0, failed: 0 };
+  const settle = async (document: Document, progress: SnapshotProgress) => {
+    if (progress.state === "saved") {
+      await saveDocument(context, { ...document, archive_url: progress.archive_url, snapshot_status: "saved" });
+      if (document.archive_url === null) linked.push(document.id);
+    } else if (progress.state === "skipped" || progress.state === "failed") {
+      await saveDocument(context, { ...document, snapshot_status: progress.state });
+    } else return;
+    recorded[progress.state] += 1;
+  };
+  const due: { document: Document; record: ArchiveRecord; attempts: number }[] = [];
+  const toCheck = [...current.values()].filter((d) => d.archive_status !== "pending" && d.text_sha256 && d.snapshot_status === undefined);
+  let checked = 0;
+  await pool(toCheck, options.linkConcurrency, () => elapsed() >= options.totalBudgetMs, async (document) => {
+    checked += 1;
+    if (document.archive_url !== null) return settle(document, { state: "saved", archive_url: document.archive_url });
     const record = await context.archiveStore.latestRecordForUrl(document.url);
-    if (record?.snapshot.status !== "saved") return;
-    await saveDocument(context, { ...document, archive_url: record.snapshot.archive_url });
-    linked.push(document.id);
+    if (!record) return;
+    let progress = context.archiver.snapshotProgress(record);
+    if (progress.state === "due" && context.archiver.skipsSnapshot(document.url)) progress = context.archiver.snapshotProgress(await context.archiver.retrySnapshot(record));
+    if (progress.state === "due") due.push({ document, record, attempts: progress.attempts });
+    else await settle(document, progress);
   });
+  due.sort((a, b) => a.attempts - b.attempts || compareStrings(a.document.id, b.document.id));
+  const requestedRecords = new Set<string>();
+  for (const { record } of due) {
+    if (snapshotsRequested >= options.snapshotsPerRun) break;
+    if (requestedRecords.has(record.id)) continue;
+    requestedRecords.add(record.id);
+    snapshotsRequested += 1;
+    background.push(context.archiver.retrySnapshot(record));
+  }
+  context.waitUntil(Promise.all(background));
 
   const spotChecks = await runSpotChecks(context, state);
 
@@ -163,9 +194,10 @@ export async function processPendingWork(context: ApiContext, overrides: Partial
       stopped_by: stoppedBy,
       archive_seconds: Math.round(archiveSeconds * 10) / 10,
       snapshot_requests: snapshotsRequested,
-      snapshot_links_checked: linkChecked,
+      snapshot_links_checked: checked,
       snapshot_links_added: linked,
       spot_checks: spotChecks,
+      snapshot_outcomes_recorded: recorded,
     },
   };
 }

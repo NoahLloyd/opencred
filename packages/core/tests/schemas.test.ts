@@ -350,6 +350,17 @@ describe("Document schema", () => {
     const { text_sha256: _omitted, ...withoutHash } = makeDocument(pending);
     expect(validateDocument(withoutHash).valid).toBe(false);
   });
+
+  it("records an optional snapshot outcome on archived documents only", () => {
+    for (const snapshot_status of ["saved", "skipped", "failed"]) {
+      expect(validateDocument(makeDocument({ snapshot_status })).valid).toBe(true);
+    }
+    expect(validateDocument(makeDocument({ snapshot_status: "skipped", archive_url: null })).valid).toBe(true);
+    expect(validateDocument(makeDocument({ snapshot_status: "pending" })).valid).toBe(false);
+    expect(validateDocument(makeDocument({ snapshot_status: null })).valid).toBe(false);
+    const pending = { archive_status: "pending", text_sha256: null, archive_url: null, archived_at: null };
+    expect(validateDocument(makeDocument({ ...pending, snapshot_status: "skipped" })).valid).toBe(false);
+  });
 });
 
 describe("Claim schema", () => {
