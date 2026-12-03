@@ -150,6 +150,7 @@ interface SiteSubject {
   avatar: string | null;
   x_handle: string | null;
   linkedin_slug: string | null;
+  bluesky_handle?: string | null;
   score: number;
   interval_80: [number, number];
   confidence: string;
@@ -420,6 +421,7 @@ function refreshSite(
       avatar: shown.avatar,
       x_handle: shown.x_handle,
       linkedin_slug: shown.linkedin_slug,
+      bluesky_handle: shown.bluesky_handle ?? null,
       score: overall.score,
       interval_80: [overall.interval_80_low, overall.interval_80_high],
       confidence: overall.confidence,
@@ -483,6 +485,7 @@ function convertEtak(dataset: PinnedDataset, rows: EtakRow[], site: SiteSubject[
         public_links: {
           x_handle: shown?.x_handle ?? null,
           linkedin_slug: shown?.linkedin_slug ?? null,
+          bluesky_handle: shown?.bluesky_handle ?? null,
           urls: subject.urls,
         },
         role: shown?.role ?? null,

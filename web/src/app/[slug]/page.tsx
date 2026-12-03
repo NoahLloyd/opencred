@@ -161,6 +161,21 @@ export default async function SubjectPage({
                   </a>
                 </>
               )}
+              {subject.bluesky_handle && (
+                <>
+                  <span className="text-[#525760]" aria-hidden="true">
+                    ·
+                  </span>
+                  <a
+                    href={`https://bsky.app/profile/${subject.bluesky_handle}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[13.5px] text-[#7C828D] transition-colors hover:text-[#F7F8F8]"
+                  >
+                    @{subject.bluesky_handle}
+                  </a>
+                </>
+              )}
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-2">

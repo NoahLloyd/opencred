@@ -2,6 +2,7 @@ import {
   detectPlatform,
   isOwnMarkNode,
   removeAllMarks,
+  scanBluesky,
   scanLinkedIn,
   scanX,
 } from '../src/content/matchers';
@@ -21,7 +22,12 @@ const SCAN_DEBOUNCE_MS = 90;
 const MAX_INCREMENTAL_ROOTS = 40;
 
 export default defineContentScript({
-  matches: ['https://x.com/*', 'https://twitter.com/*', 'https://www.linkedin.com/*'],
+  matches: [
+    'https://x.com/*',
+    'https://twitter.com/*',
+    'https://www.linkedin.com/*',
+    'https://bsky.app/*',
+  ],
   runAt: 'document_idle',
   main() {
     const platform = detectPlatform();
@@ -39,8 +45,11 @@ export default defineContentScript({
     let fullScanPending = false;
     const pendingRoots = new Set<Element>();
 
-    const isPlatformEnabled = (): boolean =>
-      platform === 'x' ? settings.enabledX : settings.enabledLinkedIn;
+    const isPlatformEnabled = (): boolean => {
+      if (platform === 'x') return settings.enabledX;
+      if (platform === 'linkedin') return settings.enabledLinkedIn;
+      return settings.enabledBluesky;
+    };
 
     const runScan = (): void => {
       debounceTimer = null;
@@ -66,8 +75,10 @@ export default defineContentScript({
 
       if (platform === 'x') {
         scanX(index, cachedSurface, popover, roots);
-      } else {
+      } else if (platform === 'linkedin') {
         scanLinkedIn(index, cachedSurface, popover, roots);
+      } else {
+        scanBluesky(index, cachedSurface, popover, roots);
       }
     };
 
