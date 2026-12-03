@@ -1,7 +1,8 @@
 /**
  * Converts Etak Labs' reliability dataset on Hugging Face (alexcsaky/reliability-dataset) into
  * @opencred/core records under data/etak/, and refreshes the claims picked for the site in
- * web/src/data/subjects.json from the same dataset revision. Deterministic: the same input always
+ * web/src/data/subjects.json, and the extension's smaller copy in extension/src/data/subjects.json,
+ * from the same dataset revision. Deterministic: the same input always
  * produces the same file contents. Every record is validated against packages/core/schemas.
  *
  * Run from the repo root:
@@ -9,7 +10,8 @@
  *   bun packages/core/scripts/convert-etak.ts --latest             convert the dataset's newest revision (the sync workflow)
  *   bun packages/core/scripts/convert-etak.ts --revision <sha>     convert one dataset commit
  * Offline input (tests): --input <claims.jsonl[.gz]> --revision <label> --release <folder>
- * Output paths: --out <dir> (default data/etak), --site <file> (default web/src/data/subjects.json)
+ * Output paths: --out <dir> (default data/etak), --site <file> (default web/src/data/subjects.json),
+ * --extension <file> (default extension/src/data/subjects.json, only when --site is not given)
  * Mapping rules and known losses: docs/decisions.md ("Etak records from the Hugging Face dataset").
  */
 import { createHash } from "node:crypto";
@@ -17,6 +19,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { formatExtensionSubjects, readJsonArray, refreshExtensionSubjects } from "./extension-subjects.js";
 import type {
   Claim,
   ClaimType,
@@ -215,6 +218,7 @@ const thisDir = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(thisDir, "../../..");
 const DEFAULT_OUT_DIR = join(REPO_ROOT, "data/etak");
 const DEFAULT_SITE_PATH = join(REPO_ROOT, "web/src/data/subjects.json");
+const DEFAULT_EXTENSION_PATH = join(REPO_ROOT, "extension/src/data/subjects.json");
 const CACHE_DIR = join(REPO_ROOT, "node_modules/.cache/opencred-etak");
 
 function sha256(data: string | Buffer): string {
@@ -886,7 +890,7 @@ function parseArgs(argv: string[]): Map<string, string | true> {
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i] ?? "";
     if (flag === "--latest") args.set(flag, true);
-    else if (["--input", "--revision", "--release", "--out", "--site"].includes(flag) && argv[i + 1] !== undefined) {
+    else if (["--input", "--revision", "--release", "--out", "--site", "--extension"].includes(flag) && argv[i + 1] !== undefined) {
       args.set(flag, argv[++i] as string);
     } else throw new Error("Unknown argument " + JSON.stringify(flag));
   }
@@ -913,4 +917,18 @@ if (import.meta.main) {
   writeOutput(outDir, contents, sitePath, siteText);
   console.log("Converted " + dataset.file + " at " + dataset.revision + " into " + outDir + " and " + sitePath);
   for (const item of dropped) console.log("Removed from the site: " + item.id + " (" + item.reason + ")");
+
+  // The extension bundles its own smaller copy of the site data; refresh it from the same revision.
+  // Written by default only alongside the default site file, so runs with --site never touch the repo.
+  const extensionArg = args.get("--extension");
+  const extensionPath = typeof extensionArg === "string" ? resolve(extensionArg) : typeof siteArg === "string" ? null : DEFAULT_EXTENSION_PATH;
+  if (extensionPath) {
+    const extension = refreshExtensionSubjects(readJsonArray(extensionPath), JSON.parse(siteText) as Record<string, unknown>[]);
+    const extensionText = formatExtensionSubjects(extension.subjects);
+    if (readExisting(extensionPath) !== extensionText) writeFileSync(extensionPath, extensionText);
+    console.log("Refreshed " + extensionPath + " from the same revision");
+    for (const item of extension.dropped) {
+      console.log("Removed from the extension: " + item.slug + (item.claim_id ? " claim " + item.claim_id : "") + " (" + item.reason + ")");
+    }
+  }
 }

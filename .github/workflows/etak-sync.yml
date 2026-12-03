@@ -41,9 +41,9 @@ jobs:
         id: convert
         run: |
           bun packages/core/scripts/convert-etak.ts --latest | tee "$RUNNER_TEMP/convert.log"
-          git add -A data/etak web/src/data/subjects.json
+          git add -A data/etak web/src/data/subjects.json extension/src/data/subjects.json
           if git diff --cached --quiet; then
-            echo "data/etak and web/src/data/subjects.json already match the dataset; nothing to sync."
+            echo "data/etak, web/src/data/subjects.json and extension/src/data/subjects.json already match the dataset; nothing to sync."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
