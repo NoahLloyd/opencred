@@ -35,6 +35,7 @@ export interface Subject {
   role: string;
   x_handle: string | null;
   linkedin_slug?: string | null;
+  bluesky_handle?: string | null;
   score: number;
   confidence?: ConfidenceLevel;
   interval_80?: Interval80 | null;
@@ -46,6 +47,7 @@ export interface Subject {
 export interface ExtensionSettings {
   enabledX: boolean;
   enabledLinkedIn: boolean;
+  enabledBluesky: boolean;
 }
 
-export type Platform = 'x' | 'linkedin';
+export type Platform = 'x' | 'linkedin' | 'bluesky';

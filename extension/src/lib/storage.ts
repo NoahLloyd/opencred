@@ -4,6 +4,7 @@ import type { ExtensionSettings, Subject } from './types';
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   enabledX: true,
   enabledLinkedIn: true,
+  enabledBluesky: true,
 };
 
 export const STORAGE_KEYS = {
@@ -81,7 +82,12 @@ export async function loadSettings(): Promise<ExtensionSettings> {
   const storage = getStorageApi();
   if (!storage) return { ...DEFAULT_SETTINGS };
   try {
-    const result = await storage.local.get([STORAGE_KEYS.settings, 'enabledX', 'enabledLinkedIn']);
+    const result = await storage.local.get([
+      STORAGE_KEYS.settings,
+      'enabledX',
+      'enabledLinkedIn',
+      'enabledBluesky',
+    ]);
     const nested = result[STORAGE_KEYS.settings] as Partial<ExtensionSettings> | undefined;
     return {
       enabledX:
@@ -96,6 +102,12 @@ export async function loadSettings(): Promise<ExtensionSettings> {
           : typeof result.enabledLinkedIn === 'boolean'
             ? result.enabledLinkedIn
             : DEFAULT_SETTINGS.enabledLinkedIn,
+      enabledBluesky:
+        typeof nested?.enabledBluesky === 'boolean'
+          ? nested.enabledBluesky
+          : typeof result.enabledBluesky === 'boolean'
+            ? result.enabledBluesky
+            : DEFAULT_SETTINGS.enabledBluesky,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -107,6 +119,7 @@ export async function saveSettings(next: Partial<ExtensionSettings>): Promise<Ex
   const merged: ExtensionSettings = {
     enabledX: typeof next.enabledX === 'boolean' ? next.enabledX : current.enabledX,
     enabledLinkedIn: typeof next.enabledLinkedIn === 'boolean' ? next.enabledLinkedIn : current.enabledLinkedIn,
+    enabledBluesky: typeof next.enabledBluesky === 'boolean' ? next.enabledBluesky : current.enabledBluesky,
   };
   const storage = getStorageApi();
   if (storage) {
@@ -115,6 +128,7 @@ export async function saveSettings(next: Partial<ExtensionSettings>): Promise<Ex
         [STORAGE_KEYS.settings]: merged,
         enabledX: merged.enabledX,
         enabledLinkedIn: merged.enabledLinkedIn,
+        enabledBluesky: merged.enabledBluesky,
       });
     } catch {
       // Ignore storage write errors in non-extension contexts.
@@ -197,7 +211,12 @@ export function subscribeStorageChanges(
 
   const listener = (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
     if (areaName !== 'local') return;
-    if (changes[STORAGE_KEYS.settings] || changes.enabledX || changes.enabledLinkedIn) {
+    if (
+      changes[STORAGE_KEYS.settings] ||
+      changes.enabledX ||
+      changes.enabledLinkedIn ||
+      changes.enabledBluesky
+    ) {
       void loadSettings().then(onSettings);
     }
     const subjectsChange = changes[STORAGE_KEYS.subjects];
