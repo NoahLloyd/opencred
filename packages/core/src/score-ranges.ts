@@ -150,10 +150,12 @@ function summarise(values: number[]): CountSummary | null {
 
 /**
  * Scores a pool of claims as one range. Unresolved claims (unresolvable, not_yet_due) are ignored.
- * Each resolved claim adds its check weight w times its verdict value to the Beta(2, 2) prior's first
- * count and w times one minus the value to the second: midpoint = 100 * a / (a + b), range = the 10th
- * and 90th percentiles of Beta(a, b). Fewer than five resolved claims give "insufficient record".
- * Sums run over the claims sorted by (weight, value), so the result never depends on input order.
+ * The midpoint is the posterior mean of the Beta(2, 2) prior with every resolved claim at full
+ * weight: m = (2 + sum of x) / (4 + n), times 100. How well checked the claims are sets only the
+ * width: the range is the 10th and 90th percentiles of Beta(m s, (1 - m) s), where s = 4 + the sum
+ * of the claims' check weights. With every weight at 1 this is exactly the scoring.ts score and
+ * interval. Fewer than five resolved claims give "insufficient record". Sums run over the claims
+ * sorted by (weight, value), so the result never depends on input order.
  */
 export function scoreRange(claims: readonly CheckedClaim[]): ScoreRange {
   const resolved = claims.filter((claim) => isGradedVerdict(claim.grade));
@@ -161,11 +163,9 @@ export function scoreRange(claims: readonly CheckedClaim[]): ScoreRange {
     .map((claim) => ({ weight: claimCheckWeight(claim), value: SCORE_VALUE_BY_VERDICT[claim.grade as keyof typeof SCORE_VALUE_BY_VERDICT] }))
     .sort((a, b) => a.weight - b.weight || a.value - b.value);
   let weighted = 0;
-  let weightedValue = 0;
   let fullValue = 0;
   for (const { weight, value } of terms) {
     weighted += weight;
-    weightedValue += weight * value;
     fullValue += value;
   }
   const families = new Set<string>();
@@ -183,13 +183,18 @@ export function scoreRange(claims: readonly CheckedClaim[]): ScoreRange {
   if (resolved.length < MIN_RESOLVED_FOR_SCORE) {
     return { status: "insufficient_record", label: SCORE_INSUFFICIENT_RECORD, midpoint: null, range: null, confidence: null, record_confidence: null, inputs };
   }
-  const alpha = SCORE_PRIOR_ALPHA + weightedValue;
-  const beta = SCORE_PRIOR_BETA + weighted - weightedValue;
-  const range = betaInterval80(alpha, beta);
-  const fullRange = betaInterval80(SCORE_PRIOR_ALPHA + fullValue, SCORE_PRIOR_BETA + resolved.length - fullValue);
+  // Midpoint: the posterior mean with every claim at full weight (the scoring.ts score).
+  const fullAlpha = SCORE_PRIOR_ALPHA + fullValue;
+  const fullBeta = SCORE_PRIOR_BETA + resolved.length - fullValue;
+  const mean = fullAlpha / (fullAlpha + fullBeta);
+  // Range: a Beta with that mean whose effective size is the prior plus the weighted claims, so it
+  // is wide while claims are lightly checked and narrows as their weights rise.
+  const size = SCORE_PRIOR_ALPHA + SCORE_PRIOR_BETA + weighted;
+  const range = betaInterval80(mean * size, (1 - mean) * size);
+  const fullRange = betaInterval80(fullAlpha, fullBeta);
   return {
     status: "scored",
-    midpoint: (100 * alpha) / (alpha + beta),
+    midpoint: 100 * mean,
     range,
     confidence: rangeConfidence(weighted, range[1] - range[0]),
     record_confidence: confidenceTier(resolved.length, fullRange[1] - fullRange[0])!,
