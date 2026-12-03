@@ -43,6 +43,7 @@ export const METHOD_RULE_MODULES: readonly string[] = [
  */
 export const NON_METHOD_CORE_MODULES: readonly string[] = [
   "packages/core/src/index.ts",
+  "packages/core/src/measurement.ts",
   "packages/core/src/method-version.ts",
   "packages/core/src/method-version-node.ts",
   "packages/core/src/schemas.ts",
