@@ -34,6 +34,7 @@ export const METHOD_RULE_MODULES: readonly string[] = [
   "packages/core/src/quote-check.ts",
   "packages/core/src/sampling.ts",
   "packages/core/src/scoring.ts",
+  "packages/core/src/claim-eligibility.ts",
 ] as const;
 
 /**
