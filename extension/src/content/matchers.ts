@@ -6,7 +6,7 @@ import {
   type SubjectIndex,
 } from '../lib/subjects';
 import type { Platform, Subject } from '../lib/types';
-import { createInlineMark } from './mark';
+import { createInlineMark, MARK_SIZE } from './mark';
 import type { PopoverController } from './popover';
 
 interface MountedEntry {
@@ -243,6 +243,113 @@ function findXProfileNameRow(container: Element): Element {
   return bestFlexRow ?? textParent;
 }
 
+function findXRightmostBadge(el: Element): Element | null {
+  const svgs = Array.from(el.querySelectorAll('svg')).filter((svg) => {
+    const rect = svg.getBoundingClientRect();
+    return rect.width >= 10 && rect.height >= 10;
+  });
+  let rightmost: SVGSVGElement | null = null;
+  let maxRight = -Infinity;
+  for (const svg of svgs) {
+    const right = svg.getBoundingClientRect().right;
+    if (right > maxRight) {
+      maxRight = right;
+      rightmost = svg;
+    }
+  }
+  return rightmost;
+}
+
+function applyXMarkSpacing(mark: HTMLSpanElement, prevTarget: Element | null): void {
+  const align = () => {
+    if (!mark.isConnected) return;
+    const parent = mark.parentElement;
+    if (!parent) return;
+
+    const parentStyle = window.getComputedStyle(parent);
+    const inFlexRow = isFlexRow(parentStyle);
+    const colGap = inFlexRow ? parseFloat(parentStyle.columnGap) || 0 : 0;
+
+    const prevEl = prevTarget && prevTarget.parentElement === parent ? prevTarget : mark.previousElementSibling;
+    const nextEl = mark.nextElementSibling;
+
+    const prevStyle = prevEl ? window.getComputedStyle(prevEl) : null;
+    const prevMarginRight = prevStyle ? parseFloat(prevStyle.marginRight) || 0 : 0;
+    const nextStyle = nextEl ? window.getComputedStyle(nextEl) : null;
+    const nextMarginLeft = nextStyle ? parseFloat(nextStyle.marginLeft) || 0 : 0;
+
+    const badgeSvg = prevEl ? findXRightmostBadge(prevEl) : null;
+    let extraPrevTrailing = 0;
+    if (prevEl) {
+      const prevRect = prevEl.getBoundingClientRect();
+      if (prevRect.width > 0) {
+        const visualAnchor = badgeSvg ?? prevEl.querySelector('a[href]');
+        if (visualAnchor) {
+          const anchorRect = visualAnchor.getBoundingClientRect();
+          if (anchorRect.width > 0) {
+            const diff = prevRect.right - anchorRect.right;
+            if (diff > 0 && diff <= 8) {
+              extraPrevTrailing = diff;
+            }
+          }
+        }
+      }
+    }
+
+    let extraNextLeading = 0;
+    if (nextEl) {
+      const nextRect = nextEl.getBoundingClientRect();
+      if (nextRect.width > 0) {
+        const firstChild = nextEl.querySelector('a[href], span');
+        if (firstChild) {
+          const childRect = firstChild.getBoundingClientRect();
+          if (childRect.width > 0) {
+            const diff = childRect.left - nextRect.left;
+            if (diff > 0 && diff <= 8) {
+              extraNextLeading = diff;
+            }
+          }
+        }
+      }
+    }
+
+    // Target visual gap: 2.5px box-to-box (3.3px to ring) from verified badge, 3.5px from plain name, 4.2px before @handle (5.0px from ring).
+    const targetLeftGap = badgeSvg ? 2.5 : 3.5;
+    const targetRightGap = 4.2;
+
+    const marginLeft = Math.round((targetLeftGap - prevMarginRight - extraPrevTrailing - colGap) * 10) / 10;
+    const marginRight = nextEl
+      ? Math.round((targetRightGap - nextMarginLeft - extraNextLeading - colGap) * 10) / 10
+      : 0;
+
+    mark.style.marginLeft = `${marginLeft}px`;
+    mark.style.marginRight = `${marginRight}px`;
+    mark.style.marginTop = '0';
+    mark.style.marginBottom = '0';
+    mark.style.top = '0';
+
+    // Optically match vertical center to the verified badge (or display name anchor).
+    const refEl = badgeSvg ?? prevEl?.querySelector('a[href]') ?? prevEl;
+    if (refEl) {
+      const refRect = refEl.getBoundingClientRect();
+      const markRect = mark.getBoundingClientRect();
+      if (refRect.height > 0 && markRect.height > 0) {
+        const refCenterY = refRect.top + refRect.height / 2;
+        const markCenterY = markRect.top + markRect.height / 2;
+        const deltaY = refCenterY - markCenterY;
+        if (Math.abs(deltaY) > 0.25 && Math.abs(deltaY) <= 5) {
+          mark.style.top = `${Math.round(deltaY * 2) / 2}px`;
+        }
+      }
+    }
+  };
+
+  align();
+  if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+    void document.fonts.ready.then(align);
+  }
+}
+
 function mountLinkedInMarkOutsideAnchor(
   anchor: HTMLAnchorElement,
   scope: Element,
@@ -284,12 +391,17 @@ function mountLinkedInMarkOutsideAnchor(
     const nameEl = findDirectTextContainer(titleEl ?? anchor) ?? titleEl ?? anchor;
 
     const measureRightEdge = (): { right: number; top: number; height: number } | null => {
+      const nameRect = nameEl.getBoundingClientRect();
       if (titleEl) {
         const titleStyle = window.getComputedStyle(titleEl);
         if (titleStyle.display.startsWith('inline')) {
           const rect = titleEl.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0) {
-            return { right: rect.right, top: rect.top, height: rect.height };
+            return {
+              right: rect.right,
+              top: nameRect.height > 0 ? nameRect.top : rect.top,
+              height: nameRect.height > 0 ? nameRect.height : rect.height,
+            };
           }
         } else {
           let maxRight = -Infinity;
@@ -305,13 +417,16 @@ function mountLinkedInMarkOutsideAnchor(
             }
           }
           if (bestRect) {
-            return { right: maxRight, top: bestRect.top, height: bestRect.height };
+            return {
+              right: maxRight,
+              top: nameRect.height > 0 ? nameRect.top : bestRect.top,
+              height: nameRect.height > 0 ? nameRect.height : bestRect.height,
+            };
           }
         }
       }
-      const rect = nameEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-      return { right: rect.right, top: rect.top, height: rect.height };
+      if (nameRect.width <= 0 || nameRect.height <= 0) return null;
+      return { right: nameRect.right, top: nameRect.top, height: nameRect.height };
     };
 
     const positionMark = () => {
@@ -322,8 +437,8 @@ function mountLinkedInMarkOutsideAnchor(
         (parent as HTMLElement).style.position = 'relative';
       }
       const parentRect = parent.getBoundingClientRect();
-      const left = Math.round(edge.right - parentRect.left) + 5;
-      const top = Math.round(edge.top - parentRect.top + (edge.height - 14) / 2);
+      const left = Math.round((edge.right - parentRect.left + 4.2) * 2) / 2;
+      const top = Math.round((edge.top - parentRect.top + (edge.height - MARK_SIZE) / 2 - 0.5) * 2) / 2;
       mark.style.position = 'absolute';
       mark.style.left = `${left}px`;
       mark.style.top = `${top}px`;
@@ -334,6 +449,11 @@ function mountLinkedInMarkOutsideAnchor(
     if (document.fonts && typeof document.fonts.ready?.then === 'function') {
       void document.fonts.ready.then(positionMark);
     }
+  } else if (isFlexRow(parentStyle)) {
+    const colGap = parseFloat(parentStyle.columnGap) || 0;
+    const prevMarginRight = parseFloat(targetStyle.marginRight) || 0;
+    const marginLeft = Math.round((4.2 - prevMarginRight - colGap) * 10) / 10;
+    mark.style.margin = `0 0 0 ${marginLeft}px`;
   }
 
   return true;
@@ -375,9 +495,12 @@ export function scanX(
       // Walk up past React Native Web flex-column wrappers to the direct child of a flex-row.
       const mountTarget = findXInlineMountTarget(anchor, container);
       mountTarget.insertAdjacentElement('afterend', mark);
+      applyXMarkSpacing(mark, mountTarget);
     } else {
       const nameRow = findXProfileNameRow(container);
+      const lastChild = nameRow.lastElementChild;
       nameRow.appendChild(mark);
+      applyXMarkSpacing(mark, lastChild);
     }
 
     registerMounted(container, subject.slug, mark);

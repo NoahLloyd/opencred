@@ -32,8 +32,8 @@ interface ExtensionPreviewProps {
 function VerifiedBadge() {
   return (
     <svg
-      width="17"
-      height="17"
+      width="16"
+      height="16"
       viewBox="0 0 22 22"
       aria-hidden="true"
       className="ml-[3px] shrink-0 text-[#1D9BF0]"
@@ -145,9 +145,9 @@ export function ExtensionPreview({
         </div>
       </div>
 
-      {/* Realistic max-w-[560px] X feed column + 1:1 handle-only extension popover */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,560px)_280px] md:justify-between md:gap-6">
-        <div className="w-full max-w-[560px] overflow-hidden rounded-[12px] border border-[#2F3336] bg-[#000000]">
+      {/* Native 600px X feed column + 1:1 handle-only extension popover */}
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,600px)_272px] md:justify-between md:gap-6">
+        <div className="w-full max-w-[600px] overflow-hidden rounded-[12px] border border-[#2F3336] bg-[#000000]">
           {/* Primary post with interactive opencred StageMark */}
           <article className="px-4 py-4 sm:px-5">
             <div className="flex gap-3">
@@ -171,21 +171,17 @@ export function ExtensionPreview({
                     onClick={() => setPopoverOpen((open) => !open)}
                     aria-label={`Toggle opencred record for ${subject.name}`}
                     aria-expanded={popoverOpen}
-                    className={`ml-1 mr-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 cursor-pointer ${
-                      popoverOpen
-                        ? "bg-white/[0.12] ring-1 ring-white/[0.22]"
-                        : "hover:bg-white/[0.12]"
-                    }`}
+                    className="relative ml-[3px] inline-flex h-[15px] w-[15px] shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-[transform,box-shadow] duration-150 after:absolute after:-inset-1 after:content-[''] hover:scale-[1.08] hover:shadow-[0_0_0_2.5px_rgba(255,255,255,0.14)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_rgba(255,255,255,0.36)]"
                   >
                     <StageMark
                       variant="score"
                       score={subject.score}
-                      size={14}
+                      size={15}
                     />
                   </button>
 
                   {subject.x_handle && (
-                    <span className="ml-0.5 text-[14px] font-normal text-[#71767B]">
+                    <span className="ml-[5px] text-[14px] font-normal text-[#71767B]">
                       @{subject.x_handle} · {dateLabel}
                     </span>
                   )}
@@ -217,15 +213,15 @@ export function ExtensionPreview({
                       {secondaryPost.subject.name}
                     </span>
                     <VerifiedBadge />
-                    <span className="ml-1 mr-0.5 inline-flex h-5 w-5 items-center justify-center">
+                    <span className="ml-[3px] inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center">
                       <StageMark
                         variant="score"
                         score={secondaryPost.subject.score}
-                        size={14}
+                        size={15}
                       />
                     </span>
                     {secondaryPost.subject.x_handle && (
-                      <span className="ml-0.5 text-[14px] font-normal text-[#71767B]">
+                      <span className="ml-[5px] text-[14px] font-normal text-[#71767B]">
                         @{secondaryPost.subject.x_handle} ·{" "}
                         {secondaryPost.dateLabel}
                       </span>

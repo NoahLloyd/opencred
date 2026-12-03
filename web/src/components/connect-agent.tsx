@@ -1,15 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { getAgentJoinCommand, REPO_URL } from "@/lib/site";
 
-type ConnectMode = "prompt" | "cli";
-
-const CLI_COMMAND = "npx opencred run";
-const AGENT_PROMPT =
-  "Read https://github.com/NoahLloyd/opencred/blob/main/docs/how-it-works.md, verify a public claim against independent sources, and open a PR with the evidence.";
+const AGENT_COMMAND = getAgentJoinCommand();
 
 export function ConnectAgent() {
-  const [mode, setMode] = useState<ConnectMode>("prompt");
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -21,23 +18,12 @@ export function ConnectAgent() {
     };
   }, []);
 
-  const activeText = mode === "cli" ? CLI_COMMAND : AGENT_PROMPT;
-
-  function selectMode(next: ConnectMode) {
-    setMode(next);
-    setCopied(false);
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }
-
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(activeText);
+      await navigator.clipboard.writeText(AGENT_COMMAND);
     } catch {
       const textarea = document.createElement("textarea");
-      textarea.value = activeText;
+      textarea.value = AGENT_COMMAND;
       textarea.style.position = "fixed";
       textarea.style.opacity = "0";
       document.body.appendChild(textarea);
@@ -57,160 +43,90 @@ export function ConnectAgent() {
   }
 
   return (
-    <div
-      id="connect"
-      className="mt-5 scroll-mt-20 overflow-hidden rounded-[10px] border border-white/[0.09] bg-[#101014] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-    >
-      {/* Top mode switcher + honest runner status */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/[0.07] bg-white/[0.015] px-3.5 py-2 sm:px-4">
-        <div
-          role="tablist"
-          aria-label="Connect your agent"
-          className="inline-flex items-center gap-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "prompt"}
-            onClick={() => selectMode("prompt")}
-            className={`h-[26px] rounded-[6px] px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
-              mode === "prompt"
-                ? "bg-[#1F1F28] text-[#F4F4F6] ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                : "text-[#A1A1AF] hover:bg-white/[0.04] hover:text-[#F4F4F6]"
-            }`}
-          >
-            Agent prompt
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "cli"}
-            onClick={() => selectMode("cli")}
-            className={`h-[26px] rounded-[6px] px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
-              mode === "cli"
-                ? "bg-[#1F1F28] text-[#F4F4F6] ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                : "text-[#A1A1AF] hover:bg-white/[0.04] hover:text-[#F4F4F6]"
-            }`}
-          >
-            Planned CLI
-          </button>
-        </div>
+    <div id="connect" className="mt-4 scroll-mt-20">
+      {/* Crisp 1-line copy bar */}
+      <div className="flex flex-col gap-2.5 rounded-[10px] border border-white/[0.1] bg-[#101014] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-1.5 sm:pl-4">
+        <code className="block min-w-0 flex-1 break-words font-mono text-[12.5px] leading-[1.45] text-[#E4E4E7] sm:truncate sm:text-[13px]">
+          {AGENT_COMMAND}
+        </code>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
-          <span className="text-[#858594]">
-            {mode === "prompt" ? "Works in Claude Code & Codex" : "Runner in progress"}
-          </span>
-          <span aria-hidden="true" className="text-[#52525E]">
-            ·
-          </span>
-          <a
-            href="https://github.com/NoahLloyd/opencred"
-            target="_blank"
-            rel="noreferrer"
-            className="text-[#A1A1AF] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/70"
-          >
-            Help build it on GitHub
-          </a>
-        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[7px] bg-[#F4F4F6] px-3.5 text-[12.5px] font-medium text-[#0A0A0C] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 cursor-pointer sm:min-w-[152px]"
+        >
+          {copied ? (
+            <>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="text-[#059669]"
+              >
+                <path
+                  d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="text-[#3F3F46]"
+              >
+                <rect
+                  x="5.5"
+                  y="5.5"
+                  width="8"
+                  height="8"
+                  rx="1.5"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <path
+                  d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5H9A1.5 1.5 0 0 1 10.5 3V3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Copy for your agent</span>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Main command / prompt row */}
-      <div
-        className={`flex justify-between gap-3 px-3.5 py-2.5 sm:px-4 sm:py-3 ${
-          mode === "prompt" ? "items-start" : "items-center"
-        }`}
-      >
-        <div
-          className={`flex min-w-0 flex-1 gap-2.5 ${
-            mode === "prompt" ? "items-start" : "items-center"
-          }`}
-        >
-          {mode === "cli" && (
-            <span
-              aria-hidden="true"
-              className="shrink-0 font-mono text-[13px] text-[#5C5C68] select-none"
-            >
-              $
-            </span>
-          )}
-          <code
-            className={`block min-w-0 flex-1 font-mono ${
-              mode === "cli"
-                ? "truncate text-[13px] text-[#858594]"
-                : "whitespace-normal break-words text-[12.5px] leading-[1.55] text-[#E4E4E7]"
-            }`}
-          >
-            {activeText}
-          </code>
-        </div>
+      {/* Quiet helper row */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[12px] text-[#858594]">
+        <span>Paste into Claude Code, Codex, Cursor, or Gemini CLI.</span>
 
-        {mode === "prompt" ? (
-          <button
-            type="button"
-            onClick={handleCopy}
-            aria-label="Copy agent prompt"
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] border border-white/[0.1] bg-[#16161D] px-2.5 text-[12px] font-medium text-[#E4E4E7] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors hover:border-white/[0.18] hover:bg-[#1F1F28] hover:text-[#F4F4F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 cursor-pointer"
+        <div className="inline-flex items-center gap-3">
+          <Link
+            href="/join.txt"
+            className="font-mono text-[11.5px] text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
           >
-            {copied ? (
-              <>
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                  className="text-[#34D399]"
-                >
-                  <path
-                    d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span className="text-[#34D399]">Copied</span>
-              </>
-            ) : (
-              <>
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                  className="text-[#A1A1AF]"
-                >
-                  <rect
-                    x="5.5"
-                    y="5.5"
-                    width="8"
-                    height="8"
-                    rx="1.5"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                  />
-                  <path
-                    d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5H9A1.5 1.5 0 0 1 10.5 3V3.5"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span>Copy</span>
-              </>
-            )}
-          </button>
-        ) : (
+            /join.txt
+          </Link>
           <a
-            href="https://github.com/NoahLloyd/opencred/blob/main/docs/how-it-works.md"
+            href={REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-7 shrink-0 items-center rounded-[6px] border border-white/[0.09] bg-[#16161D] px-2.5 text-[12px] font-medium text-[#A1A1AF] transition-colors hover:border-white/[0.16] hover:text-[#F4F4F6]"
+            className="text-[#A1A1AF] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/60"
           >
-            Spec
+            GitHub
           </a>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -936,31 +936,51 @@ async function run() {
       }, { timeout: 5000 });
 
       const xAudit = await page.evaluate(() => {
+        const MARK_PX = 15;
+        const RING_INSET = (0.75 / 14) * MARK_PX;
         const containers = Array.from(document.querySelectorAll('[data-testid="User-Name"]'));
         const attrStamped = document.querySelectorAll('[data-opencred-mark], [data-opencred-mounted], [data-opencred-slug]').length;
         const perTweet = containers.map((el) => {
           const anchor = el.querySelector('.x-name-link');
+          const nameSpan = anchor?.querySelector('span');
+          const checkSvg = anchor?.querySelector('svg');
           const nameGroup = el.querySelector('.x-name-group');
-          const markInsideColumnWrapper = nameGroup ? nameGroup.querySelectorAll('span[style*="14px"]').length : 0;
-          const markInsideAnchor = anchor ? anchor.querySelectorAll(':scope > span[style*="14px"]').length : 0;
+          const handleAnchor = el.querySelector('.x-handle-row a');
+          const markInsideColumnWrapper = nameGroup ? nameGroup.querySelectorAll(`span[style*="${MARK_PX}px"]`).length : 0;
+          const markInsideAnchor = anchor ? anchor.querySelectorAll(`:scope > span[style*="${MARK_PX}px"]`).length : 0;
           const nextEl = nameGroup?.nextElementSibling;
-          const isMarkHost = Boolean(nextEl && nextEl.tagName === 'SPAN' && nextEl.style.width === '14px');
+          const isMarkHost = Boolean(nextEl && nextEl.tagName === 'SPAN' && nextEl.style.width === `${MARK_PX}px`);
           const flexShrink = nextEl ? window.getComputedStyle(nextEl).flexShrink : null;
           const hasClosedShadow = nextEl ? nextEl.shadowRoot === null : false;
+          const nameRect = nameSpan?.getBoundingClientRect();
+          const checkRect = checkSvg?.getBoundingClientRect();
           const anchorRect = anchor?.getBoundingClientRect();
           const markRect = nextEl?.getBoundingClientRect();
-          const anchorCenterY = anchorRect ? anchorRect.top + anchorRect.height / 2 : 0;
+          const handleRect = handleAnchor?.getBoundingClientRect();
+          const checkCenterY = checkRect ? checkRect.top + checkRect.height / 2 : 0;
           const markCenterY = markRect ? markRect.top + markRect.height / 2 : 0;
-          const sameVerticalBand = Boolean(anchorRect && markRect && Math.abs(anchorCenterY - markCenterY) <= 4);
-          const horizontallyBeside = Boolean(anchorRect && markRect && markRect.left >= anchorRect.right - 1);
+          const round2 = (v) => Math.round(v * 100) / 100;
+          const nameToCheckPx = nameRect && checkRect ? round2(checkRect.left - nameRect.right) : null;
+          const checkToMarkPx = checkRect && markRect ? round2(markRect.left - checkRect.right) : null;
+          const checkToRingPx = checkRect && markRect ? round2((markRect.left + RING_INSET) - checkRect.right) : null;
+          const markToHandlePx = markRect && handleRect ? round2(handleRect.left - markRect.right) : null;
+          const ringToHandlePx = markRect && handleRect ? round2(handleRect.left - (markRect.right - RING_INSET)) : null;
+          const verticalCenterDeltaPx = checkRect && markRect ? round2(markCenterY - checkCenterY) : null;
           return {
+            name: nameSpan?.textContent?.trim() ?? '',
             isMarkHost,
             markInsideColumnWrapper,
             markInsideAnchor,
             flexShrink,
             hasClosedShadow,
-            sameVerticalBand,
-            horizontallyBeside,
+            sameVerticalBand: verticalCenterDeltaPx !== null && Math.abs(verticalCenterDeltaPx) <= 0.5,
+            horizontallyBeside: Boolean(anchorRect && markRect && markRect.left >= anchorRect.right - 1),
+            nameToCheckPx,
+            checkToMarkPx,
+            checkToRingPx,
+            markToHandlePx,
+            ringToHandlePx,
+            verticalCenterDeltaPx,
           };
         });
         return { attrStamped, perTweet };
@@ -969,13 +989,24 @@ async function run() {
       assert(xAudit.attrStamped === 0, `Expected 0 data-opencred-* attrs in DOM, found ${xAudit.attrStamped}`);
       assert(xAudit.perTweet.length === 3, `Expected 3 tweets, got ${xAudit.perTweet.length}`);
       for (const row of xAudit.perTweet) {
+        console.log(
+          `X MEASURE [${row.name}]: nameToCheckPx=${row.nameToCheckPx} checkToMarkPx=${row.checkToMarkPx} checkToRingPx=${row.checkToRingPx} markToHandlePx=${row.markToHandlePx} ringToHandlePx=${row.ringToHandlePx} verticalCenterDeltaPx=${row.verticalCenterDeltaPx}`,
+        );
         assert(row.isMarkHost, 'Expected mark mounted as direct sibling after RNW column wrapper');
         assert(row.markInsideColumnWrapper === 0, 'Mark must not mount inside RNW flex-direction: column wrapper');
         assert(row.markInsideAnchor === 0, 'Mark should not be mounted inside <a> on X');
         assert(row.flexShrink === '0', `Expected flex-shrink: 0 on X mark, got ${row.flexShrink}`);
         assert(row.hasClosedShadow, 'Expected closed Shadow DOM on mark host');
-        assert(row.sameVerticalBand, 'Expected X mark in same vertical band as display name, not stacked below');
+        assert(row.sameVerticalBand, `Expected X mark vertical center within 0.5px of blue check, got ${row.verticalCenterDeltaPx}px`);
         assert(row.horizontallyBeside, 'Expected X mark positioned horizontally beside display name');
+        assert(
+          row.checkToRingPx !== null && row.checkToRingPx >= 3.0 && row.checkToRingPx <= 4.0,
+          `Expected checkToRingPx in 3.0..4.0px, got ${row.checkToRingPx}`,
+        );
+        assert(
+          row.ringToHandlePx !== null && row.ringToHandlePx >= 4.0 && row.ringToHandlePx <= 5.1,
+          `Expected ringToHandlePx in 4.0..5.1px, got ${row.ringToHandlePx}`,
+        );
       }
 
       // Hover Dario Amodei mark
@@ -1072,11 +1103,55 @@ async function run() {
       console.log('PASS X fixture: 3 RNW flex-column marks inline beside names, 0 attrs, dark popover, hover bridge, Tab focus & Escape verified, ext-x.png saved');
     }
 
-    // 1b. Real X Profile [data-testid="UserName"] inline display-name row verification
+    // 1a. High-DPI 3x Macro Crop of X inline marks (Dario, Elon, Sam)
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 3 });
+      const page = await context.newPage();
+      await routeFixtureAndAvatars(page, 'https://x.com/home', buildXFixtureHtml());
+      await page.goto('https://x.com/home', { waitUntil: 'load' });
+      await page.addScriptTag({ path: CONTENT_SCRIPT_PATH });
+
+      await page.waitForFunction(() => {
+        const containers = Array.from(document.querySelectorAll('[data-testid="User-Name"]'));
+        return containers.length === 3 && containers.every((c) => c.querySelectorAll(':scope > span').length === 1);
+      }, { timeout: 5000 });
+      await page.waitForTimeout(100);
+
+      // Hide tweet body/actions/tabs in the macro view so the 3 headers stack tightly for ultra-zoomed inspection
+      await page.addStyleTag({
+        content: `
+          .x-tabs, .x-text, .x-actions { display: none !important; }
+          .x-tweet { padding: 12px 14px !important; align-items: center !important; }
+          .x-avatar { width: 32px !important; height: 32px !important; }
+        `,
+      });
+      await page.waitForTimeout(60);
+
+      const macroClip = await page.evaluate(() => {
+        const headers = Array.from(document.querySelectorAll('[data-testid="User-Name"]'));
+        const first = headers[0].getBoundingClientRect();
+        const last = headers[headers.length - 1].getBoundingClientRect();
+        const x = Math.max(0, Math.floor(first.left - 16));
+        const y = Math.max(0, Math.floor(first.top - 16));
+        const width = 330;
+        const height = Math.ceil(last.bottom - first.top + 32);
+        return { x, y, width, height };
+      });
+
+      await page.screenshot({
+        path: path.join(VERIFY_DIR, 'ext-x-macro.png'),
+        clip: macroClip,
+      });
+
+      await context.close();
+      console.log('PASS X 3x macro crop saved: ext-x-macro.png');
+    }
+
+    // 1b. Real X Profile [data-testid="UserName"] inline display-name row + classic zero-gap X layout verification
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2 });
       const page = await context.newPage();
-      const profileHtml = `<!doctype html><html><body style="background:#000;color:#fff;font-family:sans-serif;padding:40px;">
+      const profileHtml = `<!doctype html><html><body style="background:#000;color:#fff;font-family:-apple-system,sans-serif;padding:40px;">
         <div data-testid="UserName" style="display:flex;flex-direction:column;">
           <div style="display:flex;flex-direction:column;">
             <div class="profile-name-row" style="display:flex;flex-direction:row;align-items:center;gap:4px;">
@@ -1089,35 +1164,70 @@ async function run() {
             </div>
           </div>
         </div>
+        <div data-testid="User-Name" class="classic-x" style="display:flex;flex-direction:row;align-items:stretch;margin-top:30px;font-size:15px;line-height:20px;">
+          <div style="display:flex;flex-direction:column;">
+            <a href="/elonmusk" style="display:inline-flex;align-items:center;gap:3px;color:#E7E9EA;font-weight:700;text-decoration:none;">
+              <span>Elon Musk</span>
+              <svg viewBox="0 0 22 22" width="16" height="16" fill="#1D9BF0" aria-label="Verified account"><circle cx="11" cy="11" r="9"/></svg>
+            </a>
+          </div>
+          <div style="margin-left:4px;display:inline-flex;align-items:center;color:#71767B;">
+            <a href="/elonmusk" style="color:inherit;text-decoration:none;"><span>@elonmusk</span></a>
+          </div>
+        </div>
       </body></html>`;
       await routeFixtureAndAvatars(page, 'https://x.com/DarioAmodei', profileHtml);
       await page.goto('https://x.com/DarioAmodei', { waitUntil: 'load' });
       await page.addScriptTag({ path: CONTENT_SCRIPT_PATH });
 
       await page.waitForFunction(() => {
-        return document.querySelectorAll('.profile-name-row > span[style*="14px"]').length === 1;
+        return (
+          document.querySelectorAll('.profile-name-row > span[style*="15px"]').length === 1 &&
+          document.querySelectorAll('.classic-x > span[style*="15px"]').length === 1
+        );
       }, { timeout: 5000 });
 
       const profileAudit = await page.evaluate(() => {
         const nameText = document.querySelector('.profile-name-text');
-        const mark = document.querySelector('.profile-name-row > span[style*="14px"]');
+        const mark = document.querySelector('.profile-name-row > span[style*="15px"]');
         const nameRect = nameText?.getBoundingClientRect();
         const markRect = mark?.getBoundingClientRect();
+        const classicCheck = document.querySelector('.classic-x svg')?.getBoundingClientRect();
+        const classicMark = document.querySelector('.classic-x > span[style*="15px"]')?.getBoundingClientRect();
+        const classicHandle = document.querySelector('.classic-x div:last-child a')?.getBoundingClientRect();
+        const round2 = (v) => Math.round(v * 100) / 100;
         return {
           inNameRow: Boolean(mark),
           sameBand: Boolean(
             nameRect &&
             markRect &&
-            Math.abs((nameRect.top + nameRect.height / 2) - (markRect.top + markRect.height / 2)) <= 4,
+            Math.abs((nameRect.top + nameRect.height / 2) - (markRect.top + markRect.height / 2)) <= 1,
           ),
           toRight: Boolean(nameRect && markRect && markRect.left >= nameRect.right - 1),
+          classicCheckToMark: classicCheck && classicMark ? round2(classicMark.left - classicCheck.right) : null,
+          classicMarkToHandle: classicMark && classicHandle ? round2(classicHandle.left - classicMark.right) : null,
+          classicDeltaY: classicCheck && classicMark ? round2((classicMark.top + classicMark.height / 2) - (classicCheck.top + classicCheck.height / 2)) : null,
         };
       });
 
       assert(profileAudit.inNameRow, 'Expected X profile mark inside inner display-name flex row');
       assert(profileAudit.sameBand && profileAudit.toRight, 'Expected X profile mark inline beside display name');
+      assert(
+        profileAudit.classicCheckToMark >= 2.5 && profileAudit.classicCheckToMark <= 4.2,
+        `Expected classic zero-gap X checkToMark in 2.5..4.2px, got ${profileAudit.classicCheckToMark}`,
+      );
+      assert(
+        profileAudit.classicMarkToHandle >= 3.5 && profileAudit.classicMarkToHandle <= 5.2,
+        `Expected classic zero-gap X markToHandle in 3.5..5.2px, got ${profileAudit.classicMarkToHandle}`,
+      );
+      assert(
+        Math.abs(profileAudit.classicDeltaY) <= 0.5,
+        `Expected classic zero-gap X vertical delta <= 0.5px, got ${profileAudit.classicDeltaY}`,
+      );
       await context.close();
-      console.log('PASS X profile header: [data-testid="UserName"] mounts inline inside display-name flex row');
+      console.log(
+        `PASS X profile header & classic zero-gap layout: checkToMark=${profileAudit.classicCheckToMark}px markToHandle=${profileAudit.classicMarkToHandle}px deltaY=${profileAudit.classicDeltaY}px`,
+      );
     }
 
     // 2. Light LinkedIn Desktop Feed (1280x820) at real https://www.linkedin.com/feed/
@@ -1139,8 +1249,8 @@ async function run() {
       await page.addScriptTag({ path: CONTENT_SCRIPT_PATH });
 
       await page.waitForFunction(() => {
-        const satya = document.querySelector('[data-test-post="satya"] a.update-components-actor__meta-link + span[style*="14px"]');
-        const gary = document.querySelector('[data-test-post="gary"] a.update-components-actor__meta-link + span[style*="14px"]');
+        const satya = document.querySelector('[data-test-post="satya"] a.update-components-actor__meta-link + span[style*="15px"]');
+        const gary = document.querySelector('[data-test-post="gary"] a.update-components-actor__meta-link + span[style*="15px"]');
         return Boolean(satya && gary);
       }, { timeout: 5000 });
 
@@ -1148,25 +1258,35 @@ async function run() {
       await page.waitForTimeout(150);
 
       const liAudit = await page.evaluate(() => {
+        const MARK_PX = 15;
+        const RING_INSET = (0.75 / 14) * MARK_PX;
+        const round2 = (v) => Math.round(v * 100) / 100;
         const attrStamped = document.querySelectorAll('[data-opencred-mark], [data-opencred-mounted], [data-opencred-slug]').length;
         const findMarksIn = (sel) => {
           const el = document.querySelector(sel);
           if (!el) return [];
           return Array.from(el.querySelectorAll('span')).filter(
-            (s) => s.style.width === '14px' && s.style.height === '14px',
+            (s) => s.style.width === `${MARK_PX}px` && s.style.height === `${MARK_PX}px`,
           );
         };
         const satyaMarks = findMarksIn('[data-test-post="satya"]');
         const garyMarks = findMarksIn('[data-test-post="gary"]');
-        const checkInline = (postSel, mark) => {
+        const measureInline = (postSel, mark) => {
           const nameEl = document.querySelector(`${postSel} .update-components-actor__title span[aria-hidden="true"]`);
-          if (!nameEl || !mark) return false;
+          if (!nameEl || !mark) return null;
           const n = nameEl.getBoundingClientRect();
           const m = mark.getBoundingClientRect();
-          return (
-            m.left >= n.right - 1 &&
-            Math.abs((m.top + m.height / 2) - (n.top + n.height / 2)) <= 4
-          );
+          const nameToMarkPx = round2(m.left - n.right);
+          const nameToRingPx = round2((m.left + RING_INSET) - n.right);
+          const capHeightCenterY = n.top + n.height / 2 - 0.5;
+          const verticalCenterDeltaPx = round2((m.top + m.height / 2) - capHeightCenterY);
+          return {
+            name: nameEl.textContent?.trim() ?? '',
+            nameToMarkPx,
+            nameToRingPx,
+            verticalCenterDeltaPx,
+            inline: m.left >= n.right - 1 && Math.abs(verticalCenterDeltaPx) <= 0.5,
+          };
         };
         return {
           attrStamped,
@@ -1174,8 +1294,8 @@ async function run() {
           garyTotal: garyMarks.length,
           satyaOutsideAnchor: satyaMarks.every((m) => m.closest('a') === null),
           garyOutsideAnchor: garyMarks.every((m) => m.closest('a') === null),
-          satyaInline: checkInline('[data-test-post="satya"]', satyaMarks[0]),
-          garyInline: checkInline('[data-test-post="gary"]', garyMarks[0]),
+          satyaMeasure: measureInline('[data-test-post="satya"]', satyaMarks[0]),
+          garyMeasure: measureInline('[data-test-post="gary"]', garyMarks[0]),
           satyaSublinkMarks: findMarksIn('[data-test-post="satya"] .li-reactions').length,
           garyBodyMentionMarks: findMarksIn('[data-test-post="gary"] .li-post-body').length,
           unmatchedTotal: findMarksIn('[data-test-post="unmatched"]').length,
@@ -1187,14 +1307,22 @@ async function run() {
       assert(liAudit.garyTotal === 1, `Expected 1 mark on Gary post, got ${liAudit.garyTotal}`);
       assert(liAudit.satyaOutsideAnchor, 'Satya feed mark must NOT be a descendant of <a>');
       assert(liAudit.garyOutsideAnchor, 'Gary feed mark must NOT be a descendant of <a>');
-      assert(liAudit.satyaInline, 'Satya feed mark must sit horizontally inline beside name');
-      assert(liAudit.garyInline, 'Gary feed mark must sit horizontally inline beside name');
+      for (const m of [liAudit.satyaMeasure, liAudit.garyMeasure]) {
+        console.log(
+          `LINKEDIN MEASURE [${m.name}]: nameToMarkPx=${m.nameToMarkPx} nameToRingPx=${m.nameToRingPx} verticalCenterDeltaPx=${m.verticalCenterDeltaPx}`,
+        );
+        assert(m.inline, `LinkedIn mark for ${m.name} not aligned: deltaY=${m.verticalCenterDeltaPx}px`);
+        assert(
+          m.nameToRingPx >= 4.6 && m.nameToRingPx <= 5.4,
+          `Expected LinkedIn nameToRingPx in 4.6..5.4px for ${m.name}, got ${m.nameToRingPx}`,
+        );
+      }
       assert(liAudit.satyaSublinkMarks === 0, `Expected 0 marks on LinkedIn sub-links, got ${liAudit.satyaSublinkMarks}`);
       assert(liAudit.garyBodyMentionMarks === 0, `Expected 0 marks on post paragraph mention, got ${liAudit.garyBodyMentionMarks}`);
       assert(liAudit.unmatchedTotal === 0, `Expected 0 marks on unmatched Jeff Bezos non-slug post, got ${liAudit.unmatchedTotal}`);
 
       // Hover Gary Marcus mark -> crisp LIGHT #FFFFFF popover
-      const garyMark = page.locator('[data-test-post="gary"] a.update-components-actor__meta-link + span[style*="14px"]');
+      const garyMark = page.locator('[data-test-post="gary"] a.update-components-actor__meta-link + span[style*="15px"]');
       const garyBox = await garyMark.boundingBox();
       assert(garyBox, 'Could not find Gary Marcus mark bounding box');
       await page.mouse.move(garyBox.x + garyBox.width / 2, garyBox.y + garyBox.height / 2);
@@ -1229,6 +1357,49 @@ async function run() {
       console.log('PASS LinkedIn fixture: 2 non-nested marks (closest("a") === null), 0 sub-link/false-positive marks, light #FFFFFF popover verified, ext-linkedin.png saved');
     }
 
+    // 2a. High-DPI 3x Macro Crop of LinkedIn inline marks (Satya Nadella & Gary Marcus)
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 3 });
+      const page = await context.newPage();
+      await routeFixtureAndAvatars(page, 'https://www.linkedin.com/feed/', buildLinkedInFixtureHtml());
+      await page.goto('https://www.linkedin.com/feed/', { waitUntil: 'load' });
+      await page.addScriptTag({ path: CONTENT_SCRIPT_PATH });
+
+      await page.waitForFunction(() => {
+        const satya = document.querySelector('[data-test-post="satya"] a.update-components-actor__meta-link + span[style*="15px"]');
+        const gary = document.querySelector('[data-test-post="gary"] a.update-components-actor__meta-link + span[style*="15px"]');
+        return Boolean(satya && gary);
+      }, { timeout: 5000 });
+      await page.waitForTimeout(80);
+
+      await page.addStyleTag({
+        content: `
+          .li-post-body, .li-reactions, .li-post-actions, [data-test-post="unmatched"] { display: none !important; }
+          .li-post { padding: 12px 16px !important; }
+        `,
+      });
+      await page.waitForTimeout(60);
+
+      const liClip = await page.evaluate(() => {
+        const satya = document.querySelector('[data-test-post="satya"]').getBoundingClientRect();
+        const gary = document.querySelector('[data-test-post="gary"]').getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.floor(satya.left - 8)),
+          y: Math.max(0, Math.floor(satya.top - 8)),
+          width: 320,
+          height: Math.ceil(gary.bottom - satya.top + 16),
+        };
+      });
+
+      await page.screenshot({
+        path: path.join(VERIFY_DIR, 'ext-linkedin-macro.png'),
+        clip: liClip,
+      });
+
+      await context.close();
+      console.log('PASS LinkedIn 3x macro crop saved: ext-linkedin-macro.png');
+    }
+
     // 2b. LinkedIn sub-page (/details/experience/) gets 0 badges, and root profile wrapped <h1> gets exactly 1 non-nested badge
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2 });
@@ -1249,7 +1420,7 @@ async function run() {
 
       const subPageMarks = await page.evaluate(() =>
         Array.from(document.querySelectorAll('span')).filter(
-          (s) => s.style.width === '14px' && s.style.height === '14px',
+          (s) => s.style.width === '15px' && s.style.height === '15px',
         ).length,
       );
       assert(subPageMarks === 0, `Expected 0 badges on LinkedIn sub-page, got ${subPageMarks}`);
@@ -1269,7 +1440,7 @@ async function run() {
 
       const rootAudit = await page.evaluate(() => {
         const marks = Array.from(document.querySelectorAll('span')).filter(
-          (s) => s.style.width === '14px' && s.style.height === '14px',
+          (s) => s.style.width === '15px' && s.style.height === '15px',
         );
         return {
           count: marks.length,
@@ -1283,9 +1454,9 @@ async function run() {
       console.log('PASS LinkedIn sub-page & profile h1: 0 badges on /details/experience/, 1 non-nested badge on root profile');
     }
 
-    // 3. Built Extension Popup (320x460)
+    // 3. Built Extension Popup (300px wide, compact at-rest utility sheet + live search results)
     {
-      const context = await browser.newContext({ viewport: { width: 320, height: 460 }, deviceScaleFactor: 2 });
+      const context = await browser.newContext({ viewport: { width: 300, height: 600 }, deviceScaleFactor: 2 });
       const page = await context.newPage();
       const errors = [];
       page.on('console', (msg) => {
@@ -1294,54 +1465,70 @@ async function run() {
       page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 
       await page.goto(`http://127.0.0.1:${port}/popup.html`, { waitUntil: 'networkidle' });
-      await page.waitForSelector('.popup-row', { timeout: 5000 });
+      await page.waitForSelector('.popup-shell', { timeout: 5000 });
 
-      const popupAudit = await page.evaluate(() => {
-        const rows = Array.from(document.querySelectorAll('.popup-row'));
-        const rowSvgs = document.querySelectorAll('.popup-row svg').length;
+      const restAudit = await page.evaluate(() => {
+        const shell = document.querySelector('.popup-shell');
+        const shellRect = shell?.getBoundingClientRect();
+        const rows = document.querySelectorAll('.popup-row').length;
+        const resultsSection = document.querySelector('.popup-results');
         const headerSvgs = document.querySelectorAll('.popup-header .popup-brand svg').length;
-        const sliverCount = document.querySelectorAll('.oc-segment-fill').length;
-        const segContainer = document.querySelector('.oc-segments');
-        const segGap = segContainer ? window.getComputedStyle(segContainer).columnGap : null;
-        const bezosRow = rows.find((r) => r.textContent?.includes('Jeff Bezos'));
-        const cowenRow = rows.find((r) => r.textContent?.includes('Tyler Cowen'));
-        const filledCountFor = (row) =>
-          row ? row.querySelectorAll('.oc-segment[data-filled="true"]').length : -1;
+        const toggleLabels = Array.from(document.querySelectorAll('.popup-toggle-label')).map((el) => el.textContent?.trim());
+        const toggleHeights = Array.from(document.querySelectorAll('.popup-toggle')).map((el) => el.getBoundingClientRect().height);
+        const footerLinks = Array.from(document.querySelectorAll('.popup-footer-link')).map((a) => ({
+          text: a.textContent?.trim(),
+          href: a.getAttribute('href'),
+        }));
         const activeSwitch = document.querySelector('.popup-toggle[aria-checked="true"] .popup-switch');
         const switchBg = activeSwitch ? window.getComputedStyle(activeSwitch).backgroundColor : null;
-        const firstRow = rows[0];
-        const firstRowHeight = firstRow ? firstRow.getBoundingClientRect().height : 0;
-        const firstRowRight = firstRow?.querySelector('.popup-row-right');
-        const rowRightGap = firstRowRight ? window.getComputedStyle(firstRowRight).columnGap : null;
+        const isInputFocused = document.activeElement?.classList.contains('popup-search-input') ?? false;
         return {
-          rowCount: rows.length,
-          rowSvgs,
+          width: shellRect ? Math.round(shellRect.width) : 0,
+          height: shellRect ? Math.round(shellRect.height) : 0,
+          rows,
+          hasResultsSection: Boolean(resultsSection),
           headerSvgs,
-          sliverCount,
-          segGap,
-          bezosFilled: filledCountFor(bezosRow),
-          cowenFilled: filledCountFor(cowenRow),
+          toggleLabels,
+          toggleHeights,
+          footerLinks,
           switchBg,
-          firstRowHeight,
-          rowRightGap,
+          isInputFocused,
         };
       });
 
-      assert(popupAudit.rowCount === 33, `Expected 33 subjects in popup, got ${popupAudit.rowCount}`);
-      assert(popupAudit.rowSvgs === 0, `Expected 0 StageMark SVGs inside list rows, found ${popupAudit.rowSvgs}`);
-      assert(popupAudit.headerSvgs === 1, `Expected 1 StageMark SVG in header, found ${popupAudit.headerSvgs}`);
-      assert(popupAudit.sliverCount === 0, `Expected 0 fractional sliver fills, found ${popupAudit.sliverCount}`);
-      assert(popupAudit.segGap === '2px', `Expected integer 2px segment gap, got ${popupAudit.segGap}`);
-      assert(popupAudit.bezosFilled === 8, `Expected Jeff Bezos (83.8) to have 8 filled pills, got ${popupAudit.bezosFilled}`);
-      assert(popupAudit.cowenFilled === 8, `Expected Tyler Cowen (79.9) to have 8 filled pills, got ${popupAudit.cowenFilled}`);
-      assert(popupAudit.switchBg === 'rgb(82, 82, 91)', `Expected neutral #52525B active switch track, got ${popupAudit.switchBg}`);
-      assert(popupAudit.firstRowHeight === 48, `Expected 48px popup row height, got ${popupAudit.firstRowHeight}`);
-      assert(popupAudit.rowRightGap === '12px', `Expected 12px gap between segments and score, got ${popupAudit.rowRightGap}`);
+      console.log(`POPUP REST MEASURE: width=${restAudit.width}px height=${restAudit.height}px rows=${restAudit.rows} focused=${restAudit.isInputFocused}`);
+      assert(restAudit.width === 300, `Expected 300px popup width, got ${restAudit.width}`);
+      assert(restAudit.height >= 205 && restAudit.height <= 245, `Expected compact at-rest popup height (205-245px), got ${restAudit.height}px`);
+      assert(restAudit.rows === 0 && !restAudit.hasResultsSection, `Expected 0 people rows at rest, got ${restAudit.rows}`);
+      assert(restAudit.headerSvgs === 1, `Expected 1 StageMark SVG in header, found ${restAudit.headerSvgs}`);
+      assert(restAudit.isInputFocused, 'Expected search input autofocused on popup open');
+      assert(
+        JSON.stringify(restAudit.toggleLabels) === JSON.stringify(['Show on X', 'Show on LinkedIn']),
+        `Unexpected toggle labels: ${JSON.stringify(restAudit.toggleLabels)}`,
+      );
+      assert(
+        restAudit.toggleHeights.every((h) => h === 40),
+        `Expected 40px toggle row heights, got ${JSON.stringify(restAudit.toggleHeights)}`,
+      );
+      assert(restAudit.switchBg === 'rgb(82, 82, 91)', `Expected neutral #52525B active switch track, got ${restAudit.switchBg}`);
+      assert(
+        restAudit.footerLinks.length === 2 &&
+          restAudit.footerLinks[0].text === 'Open index' &&
+          restAudit.footerLinks[0].href === 'https://opencred.ai' &&
+          restAudit.footerLinks[1].text === 'Connect an agent' &&
+          restAudit.footerLinks[1].href === 'https://opencred.ai/#connect',
+        `Unexpected footer links: ${JSON.stringify(restAudit.footerLinks)}`,
+      );
+
+      // Resize viewport to exact compact popup height and capture at-rest screenshot
+      await page.setViewportSize({ width: 300, height: restAudit.height });
+      await page.waitForTimeout(80);
+      await page.screenshot({ path: path.join(VERIFY_DIR, 'ext-popup.png') });
 
       // Toggle X switch OFF and verify OFF colors, then back ON
       const xToggle = page.locator('.popup-toggle').first();
       await xToggle.click();
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(160);
       const offStyle = await page.evaluate(() => {
         const sw = document.querySelector('.popup-toggle[aria-checked="false"] .popup-switch');
         const thumb = document.querySelector('.popup-toggle[aria-checked="false"] .popup-switch-thumb');
@@ -1353,29 +1540,64 @@ async function run() {
       assert(offStyle.bg === 'rgb(24, 24, 27)', `Expected #18181B OFF switch track, got ${offStyle.bg}`);
       assert(offStyle.thumbBg === 'rgb(113, 113, 122)', `Expected #71717A OFF switch thumb, got ${offStyle.thumbBg}`);
       await xToggle.click();
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(160);
 
-      // Test search filter by name, handle, and role
+      // Test search results: cap at 5, @handle matching, keyboard nav, empty state, and Escape clear
+      await page.setViewportSize({ width: 300, height: 600 });
+      await page.fill('.popup-search-input', 'a');
+      const cappedCount = await page.locator('.popup-row').count();
+      assert(cappedCount === 5, `Expected search results capped at 5, got ${cappedCount}`);
+
+      await page.fill('.popup-search-input', '@sama');
+      assert((await page.locator('.popup-row').count()) === 1, 'Expected 1 row for "@sama"');
+
+      await page.fill('.popup-search-input', 'nonexistentperson999');
+      assert((await page.locator('.popup-empty').count()) === 1, 'Expected empty state for unmatched query');
+      assert(
+        (await page.locator('.popup-empty-text').textContent())?.trim() === 'No matching record',
+        'Expected "No matching record" empty state text',
+      );
+
+      // Type "dario" for live search screenshot + verify discrete pills and keyboard nav
       await page.fill('.popup-search-input', 'dario');
-      assert((await page.locator('.popup-row').count()) === 1, 'Expected 1 row for name "dario"');
-      await page.fill('.popup-search-input', 'sama');
-      assert((await page.locator('.popup-row').count()) === 1, 'Expected 1 row for x_handle "sama"');
-      await page.fill('.popup-search-input', 'Anthropic');
-      assert((await page.locator('.popup-row').count()) >= 2, 'Expected >=2 rows for role "Anthropic"');
+      await page.waitForSelector('.popup-row', { timeout: 3000 });
+      const searchAudit = await page.evaluate(() => {
+        const shell = document.querySelector('.popup-shell');
+        const rows = Array.from(document.querySelectorAll('.popup-row'));
+        const segContainer = document.querySelector('.oc-segments');
+        const sliverCount = document.querySelectorAll('.oc-segment-fill').length;
+        const firstActive = rows[0]?.getAttribute('data-active') === 'true';
+        const darioFilled = rows[0]?.querySelectorAll('.oc-segment[data-filled="true"]').length ?? 0;
+        return {
+          height: shell ? Math.round(shell.getBoundingClientRect().height) : 0,
+          rowCount: rows.length,
+          firstText: rows[0]?.textContent ?? '',
+          segGap: segContainer ? window.getComputedStyle(segContainer).columnGap : null,
+          sliverCount,
+          firstActive,
+          darioFilled,
+        };
+      });
+      console.log(`POPUP SEARCH MEASURE ("dario"): height=${searchAudit.height}px rows=${searchAudit.rowCount} filled=${searchAudit.darioFilled}`);
+      assert(searchAudit.rowCount === 1, `Expected 1 row for "dario", got ${searchAudit.rowCount}`);
+      assert(searchAudit.firstText.includes('Dario Amodei'), 'Expected Dario Amodei in search result');
+      assert(searchAudit.segGap === '2px', `Expected 2px segment gap, got ${searchAudit.segGap}`);
+      assert(searchAudit.sliverCount === 0, `Expected 0 fractional slivers, got ${searchAudit.sliverCount}`);
+      assert(searchAudit.firstActive, 'Expected first search result highlighted as active');
 
-      // Clear search for clean default screenshot
-      await page.click('.popup-search-clear');
-      await page.waitForFunction(() => document.querySelectorAll('.popup-row').length === 33);
+      await page.setViewportSize({ width: 300, height: searchAudit.height });
+      await page.waitForTimeout(80);
+      await page.screenshot({ path: path.join(VERIFY_DIR, 'ext-popup-search.png') });
 
-      // Verify both toggles present and checked
-      const checkedSwitches = await page.locator('[role="switch"][aria-checked="true"]').count();
-      assert(checkedSwitches === 2, `Expected 2 active switches, got ${checkedSwitches}`);
+      // Press Escape -> clears search and returns to compact at-rest state
+      await page.locator('.popup-search-input').focus();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.querySelectorAll('.popup-row').length === 0);
 
-      await page.screenshot({ path: path.join(VERIFY_DIR, 'ext-popup.png') });
       assert(errors.length === 0, `Popup errors: ${errors.join('; ')}`);
 
       await context.close();
-      console.log('PASS Popup: 33 rows, discrete whole pills (gap 2px, 0 slivers), 0 row StageMarks, search & neutral dark switches verified, ext-popup.png saved');
+      console.log('PASS Popup: compact at-rest sheet (no people list) + live search verified, ext-popup.png & ext-popup-search.png saved');
     }
   } finally {
     await browser.close();

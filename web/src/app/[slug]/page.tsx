@@ -12,6 +12,7 @@ import {
 import { Avatar } from "@/components/avatar";
 import { ClaimsList } from "@/components/claims-list";
 import { CopyReceiptButton } from "@/components/copy-receipt-button";
+import { RunAgentButton } from "@/components/run-agent-button";
 import { ScoreBar } from "@/components/score-bar";
 
 export function generateStaticParams() {
@@ -148,6 +149,7 @@ export default async function SubjectPage({
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
+              <RunAgentButton subjectName={subject.name} />
               <CopyReceiptButton slug={subject.slug} />
               <Link
                 href={`/api/subjects/${subject.slug}`}

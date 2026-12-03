@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { ACTIVE_AGENT_BY_SLUG } from "@/lib/live-agents";
 import {
   formatScore,
   getScoreTone,
@@ -121,7 +122,7 @@ export function Workbench({ subjects }: WorkbenchProps) {
       {/* Column headers */}
       <div
         aria-hidden="true"
-        className="hidden h-9 grid-cols-[minmax(0,1fr)_76px_88px_68px_164px_18px] items-center gap-4 border-b border-white/[0.06] bg-white/[0.015] px-5 text-[11px] font-medium tracking-[0.04em] uppercase text-[#858594] md:grid"
+        className="hidden h-9 grid-cols-[minmax(0,1fr)_70px_82px_60px_164px_18px] items-center gap-4 border-b border-white/[0.06] bg-white/[0.015] px-5 text-[11px] font-medium tracking-[0.04em] uppercase text-[#858594] md:grid"
       >
         <span>Person</span>
         <span className="text-right">Factual</span>
@@ -142,23 +143,36 @@ export function Workbench({ subjects }: WorkbenchProps) {
             const scoreToneClass = TONE_TEXT_CLASS[getScoreTone(subject.score)];
             const factual = subject.sub_scores.factual;
             const prediction = subject.sub_scores.prediction;
+            const activeAgent = ACTIVE_AGENT_BY_SLUG[subject.slug];
 
             return (
               <Link
                 key={subject.slug}
                 href={`/${subject.slug}`}
-                className="group flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[#16161D] md:grid md:h-[52px] md:grid-cols-[minmax(0,1fr)_76px_88px_68px_164px_18px] md:gap-4 md:px-5 md:py-0"
+                className="group flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[#16161D] md:grid md:h-[52px] md:grid-cols-[minmax(0,1fr)_70px_82px_60px_164px_18px] md:gap-4 md:px-5 md:py-0"
               >
-                {/* Person + consistent sans role */}
+                {/* Person + consistent sans role + quiet live agent indicator on desktop */}
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar src={subject.avatar} name={subject.name} size={28} />
-                  <div className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-2.5">
-                    <span className="truncate text-[14px] font-medium text-[#F4F4F6]">
+                  <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2.5">
+                    <span className="shrink-0 truncate text-[14px] font-medium text-[#F4F4F6]">
                       {subject.name}
                     </span>
                     <span className="truncate text-[12px] text-[#858594] md:text-[12.5px]">
                       {subject.role}
                     </span>
+                    {activeAgent && (
+                      <span
+                        title={`${activeAgent.handle} (${activeAgent.tool}) verifying now`}
+                        className="hidden shrink-0 items-center gap-1.5 font-mono text-[11.5px] text-[#858594] md:inline-flex"
+                      >
+                        <span className="relative flex h-1.5 w-1.5">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399]/60 opacity-75" />
+                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+                        </span>
+                        <span>{activeAgent.handle}</span>
+                      </span>
+                    )}
                   </div>
                 </div>
 

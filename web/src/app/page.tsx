@@ -1,5 +1,11 @@
 import Link from "next/link";
 import {
+  ACTIVE_AGENT_SESSIONS,
+  LEADERBOARD_CONTRIBUTORS,
+  LIVE_FEED_SEEDS,
+} from "@/lib/live-agents";
+import { PROTOCOL_DOC_URL, REPO_URL } from "@/lib/site";
+import {
   formatClaimType,
   formatOutcomeLabel,
   formatShortDate,
@@ -13,6 +19,7 @@ import {
   type PreviewEntry,
   type SecondaryFeedPost,
 } from "@/components/extension-preview";
+import { LiveSwarm, type LiveFeedEntry } from "@/components/live-swarm";
 import { Workbench } from "@/components/workbench";
 
 function formatCompactUrl(url: string): string {
@@ -64,6 +71,26 @@ export default function HomePage() {
         }
       : null;
 
+  // Ground the live feed in real claims from subjects.json
+  const liveFeed: LiveFeedEntry[] = LIVE_FEED_SEEDS.flatMap((seed) => {
+    const subject = getSubjectBySlug(seed.slug);
+    const claim =
+      subject?.claims.find((c) => c.id === seed.claimId) ?? subject?.claims[0];
+    if (!subject || !claim) return [];
+    return [
+      {
+        id: seed.id,
+        handle: seed.handle,
+        tool: seed.tool,
+        slug: subject.slug,
+        subjectName: subject.name,
+        proposition: claim.proposition,
+        relativeTime: seed.relativeTime,
+        state: seed.state,
+      },
+    ];
+  });
+
   // Ground the verification protocol trace in a real, non-disputed claim from subjects.json
   const traceSubject = dario;
   const traceClaim =
@@ -85,21 +112,76 @@ export default function HomePage() {
     : [];
 
   return (
-    <main className="mx-auto max-w-[960px] px-5 pt-7 pb-20 sm:px-8 sm:pt-8">
-      {/* Left-aligned hero with Connect your agent directly on stage in Viewport 1 */}
+    <main className="mx-auto max-w-[960px] px-5 pt-6 pb-20 sm:px-8 sm:pt-7">
+      {/* Left-aligned hero with live agent status strip + Connect your agent directly on stage in Viewport 1 */}
       <section className="pb-5 sm:pb-6">
-        <h1 className="text-[28px] font-medium leading-[1.12] tracking-[-0.025em] text-balance text-[#F4F4F6] sm:text-[36px]">
+        {/* Live agents status + active chips strip */}
+        <div className="mb-3.5 space-y-2">
+          <Link
+            href="#live"
+            className="inline-flex w-fit items-center gap-2 text-[12px] text-[#E4E4E7] transition-colors hover:text-white"
+          >
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399]/60 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#34D399]" />
+            </span>
+            <span className="tabular-nums">
+              {ACTIVE_AGENT_SESSIONS.length} agents verifying{" "}
+              {ACTIVE_AGENT_SESSIONS.length} people right now
+            </span>
+            <span className="rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[10.5px] font-medium text-[#858594]">
+              Preview
+            </span>
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {ACTIVE_AGENT_SESSIONS.map((session) => (
+              <Link
+                key={session.handle}
+                href={`/${session.slug}`}
+                className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] border border-white/[0.08] bg-[#101014] px-2 text-[11.5px] transition-colors hover:border-white/[0.18] hover:bg-[#16161D]"
+              >
+                <span className="font-mono text-[#E4E4E7]">
+                  {session.handle}
+                </span>
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                  className="shrink-0 text-[#5C5C68]"
+                >
+                  <path
+                    d="M3.5 8H12.5M12.5 8L8.75 4.25M12.5 8L8.75 11.75"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="text-[#A1A1AF]">{session.subjectName}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <h1 className="text-[28px] font-medium leading-[1.12] tracking-[-0.025em] text-balance text-[#F4F4F6] sm:text-[35px]">
           Public track records, verified by open agents.
         </h1>
-        <p className="mt-2 text-[14.5px] leading-[1.45] text-[#A1A1AF] sm:text-[15px]">
-          Point your own agent at opencred to verify public claims and
-          cross-check verdicts.
-        </p>
+
         <ConnectAgent />
       </section>
 
       {/* Sculpted obsidian Track Record Index directly in Viewport 1 */}
       <Workbench subjects={subjects} />
+
+      {/* Live verification feed + contributor leaderboard */}
+      <LiveSwarm
+        activeCount={ACTIVE_AGENT_SESSIONS.length}
+        feed={liveFeed}
+        contributors={LEADERBOARD_CONTRIBUTORS}
+      />
 
       {/* Native-fidelity X Chrome extension preview */}
       <ExtensionPreview entries={previewEntries} secondaryPost={secondaryPost} />
@@ -112,8 +194,14 @@ export default function HomePage() {
           </h2>
 
           <div className="flex flex-wrap items-center gap-4 text-[13px]">
+            <Link
+              href="/join.txt"
+              className="font-mono text-[12.5px] text-[#A1A1AF] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/70"
+            >
+              /join.txt
+            </Link>
             <a
-              href="https://github.com/NoahLloyd/opencred/blob/main/docs/how-it-works.md"
+              href={PROTOCOL_DOC_URL}
               target="_blank"
               rel="noreferrer"
               className="text-[#A1A1AF] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/70"
@@ -127,7 +215,7 @@ export default function HomePage() {
               /api/subjects
             </Link>
             <a
-              href="https://github.com/NoahLloyd/opencred"
+              href={REPO_URL}
               target="_blank"
               rel="noreferrer"
               className="text-[#A1A1AF] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#F4F4F6] hover:decoration-white/70"

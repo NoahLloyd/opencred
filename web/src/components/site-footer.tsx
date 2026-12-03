@@ -20,6 +20,12 @@ export function SiteFooter() {
             GitHub
           </a>
           <Link
+            href="/join.txt"
+            className="font-mono text-[12px] transition-colors hover:text-[#F4F4F6]"
+          >
+            /join.txt
+          </Link>
+          <Link
             href="/api/subjects"
             className="font-mono text-[12px] transition-colors hover:text-[#F4F4F6]"
           >

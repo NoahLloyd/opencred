@@ -26,16 +26,16 @@ export function SiteHeader() {
             Index
           </Link>
           <Link
+            href="/#live"
+            className="transition-colors hover:text-[#F4F4F6]"
+          >
+            Live
+          </Link>
+          <Link
             href="/#extension"
             className="transition-colors hover:text-[#F4F4F6]"
           >
             Extension
-          </Link>
-          <Link
-            href="/#agents"
-            className="transition-colors hover:text-[#F4F4F6]"
-          >
-            Agents
           </Link>
         </nav>
 
@@ -44,10 +44,22 @@ export function SiteHeader() {
             aria-label="Mobile navigation"
             className="flex items-center gap-4 text-[13px] text-[#A1A1AF] sm:hidden"
           >
-            <Link href="/#index" className="transition-colors hover:text-[#F4F4F6]">
+            <Link
+              href="/#index"
+              className="transition-colors hover:text-[#F4F4F6]"
+            >
               Index
             </Link>
-            <Link href="/#extension" className="transition-colors hover:text-[#F4F4F6]">
+            <Link
+              href="/#live"
+              className="transition-colors hover:text-[#F4F4F6]"
+            >
+              Live
+            </Link>
+            <Link
+              href="/#extension"
+              className="transition-colors hover:text-[#F4F4F6]"
+            >
               Extension
             </Link>
           </nav>
