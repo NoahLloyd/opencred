@@ -38,7 +38,7 @@ const EXTENSION_PERMISSIONS = [
   {
     permission: "Host access",
     scope: "https://opencred.ai/*",
-    why: "Allows the background service worker to fetch the public JSON dataset from https://opencred.ai/api/subjects.",
+    why: "Allows the background service worker to fetch the public JSON dataset from https://opencred.ai/api/subjects and load full public claim records from https://opencred.ai/api/subjects/<slug> when you inspect a matched subject.",
   },
   {
     permission: "Content script",
@@ -134,15 +134,20 @@ export default function PrivacyPage() {
               Nothing from the page leaves your browser.
             </p>
             <p>
-              <span className="text-[#D4D6DC]">Dataset refresh and local cache:</span> The
+              <span className="text-[#D4D6DC]">Dataset refresh and claim details:</span> The
               background service worker fetches the public subject dataset from{" "}
               <span className="font-mono text-[13px] text-[#D4D6DC]">
                 https://opencred.ai/api/subjects
               </span>{" "}
               at most once every 6 hours, with a 5-minute retry cooldown if a request fails (falling
-              back to the dataset bundled with the extension). That request contains no user
-              identifiers, cookies, or browsing context. The fetched JSON data is validated and
-              cached in{" "}
+              back to the dataset bundled with the extension). When you hover or click a matched
+              mark to inspect claims in Deep View, the background service worker may also fetch that
+              subject&apos;s public record from{" "}
+              <span className="font-mono text-[13px] text-[#D4D6DC]">
+                https://opencred.ai/api/subjects/&lt;slug&gt;
+              </span>{" "}
+              (cached in memory for 5 minutes). These requests contain no user identifiers, cookies,
+              or page URLs. The subject list is validated and cached in{" "}
               <span className="font-mono text-[13px] text-[#D4D6DC]">chrome.storage.local</span>{" "}
               alongside your X, Bluesky, and LinkedIn enable/disable toggles.
             </p>
