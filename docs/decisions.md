@@ -732,3 +732,11 @@ D
 - **Limits:** The page reads the store through the API, in the browser, because only API routes can read the record files in the deployed build; a person who exists only in the store therefore has no server-rendered page (the address answers 200 and then shows the record or "Record not found"), and link previews for them are generic. The imported part of each page still shows the sampled claims in the import file, not all of a person's imported claims. Scores use every published claim, as the import does, not the seeded scoring sample. The home page index and the extension's bundled data are still built from the import alone.
 - **Alternatives rejected:** Regenerating the static file after each publication (needs a deploy or a writable build output); storing recomputed scores in the store (a second copy that can go stale); rendering the live record on the server (the page bundle cannot read the record files).
 - **Date:** 2026-12-03
+
+## A split publishes as mixed; a later verdict never unpublishes a claim
+
+- **What:** In `decidePublication`, committed verdicts on opposite sides, or on the same side two grades apart, now publish the claim as `mixed` (basis `split`) with every other committed grade in `shown_alongside`, instead of holding it. The decision still asks for three more judges, and an opposite-side split still joins the spot-check sample. The `held` status is gone. The "Publication-rule gap" open question is closed.
+- **Why:** Alex chose this on 3 Dec 2026. Claims publish on their first verdict, so under the old rule one later verdict on the opposite side took a published claim off the site, and adding judges could never bring it back because the rule reads every committed verdict. Showing the disagreement is neutral and keeps the record visible; `mixed` scores at the midpoint of the scale.
+- **Limits:** A split claim still counts in the person's score at the `mixed` value, and its weight rises with its verdict count like any other claim. Whether split claims should weigh less is not decided.
+- **Alternatives rejected:** Keeping the hold (one contributor can remove any claim); holding only when an auditor's spot check disagrees (leaves the first case unsolved between spot checks); publishing `unresolvable` (the judges did commit; the evidence was not insufficient).
+- **Date:** 2026-12-03

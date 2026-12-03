@@ -99,7 +99,7 @@ export interface PublicationRuleOptions {
   min_judges?: number;
   /** Minimum distinct known model families among the judges. Defaults to 0: families are recorded, not required. */
   min_families?: number;
-  /** Judges to request when a claim is held. Defaults to 3. */
+  /** Judges to request when a claim publishes on a split. Defaults to 3. */
   extra_judges_on_split?: number;
 }
 
@@ -141,8 +141,12 @@ export type PublicationDecision = PublicationPanel &
   (
     | {
         status: "published";
-        /** unanimous: every committed verdict identical; adjacent_grades: same side, one grade apart; all_abstained: every judge returned unresolvable. */
-        basis: "unanimous" | "adjacent_grades" | "all_abstained";
+        /**
+         * unanimous: every committed verdict identical; adjacent_grades: same side, one grade apart;
+         * all_abstained: every judge returned unresolvable; split: committed verdicts on opposite
+         * sides or two or more grades apart, published as mixed with every other grade shown.
+         */
+        basis: "unanimous" | "adjacent_grades" | "all_abstained" | "split";
         grade: VerdictGrade;
         /** Other committed grades shown beside the published one, in scale order. */
         shown_alongside: GradedVerdict[];
@@ -151,13 +155,11 @@ export type PublicationDecision = PublicationPanel &
         insufficient_evidence_note: string | null;
         /** Judgements whose grade is the published grade, sorted by id. */
         supporting_judgement_ids: string[];
-      }
-    | {
-        status: "held";
-        /** opposite_sides: committed verdicts on the true and the false side; beyond_one_grade: same side, two grades apart. */
-        split: "opposite_sides" | "beyond_one_grade";
+        /** On a split: opposite_sides (true and false side) or beyond_one_grade (same side, two grades apart); otherwise null. */
+        split: "opposite_sides" | "beyond_one_grade" | null;
+        /** Further judges to request: extra_judges_on_split on a split, otherwise 0. */
         request_more_judges: number;
-        /** True when the claim joins the spot-check re-run sample. */
+        /** True when the claim joins the spot-check re-run sample (an opposite-side split). */
         spot_check: boolean;
       }
     | {
@@ -231,8 +233,9 @@ function resolveParams(options: PublicationRuleOptions): PublicationRuleParams {
  * mixed on both sides for the same-side test and on neither side for the opposite-side test:
  * identical committed verdicts publish; same-side verdicts one grade apart publish the grade nearer
  * mixed with the others shown; abstentions are shown as "n of m judges found the evidence
- * insufficient"; every judge abstaining publishes unresolvable; opposite sides are held for more
- * judges and spot-checked; same-side verdicts two grades apart are held for more judges.
+ * insufficient"; every judge abstaining publishes unresolvable; verdicts on opposite sides, or on
+ * the same side two grades apart, publish mixed with every other grade shown and ask for more
+ * judges, and an opposite-side split is spot-checked. A claim is never unpublished by a later verdict.
  */
 export function decidePublication(
   judgements: readonly PublicationJudgement[],
@@ -296,17 +299,31 @@ export function decidePublication(
       abstained,
       insufficient_evidence_note: null,
       supporting_judgement_ids: sorted.map((j) => j.id),
+      split: null,
+      request_more_judges: 0,
+      spot_check: false,
     };
   }
 
   const positions = committed.map((j) => gradePosition(j.grade));
   const low = Math.min(...positions);
   const high = Math.max(...positions);
-  if (low < MIXED_POSITION && high > MIXED_POSITION) {
-    return { ...panel, status: "held", split: "opposite_sides", request_more_judges: params.extra_judges_on_split, spot_check: true };
-  }
-  if (high - low > 1) {
-    return { ...panel, status: "held", split: "beyond_one_grade", request_more_judges: params.extra_judges_on_split, spot_check: false };
+  const note = abstained > 0 ? abstained + " of " + panel.judges + " judges found the evidence insufficient" : null;
+  const split = low < MIXED_POSITION && high > MIXED_POSITION ? "opposite_sides" : high - low > 1 ? "beyond_one_grade" : null;
+  if (split) {
+    return {
+      ...panel,
+      status: "published",
+      basis: "split",
+      grade: "mixed",
+      shown_alongside: GRADED_VERDICTS.filter((g) => g !== "mixed" && gradeCounts[g] > 0),
+      abstained,
+      insufficient_evidence_note: note,
+      supporting_judgement_ids: committed.filter((j) => j.grade === "mixed").map((j) => j.id),
+      split,
+      request_more_judges: params.extra_judges_on_split,
+      spot_check: split === "opposite_sides",
+    };
   }
 
   const grade = GRADED_VERDICTS[Math.abs(low - MIXED_POSITION) <= Math.abs(high - MIXED_POSITION) ? low : high]!;
@@ -317,8 +334,11 @@ export function decidePublication(
     grade,
     shown_alongside: GRADED_VERDICTS.filter((g) => g !== grade && gradeCounts[g] > 0),
     abstained,
-    insufficient_evidence_note: abstained > 0 ? abstained + " of " + panel.judges + " judges found the evidence insufficient" : null,
+    insufficient_evidence_note: note,
     supporting_judgement_ids: committed.filter((j) => j.grade === grade).map((j) => j.id),
+    split: null,
+    request_more_judges: 0,
+    spot_check: false,
   };
 }
 
@@ -446,8 +466,9 @@ export function decideVerdictChange(input: VerdictChangeInput): VerdictChangeOut
       return { changed: false, why: "same_method_version", detail: "Re-judging ran under the published verdict's method version " + input.method_version, decision: null };
     }
     decision = decidePublication(input.judgements, input.options);
-    if (decision.status !== "published") {
-      return { changed: false, why: "not_published", detail: "The re-judging panel did not publish (" + decision.status + "); the published verdict stands", decision };
+    if (decision.status !== "published" || decision.basis === "split") {
+      const state = decision.status === "published" ? "split" : decision.status;
+      return { changed: false, why: "not_published", detail: "The re-judging panel did not settle on a grade (" + state + "); the published verdict stands", decision };
     }
     if (decision.grade === current.grade) {
       return { changed: false, why: "same_grade", detail: "The re-judging panel published the same grade " + current.grade, decision };

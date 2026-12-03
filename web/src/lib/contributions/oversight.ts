@@ -174,7 +174,7 @@ export interface SpotCheckRunSummary {
  * Then the sample is drawn from contributions no earlier run considered, with a fresh seed that is
  * stored with the run, so nobody knows in advance what is checked. Work by a contributor who did
  * several steps on a claim is drawn at the raised rate, and every verdict and research contribution
- * on a claim held for an opposite-side split is always drawn (see selectSpotChecks in @opencred/core).
+ * on a claim published on an opposite-side split is always drawn (see selectSpotChecks in @opencred/core).
  */
 export async function runSpotChecks(
   context: { store: RecordStore; clock: { now(): Date }; randomHex(bytes: number): string },
@@ -233,7 +233,7 @@ export async function runSpotChecks(
     if (decision) decisions.push({ claim_id: claimId, decision });
   }
   // The whole record is passed so the selection can tell who did several steps on a claim; only
-  // contributions new to this run, and those on a claim held for an opposite-side split, are kept.
+  // contributions new to this run, and those on a claim published on an opposite-side split, are kept.
   const selection = selectSpotChecks(contributions, { ...options, seed, claims: [...state.claims.values()], publication_decisions: decisions });
   const freshIds = new Set(fresh.map((c) => c.id));
   const split = new Set(selection.opposite_split_claim_ids);

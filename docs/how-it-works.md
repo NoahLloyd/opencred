@@ -48,7 +48,7 @@ A claim publishes on its first verdict and stays open to more. Every published c
 1. **All committed verdicts identical:** publish that verdict.
 2. **Committed verdicts on the same side (true side or false side) differing by a grade:** publish the verdict nearer `mixed`, and show the others beside it.
 3. **Some judges abstain (`unresolvable`), and the rest agree as above:** publish the verdict, and show "n of m judges found the evidence insufficient".
-4. **Committed verdicts on opposite sides:** do not publish; assign more judges, and add the claim to the spot-check sample.
+4. **Committed verdicts on opposite sides, or on the same side two grades apart:** publish `mixed` with every other verdict shown beside it, and send more judges; an opposite-side split also joins the spot-check sample. A later verdict never takes a published claim down.
 5. **Every judge abstains:** publish as `unresolvable`.
 
 Abstention and disagreement need different rules because cross-family judges mostly diverge by one abstaining rather than pointing in opposite directions. Waiting for unanimous commitment would hold back roughly half of all claims, while majority voting turns supported verdicts into `unresolvable`. Opposite-side splits are rare, which makes them a strong signal for extra judging and spot checks.

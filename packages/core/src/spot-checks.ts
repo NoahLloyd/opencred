@@ -69,7 +69,7 @@ export interface SpotCheckSelectionOptions {
   multi_step_rates?: Partial<Record<SpotCheckKind, number>>;
   /** The claims the contributions are about. Needed to tell who did more than one step on a claim; without them only the base rates apply. */
   claims?: readonly Pick<Claim, "id" | "document_id">[];
-  /** Publication decisions by claim; every claim held with spot_check (an opposite-side split) is always selected. */
+  /** Publication decisions by claim; every claim published with spot_check (an opposite-side split) is always selected. */
   publication_decisions?: readonly { claim_id: string; decision: PublicationDecision }[];
 }
 
@@ -81,7 +81,7 @@ export interface SpotCheckSelectionParams {
 
 /**
  * random: drawn at the kind's rate; multi_step: drawn at the raised rate because the contributor did
- * more than one step on the claim; opposite_split: the claim was held for an opposite-side split.
+ * more than one step on the claim; opposite_split: the claim published on an opposite-side split.
  */
 export type SpotCheckReason = "random" | "multi_step" | "opposite_split";
 
@@ -104,7 +104,7 @@ export interface SpotCheckWorkList {
   /** Extraction tasks first, then research, then verdict; each kind sorted by task id. */
   tasks: SpotCheckTask[];
   counts: Record<SpotCheckKind, { eligible: number; selected: number }>;
-  /** Claims held for an opposite-side split, sorted. */
+  /** Claims published on an opposite-side split, sorted. */
   opposite_split_claim_ids: string[];
   params: SpotCheckSelectionParams;
 }
@@ -168,7 +168,7 @@ export function multiStepContributionIds(contributions: readonly Contribution[],
  * so selection never depends on input order. A contribution whose contributor did more than one step
  * on the same claim (see multiStepContributionIds) is drawn at the raised multi-step rate with the
  * same draw value, so everything the base rate selects is still selected. Every research and verdict
- * contribution on a claim held for an opposite-side split is selected as well.
+ * contribution on a claim published on an opposite-side split is selected as well.
  */
 export function selectSpotChecks(contributions: readonly Contribution[], options: SpotCheckSelectionOptions): SpotCheckWorkList {
   const params: SpotCheckSelectionParams = {
@@ -185,7 +185,7 @@ export function selectSpotChecks(contributions: readonly Contribution[], options
 
   const splitClaims = new Set<string>();
   for (const { claim_id, decision } of options.publication_decisions ?? []) {
-    if (decision.status === "held" && decision.spot_check) splitClaims.add(claim_id);
+    if (decision.status === "published" && decision.spot_check) splitClaims.add(claim_id);
   }
 
   const sorted = [...contributions].sort((a, b) => compareStrings(a.id, b.id));

@@ -147,15 +147,15 @@ describe("selectSpotChecks", () => {
     expect(after.filter((id) => first.some((c) => c.id === id))).toEqual(before);
   });
 
-  it("always selects research and verdicts on claims held for an opposite-side split", () => {
+  it("always selects research and verdicts on claims published on an opposite-side split", () => {
     const split = oppositeSplit();
-    expect(split.status).toBe("held");
+    expect(split).toMatchObject({ status: "published", basis: "split", spot_check: true });
     const wider = decidePublication([
       { id: "j1", contributor: "a", model: "claude-opus-4-6", grade: "true" },
       { id: "j2", contributor: "b", model: "gpt-5.4", grade: "mixed" },
       { id: "j3", contributor: "c", model: "gemini-2.5-pro", grade: "true" },
     ]);
-    expect(wider.status).toBe("held");
+    expect(wider).toMatchObject({ status: "published", basis: "split", spot_check: false });
     const contributions = [
       verdict("ct_1", "a", "true", "c_split"),
       verdict("ct_2", "b", "false", "c_split"),

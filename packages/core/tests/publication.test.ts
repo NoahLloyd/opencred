@@ -30,9 +30,13 @@ function published(decision: PublicationDecision) {
   return decision;
 }
 
-function held(decision: PublicationDecision) {
-  if (decision.status !== "held") throw new Error("expected held, got " + decision.status);
-  return decision;
+function split(decision: PublicationDecision) {
+  const d = published(decision);
+  if (d.basis !== "split") throw new Error("expected a split, got " + d.basis);
+  expect(d.grade).toBe("mixed");
+  expect(d.shown_alongside).not.toContain("mixed");
+  expect(d.shown_alongside.length).toBeGreaterThan(0);
+  return d;
 }
 
 describe("modelFamilyOf", () => {
@@ -120,19 +124,19 @@ describe("decidePublication: the five cases", () => {
     expect(single.insufficient_evidence_note).toBe("2 of 3 judges found the evidence insufficient");
   });
 
-  it("holds opposite-side verdicts, requests more judges and flags a spot check", () => {
+  it("publishes opposite-side verdicts as mixed, requests more judges and flags a spot check", () => {
     for (const grades of [
       ["true", "false", "true"],
       ["mostly_true", "mostly_false", "mostly_true"],
       ["mostly_true", "mixed", "mostly_false"],
       ["true", "unresolvable", "mostly_false"],
     ] as VerdictGrade[][]) {
-      const d = held(decidePublication(panel(...grades)));
+      const d = split(decidePublication(panel(...grades)));
       expect(d.split).toBe("opposite_sides");
       expect(d.request_more_judges).toBe(3);
       expect(d.spot_check).toBe(true);
     }
-    expect(held(decidePublication(panel("true", "false", "true"), { extra_judges_on_split: 2 })).request_more_judges).toBe(2);
+    expect(split(decidePublication(panel("true", "false", "true"), { extra_judges_on_split: 2 })).request_more_judges).toBe(2);
   });
 
   it("publishes unresolvable when every judge abstains", () => {
@@ -146,13 +150,13 @@ describe("decidePublication: the five cases", () => {
 });
 
 describe("decidePublication: open choices", () => {
-  it("holds same-side verdicts two grades apart for more judges, without a spot check", () => {
+  it("publishes same-side verdicts two grades apart as mixed and asks for more judges, without a spot check", () => {
     for (const grades of [
       ["true", "mixed", "true"],
       ["true", "mostly_true", "mixed"],
       ["mixed", "false", "unresolvable"],
     ] as VerdictGrade[][]) {
-      const d = held(decidePublication(panel(...grades)));
+      const d = split(decidePublication(panel(...grades)));
       expect(d.split).toBe("beyond_one_grade");
       expect(d.request_more_judges).toBe(3);
       expect(d.spot_check).toBe(false);
