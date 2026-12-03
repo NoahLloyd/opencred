@@ -4,3 +4,4 @@ export * from "./schemas.js";
 export * from "./validate.js";
 export * from "./coverage.js";
 export * from "./method-version.js";
+export * from "./scoring.js";
