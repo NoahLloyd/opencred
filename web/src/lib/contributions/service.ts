@@ -38,6 +38,11 @@ export interface ApiContext {
   store: RecordStore;
   archiveStore: ArchiveStore;
   archiver: PageArchiver;
+  /**
+   * The same archiver without Wayback snapshot requests, for bulk archiving by the cron job past its
+   * per-run snapshot allowance. When absent the cron job uses archiver for every page.
+   */
+  bulkArchiver?: PageArchiver;
   /** The seed records, loaded on first use. */
   seed(): Promise<SeedRecords>;
   /** Auditor accounts and their keys (see auditorKeysFromEnvironment). */
@@ -623,50 +628,5 @@ export async function listOpenWork(context: ApiContext, request: Request, option
           : "Judging is by random assignment: call GET /api/work?contributor=<your handle> to receive one.",
       },
     },
-  };
-}
-
-/**
- * The cron job: archive documents still pending (imported records and others opencred has not
- * fetched), up to limit per run, and copy finished Wayback snapshots onto archived documents.
- */
-export async function processPendingWork(context: ApiContext, limit = 10): Promise<ApiResult> {
-  const state = await loadState(context.store, await context.seed());
-  const documents = [...state.documents.values()].sort((a, b) => compareStrings(a.id, b.id));
-  const pending = documents.filter((d) => d.archive_status === "pending");
-  const archived: string[] = [];
-  const failed: { document_id: string; error: string }[] = [];
-  const snapshots: Promise<unknown>[] = [];
-  for (const document of pending.slice(0, limit)) {
-    try {
-      const page = await context.archiver.archive(document.url);
-      snapshots.push(page.snapshot);
-      const updated: Document = {
-        ...document,
-        text_sha256: page.record.text_sha256,
-        archive_status: "archived",
-        archived_at: page.record.fetched_at,
-        archive_url: page.record.snapshot.status === "saved" ? page.record.snapshot.archive_url : null,
-      };
-      await context.store.write("documents/" + document.id + ".json", json(assertValid(validateDocument(updated), "document " + document.id)));
-      archived.push(document.id);
-    } catch (error) {
-      failed.push({ document_id: document.id, error: (error as Error).message });
-    }
-  }
-  context.waitUntil(Promise.all(snapshots));
-
-  const linked: string[] = [];
-  for (const document of documents) {
-    if (document.archive_status === "pending" || document.archive_url !== null || !document.text_sha256) continue;
-    const record = await context.archiveStore.latestRecordForUrl(document.url);
-    if (record?.snapshot.status !== "saved") continue;
-    const updated = { ...document, archive_url: record.snapshot.archive_url };
-    await context.store.write("documents/" + document.id + ".json", json(assertValid(validateDocument(updated), "document " + document.id)));
-    linked.push(document.id);
-  }
-  return {
-    status: 200,
-    body: { pending_documents: pending.length, archived, failed, remaining: pending.length - archived.length, snapshot_links_added: linked },
   };
 }

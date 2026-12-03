@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { corsHeaders, jsonResponse } from "./http";
 import { handleMcpPost, mcpParseError } from "./mcp";
-import { getClaimEvidence, listContributions, listOpenWork, processPendingWork, submitContribution, type ApiContext, type ApiResult } from "./service";
+import { processPendingWork } from "./cron";
+import { getClaimEvidence, listContributions, listOpenWork, submitContribution, type ApiContext, type ApiResult } from "./service";
 import { StorageNotConfiguredError } from "./store";
 
 /** Largest request body the API reads: contributions carry URLs and short quotes, never page text. */
