@@ -10,6 +10,7 @@
     "avatar": "/avatars/daniela-amodei.jpg",
     "x_handle": "DanielaAmodei",
     "linkedin_slug": "daniela-amodei-049b9537",
+    "bluesky_handle": null,
     "score": 82.8,
     "interval_80": [
       77.6,
@@ -757,6 +758,7 @@
     "avatar": "/avatars/nate-silver.jpg",
     "x_handle": "NateSilver538",
     "linkedin_slug": null,
+    "bluesky_handle": "natesilver.bsky.social",
     "score": 76.9,
     "interval_80": [
       71.5,

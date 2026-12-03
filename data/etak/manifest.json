@@ -39,7 +39,7 @@
     },
     "persons.json.gz": {
       "records": 33,
-      "sha256": "0d87f05eb8162afce998bdc0c220aca9ee7d5be19047780adccf1af932c22cb3"
+      "sha256": "af561d44da4efce9b1992af634f99820ead0e5d69277fbf506cf749686b75f14"
     },
     "verdicts.json.gz": {
       "records": 3808,
