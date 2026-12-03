@@ -7,6 +7,7 @@ import {
   SCORE_PRIOR_BETA,
   SCORE_VALUE_BY_VERDICT,
   betaInterval80,
+  confidenceTier,
 } from "./scoring.js";
 import { SCORED_CLAIM_TYPES, isGradedVerdict, isScoredClaimType } from "./validate.js";
 
@@ -66,6 +67,11 @@ export type ScoreRange =
       /** 80% credible interval (10th and 90th percentiles), unrounded. */
       range: Interval80;
       confidence: ConfidenceLevel;
+      /**
+       * Confidence from the size of the record alone: the scoring.ts tier of the resolved claims
+       * with every claim at full weight. Says how many claims there are, never how well checked.
+       */
+      record_confidence: ConfidenceLevel;
       inputs: ScoreRangeInputs;
     }
   | {
@@ -74,6 +80,7 @@ export type ScoreRange =
       midpoint: null;
       range: null;
       confidence: null;
+      record_confidence: null;
       inputs: ScoreRangeInputs;
     };
 
@@ -155,9 +162,11 @@ export function scoreRange(claims: readonly CheckedClaim[]): ScoreRange {
     .sort((a, b) => a.weight - b.weight || a.value - b.value);
   let weighted = 0;
   let weightedValue = 0;
+  let fullValue = 0;
   for (const { weight, value } of terms) {
     weighted += weight;
     weightedValue += weight * value;
+    fullValue += value;
   }
   const families = new Set<string>();
   for (const claim of resolved) for (const family of distinctFamilies(claim)) families.add(family);
@@ -172,16 +181,18 @@ export function scoreRange(claims: readonly CheckedClaim[]): ScoreRange {
     spot_checks_passed: resolved.reduce((sum, claim) => sum + claim.spot_checks_passed, 0),
   };
   if (resolved.length < MIN_RESOLVED_FOR_SCORE) {
-    return { status: "insufficient_record", label: SCORE_INSUFFICIENT_RECORD, midpoint: null, range: null, confidence: null, inputs };
+    return { status: "insufficient_record", label: SCORE_INSUFFICIENT_RECORD, midpoint: null, range: null, confidence: null, record_confidence: null, inputs };
   }
   const alpha = SCORE_PRIOR_ALPHA + weightedValue;
   const beta = SCORE_PRIOR_BETA + weighted - weightedValue;
   const range = betaInterval80(alpha, beta);
+  const fullRange = betaInterval80(SCORE_PRIOR_ALPHA + fullValue, SCORE_PRIOR_BETA + resolved.length - fullValue);
   return {
     status: "scored",
     midpoint: (100 * alpha) / (alpha + beta),
     range,
     confidence: rangeConfidence(weighted, range[1] - range[0]),
+    record_confidence: confidenceTier(resolved.length, fullRange[1] - fullRange[0])!,
     inputs,
   };
 }

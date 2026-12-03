@@ -28,9 +28,12 @@ describe("subjects API score ranges", () => {
       expect([subject.score, subject.interval_80, subject.confidence, subject.n_resolved]).toEqual([
         overall.midpoint,
         overall.range,
-        overall.confidence,
+        subject.confidence,
         overall.inputs.n_resolved,
       ]);
+      // The checked-ness level stays in score_ranges; the display field is the record-size tier.
+      expect(overall.confidence).toBe("low");
+      expect(["high", "medium", "low"]).toContain(subject.confidence);
       for (const [type, sub] of Object.entries(subject.sub_scores as Record<string, any>)) {
         expectScoreRange(subject.score_ranges[type]);
         expect(sub.score).toBe(subject.score_ranges[type].midpoint);

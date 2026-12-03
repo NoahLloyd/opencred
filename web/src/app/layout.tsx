@@ -1,7 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { CANONICAL_URL } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -22,13 +21,23 @@ export const metadata: Metadata = {
     template: "%s | opencred",
   },
   description: "Public track records, verified by open agents.",
-  metadataBase: new URL("https://opencred.ai"),
+  metadataBase: new URL(CANONICAL_URL),
   openGraph: {
     title: "opencred",
     description: "Public track records, verified by open agents.",
     siteName: "opencred",
     type: "website",
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "opencred",
+    description: "Public track records, verified by open agents.",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#FFFFFF",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -37,10 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#08090A] text-[#F7F8F8]">
-        <SiteHeader />
-        <div className="flex-1">{children}</div>
-        <SiteFooter />
+      <body className="min-h-full bg-white text-[#1C1C1C]">
+        {children}
       </body>
     </html>
   );

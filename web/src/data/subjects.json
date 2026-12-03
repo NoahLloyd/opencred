@@ -16,7 +16,7 @@
       59.279132645077645,
       88.62853493215472
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 96,
     "n_total_claims": 529,
     "sub_scores": {
@@ -27,7 +27,7 @@
           88.6072439651545
         ],
         "n_resolved": 90,
-        "confidence": "low"
+        "confidence": "high"
       }
     },
     "score_ranges": {
@@ -763,7 +763,7 @@
       57.39883762579572,
       88.11070366573423
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 88,
     "n_total_claims": 461,
     "sub_scores": {
@@ -774,7 +774,7 @@
           88.04417730086055
         ],
         "n_resolved": 86,
-        "confidence": "low"
+        "confidence": "high"
       }
     },
     "score_ranges": {
@@ -1565,7 +1565,7 @@
       58.756537318617106,
       88.13339328808732
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 98,
     "n_total_claims": 969,
     "sub_scores": {
@@ -1576,7 +1576,7 @@
           87.94974433799223
         ],
         "n_resolved": 77,
-        "confidence": "low"
+        "confidence": "high"
       },
       "promise": {
         "score": 60.08771929824561,
@@ -1585,7 +1585,7 @@
           84.42982904329264
         ],
         "n_resolved": 17,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -2411,7 +2411,7 @@
       56.83163921529313,
       88.69758339458903
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 78,
     "n_total_claims": 1556,
     "sub_scores": {
@@ -2422,7 +2422,7 @@
           88.59420592477566
         ],
         "n_resolved": 51,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 59.25925925925925,
@@ -3219,7 +3219,7 @@
       56.94142707626689,
       87.81561021771809
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 88,
     "n_total_claims": 1166,
     "sub_scores": {
@@ -3230,7 +3230,7 @@
           88.02571657728504
         ],
         "n_resolved": 79,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 54.16666666666667,
@@ -4025,7 +4025,7 @@
       57.32491094403436,
       87.88410007129261
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 90,
     "n_total_claims": 1575,
     "sub_scores": {
@@ -4036,7 +4036,7 @@
           86.70855530449694
         ],
         "n_resolved": 70,
-        "confidence": "low"
+        "confidence": "high"
       },
       "promise": {
         "score": 62.49999999999999,
@@ -4045,7 +4045,7 @@
           86.43707182992901
         ],
         "n_resolved": 16,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -4847,7 +4847,7 @@
       57.32176944905375,
       88.15184652285062
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 87,
     "n_total_claims": 930,
     "sub_scores": {
@@ -4858,7 +4858,7 @@
           87.94974433799223
         ],
         "n_resolved": 77,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 53.888888888888886,
@@ -5663,7 +5663,7 @@
       55.85402507569647,
       87.2913170147717
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 86,
     "n_total_claims": 802,
     "sub_scores": {
@@ -5674,7 +5674,7 @@
           87.26795396536893
         ],
         "n_resolved": 78,
-        "confidence": "low"
+        "confidence": "high"
       },
       "promise": {
         "score": 53.26086956521739,
@@ -6445,7 +6445,7 @@
       56.14710832227142,
       86.4896022338413
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 97,
     "n_total_claims": 775,
     "sub_scores": {
@@ -6456,7 +6456,7 @@
           86.4649316458284
         ],
         "n_resolved": 93,
-        "confidence": "low"
+        "confidence": "high"
       }
     },
     "score_ranges": {
@@ -7235,7 +7235,7 @@
       57.435010436664705,
       86.86124203925989
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 103,
     "n_total_claims": 712,
     "sub_scores": {
@@ -7246,7 +7246,7 @@
           85.80335257403581
         ],
         "n_resolved": 64,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 66.34615384615384,
@@ -7255,7 +7255,7 @@
           86.25926121822236
         ],
         "n_resolved": 38,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -8026,7 +8026,7 @@
       53.12353056004583,
       85.64568633092445
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 84,
     "n_total_claims": 617,
     "sub_scores": {
@@ -8037,7 +8037,7 @@
           87.31111061973672
         ],
         "n_resolved": 63,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 54.017857142857146,
@@ -8046,7 +8046,7 @@
           79.68214293315714
         ],
         "n_resolved": 16,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "promise": {
         "score": 53.333333333333336,
@@ -8885,7 +8885,7 @@
       52.437852815971716,
       85.16800973099126
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 84,
     "n_total_claims": 1175,
     "sub_scores": {
@@ -8896,7 +8896,7 @@
           85.27572800297423
         ],
         "n_resolved": 79,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 52.77777777777778,
@@ -9725,7 +9725,7 @@
       53.23288856818677,
       85.02214137337147
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 91,
     "n_total_claims": 827,
     "sub_scores": {
@@ -9736,7 +9736,7 @@
           84.92382231320201
         ],
         "n_resolved": 80,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 56.372549019607845,
@@ -10465,7 +10465,7 @@
       51.206896544312066,
       84.18723587647081
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 85,
     "n_total_claims": 583,
     "sub_scores": {
@@ -10476,7 +10476,7 @@
           84.77612095783876
         ],
         "n_resolved": 79,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 51.6304347826087,
@@ -11935,7 +11935,7 @@
       51.14225047624832,
       84.57518002901809
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 81,
     "n_total_claims": 775,
     "sub_scores": {
@@ -11946,7 +11946,7 @@
           86.083506941292
         ],
         "n_resolved": 35,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "prediction": {
         "score": 61.60714285714287,
@@ -11955,7 +11955,7 @@
           81.86686628093767
         ],
         "n_resolved": 44,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -12709,7 +12709,7 @@
       52.240006674896186,
       83.55073441849201
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 99,
     "n_total_claims": 865,
     "sub_scores": {
@@ -12720,7 +12720,7 @@
           84.06483660932227
         ],
         "n_resolved": 82,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 56.01851851851851,
@@ -13513,7 +13513,7 @@
       37.41551560108629,
       85.12975263777761
     ],
-    "confidence": "low",
+    "confidence": "medium",
     "n_resolved": 23,
     "n_total_claims": 190,
     "sub_scores": {
@@ -13524,7 +13524,7 @@
           84.02933381733048
         ],
         "n_resolved": 15,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "promise": {
         "score": 54.78723404255319,
@@ -14272,7 +14272,7 @@
       49.55570688332463,
       83.7749431205888
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 78,
     "n_total_claims": 2016,
     "sub_scores": {
@@ -14283,7 +14283,7 @@
           84.39970957908923
         ],
         "n_resolved": 70,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 52.60416666666667,
@@ -15059,7 +15059,7 @@
       51.44074676670627,
       82.95987525319491
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 99,
     "n_total_claims": 879,
     "sub_scores": {
@@ -15070,7 +15070,7 @@
           82.67240625451112
         ],
         "n_resolved": 97,
-        "confidence": "low"
+        "confidence": "high"
       }
     },
     "score_ranges": {
@@ -15814,7 +15814,7 @@
       50.01584744975814,
       82.37734623582867
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 94,
     "n_total_claims": 783,
     "sub_scores": {
@@ -15825,7 +15825,7 @@
           82.37734623582867
         ],
         "n_resolved": 94,
-        "confidence": "low"
+        "confidence": "high"
       }
     },
     "score_ranges": {
@@ -16612,7 +16612,7 @@
       47.81225579760938,
       83.10783352453362
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 73,
     "n_total_claims": 593,
     "sub_scores": {
@@ -16623,7 +16623,7 @@
           83.12882659728875
         ],
         "n_resolved": 66,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 52.71739130434782,
@@ -17459,7 +17459,7 @@
       51.01467509646267,
       81.91075264539964
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 107,
     "n_total_claims": 688,
     "sub_scores": {
@@ -17470,7 +17470,7 @@
           81.91445617101762
         ],
         "n_resolved": 101,
-        "confidence": "low"
+        "confidence": "high"
       }
     },
     "score_ranges": {
@@ -18211,7 +18211,7 @@
       50.47532101421732,
       82.52497785399912
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 96,
     "n_total_claims": 1335,
     "sub_scores": {
@@ -18222,7 +18222,7 @@
           84.32918056241093
         ],
         "n_resolved": 75,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 52.19298245614034,
@@ -18231,7 +18231,7 @@
           77.89867447092169
         ],
         "n_resolved": 17,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -19031,7 +19031,7 @@
       42.888599535957546,
       82.05925744081185
     ],
-    "confidence": "low",
+    "confidence": "medium",
     "n_resolved": 55,
     "n_total_claims": 673,
     "sub_scores": {
@@ -19042,7 +19042,7 @@
           82.05925744081185
         ],
         "n_resolved": 55,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -19847,7 +19847,7 @@
       47.09900769951167,
       81.70106426869052
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 80,
     "n_total_claims": 1569,
     "sub_scores": {
@@ -19858,7 +19858,7 @@
           82.32085503712105
         ],
         "n_resolved": 60,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 56.35593220338983,
@@ -19867,7 +19867,7 @@
           81.06342467820691
         ],
         "n_resolved": 19,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -20680,7 +20680,7 @@
       41.858491315011236,
       81.79356947305632
     ],
-    "confidence": "low",
+    "confidence": "medium",
     "n_resolved": 52,
     "n_total_claims": 567,
     "sub_scores": {
@@ -20691,7 +20691,7 @@
           82.82536373082651
         ],
         "n_resolved": 43,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "prediction": {
         "score": 52.0408163265306,
@@ -21566,7 +21566,7 @@
       36.603673233758514,
       82.83062452094619
     ],
-    "confidence": "low",
+    "confidence": "medium",
     "n_resolved": 29,
     "n_total_claims": 227,
     "sub_scores": {
@@ -21577,7 +21577,7 @@
           86.10576849433016
         ],
         "n_resolved": 16,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "prediction": {
         "score": 48.93617021276595,
@@ -22323,7 +22323,7 @@
       46.13080236269812,
       78.22364014431011
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 105,
     "n_total_claims": 1009,
     "sub_scores": {
@@ -22334,7 +22334,7 @@
           78.73598670599917
         ],
         "n_resolved": 94,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 52.94117647058824,
@@ -23123,7 +23123,7 @@
       42.106556452509345,
       78.64708533840866
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 73,
     "n_total_claims": 1004,
     "sub_scores": {
@@ -23134,7 +23134,7 @@
           82.56566390167193
         ],
         "n_resolved": 42,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "prediction": {
         "score": 53.16901408450704,
@@ -23143,7 +23143,7 @@
           76.30584575654805
         ],
         "n_resolved": 31,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -23990,7 +23990,7 @@
       41.802129183122254,
       77.70739528908034
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 78,
     "n_total_claims": 894,
     "sub_scores": {
@@ -24001,7 +24001,7 @@
           79.87612220928884
         ],
         "n_resolved": 69,
-        "confidence": "low"
+        "confidence": "high"
       },
       "prediction": {
         "score": 47.95918367346938,
@@ -24825,7 +24825,7 @@
       39.30361309413268,
       77.34678792297103
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 66,
     "n_total_claims": 294,
     "sub_scores": {
@@ -24836,7 +24836,7 @@
           82.6460504034604
         ],
         "n_resolved": 48,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "prediction": {
         "score": 46.120689655172406,
@@ -24845,7 +24845,7 @@
           72.12190607248014
         ],
         "n_resolved": 18,
-        "confidence": "low"
+        "confidence": "medium"
       }
     },
     "score_ranges": {
@@ -25658,7 +25658,7 @@
       38.4269133614769,
       72.73021160525983
     ],
-    "confidence": "low",
+    "confidence": "high",
     "n_resolved": 94,
     "n_total_claims": 1276,
     "sub_scores": {
@@ -25669,7 +25669,7 @@
           82.15245265439654
         ],
         "n_resolved": 35,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "prediction": {
         "score": 48.36065573770492,
@@ -25678,7 +25678,7 @@
           73.6303877992676
         ],
         "n_resolved": 21,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "promise": {
         "score": 51.71232876712328,
@@ -25687,7 +25687,7 @@
           74.69452754280053
         ],
         "n_resolved": 33,
-        "confidence": "low"
+        "confidence": "medium"
       },
       "guidance": {
         "score": 48.88888888888889,

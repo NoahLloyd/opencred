@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { REPO_URL } from "@/lib/site";
+import { LegacyDarkShell } from "@/components/legacy-dark-shell";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -48,6 +49,7 @@ const EXTENSION_PERMISSIONS = [
 
 export default function PrivacyPage() {
   return (
+    <LegacyDarkShell>
     <main className="mx-auto max-w-[1000px] px-6 pt-10 pb-12 sm:px-10">
       <div>
         <Link
@@ -273,5 +275,6 @@ export default function PrivacyPage() {
         </div>
       </section>
     </main>
+    </LegacyDarkShell>
   );
 }

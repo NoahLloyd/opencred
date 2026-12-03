@@ -733,6 +733,19 @@ D
 - **Alternatives rejected:** Regenerating the static file after each publication (needs a deploy or a writable build output); storing recomputed scores in the store (a second copy that can go stale); rendering the live record on the server (the page bundle cannot read the record files).
 - **Date:** 2026-12-03
 
+## Scores show their midpoint whatever the checked level; that level stays in the data
+
+- **What:** Each scored range from `scoreRanges` now also carries `record_confidence`: the `scoring.ts` tier of the resolved claims with every claim at full weight, so it reflects how many claims there are and never how well checked they are. The display fields the site and extension read (`confidence` on a subject and on each of its `sub_scores`) hold `record_confidence`; the midpoint and range are unchanged. The level that reflects how well checked the claims are stays in `score_ranges.*.confidence`, in the site data and the subjects API, and is not shown as a label on the site or in the extension.
+- **Why:** Alex asked for this on 3 Dec 2026. Every imported claim has one verdict, so every person was low confidence and the home page index and the extension showed no numbers. The range already shows the uncertainty; the checked level is kept as data until there is a decision on how to present it.
+- **Alternatives rejected:** Showing a "low confidence" label beside every number (Alex wanted it kept out of view for now); giving imported claims a higher weight (treats one imported verdict as better checked than one contributed verdict).
+
+## A split publishes as mixed; a later verdict never unpublishes a claim
+
+- **What:** In `decidePublication`, committed verdicts on opposite sides, or on the same side two grades apart, now publish the claim as `mixed` (basis `split`) with every other committed grade in `shown_alongside`, instead of holding it. The decision still asks for three more judges, and an opposite-side split still joins the spot-check sample. The `held` status is gone. The "Publication-rule gap" open question is closed.
+- **Why:** Alex chose this on 3 Dec 2026. Claims publish on their first verdict, so under the old rule one later verdict on the opposite side took a published claim off the site, and adding judges could never bring it back because the rule reads every committed verdict. Showing the disagreement is neutral and keeps the record visible; `mixed` scores at the midpoint of the scale.
+- **Limits:** A split claim still counts in the person's score at the `mixed` value, and its weight rises with its verdict count like any other claim. Whether split claims should weigh less is not decided.
+- **Alternatives rejected:** Keeping the hold (one contributor can remove any claim); holding only when an auditor's spot check disagrees (leaves the first case unsolved between spot checks); publishing `unresolvable` (the judges did commit; the evidence was not insufficient).
+
 ## Person pages link to the public archive copy of a claim's source where one exists
 
 - **What:** A claim on the site may carry `source_archive_url`, a Wayback Machine snapshot of its source: from Etak's dataset for imported claims, and from the document's `archive_url` for claims published through the contribution API. Only `https://web.archive.org/` addresses are accepted. The person page shows a small "Archived copy" link after the source link when the field is present and nothing when it is absent. The subjects API returns the field.

@@ -403,7 +403,7 @@ function refreshSite(
     const siteRanges: [string, SiteScoreRange][] = [["overall", siteScoreRange(overall)]];
     for (const [type, range] of Object.entries(subjectRanges.by_type)) {
       if (range.status !== "scored") continue;
-      subScores.push([type, { score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.confidence }]);
+      subScores.push([type, { score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.record_confidence }]);
       siteRanges.push([type, siteScoreRange(range)]);
     }
     const shownClaims: SiteClaim[] = [];
@@ -449,7 +449,7 @@ function refreshSite(
       bluesky_handle: shown.bluesky_handle ?? null,
       score: overall.midpoint,
       interval_80: overall.range,
-      confidence: overall.confidence,
+      confidence: overall.record_confidence,
       n_resolved: overall.inputs.n_resolved,
       n_total_claims: claimCounts.get(shown.id) ?? 0,
       sub_scores: Object.fromEntries(subScores.sort(([a], [b]) => siteTypeRank(a) - siteTypeRank(b) || compareIds(a, b))),
