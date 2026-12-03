@@ -3,3 +3,4 @@ export type { ScoredClaimType as SubScoreKey, GradedVerdict as ClaimOutcome } fr
 export * from "./schemas.js";
 export * from "./validate.js";
 export * from "./coverage.js";
+export * from "./method-version.js";
