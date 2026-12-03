@@ -88,7 +88,7 @@ export function CanonicalSubpageHeader({
 
             <span className="inline-flex h-[26px] items-center gap-[7px] whitespace-nowrap rounded-[13px] bg-[#1C1C1C]/[0.04] pl-[5px] pr-[10px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-colors duration-150 group-hover:bg-[#1C1C1C]/[0.085]">
               <AgentClusterIcons />
-              <span>Connect yours</span>
+              <span>Join the swarm</span>
             </span>
           </button>
 

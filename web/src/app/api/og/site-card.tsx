@@ -104,7 +104,7 @@ export async function renderSiteOgImage() {
                     color: OG_COLORS.inkPrimary,
                   }}
                 >
-                  See how often people on
+                  Everyone on
                 </span>
                 <OgXMark size={28} />
               </div>
@@ -117,7 +117,7 @@ export async function renderSiteOgImage() {
                   color: OG_COLORS.inkPrimary,
                 }}
               >
-                turn out right
+                has a track record now
               </span>
             </div>
 

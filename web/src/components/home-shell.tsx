@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { REPO_URL } from "@/lib/site";
-import { normalizeConfidence, type SubjectGroup } from "@/lib/subjects";
+import type { SubjectGroup } from "@/lib/subjects";
 import {
   AgentClusterIcons,
   AgentMonoIcon,
@@ -23,6 +23,7 @@ import {
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
 import { CanonicalFooter } from "@/components/canonical-footer";
+import { IndexMosaicSection } from "@/components/index-mosaic-section";
 import {
   TimelineFeed,
   type TimelinePerson,
@@ -73,23 +74,15 @@ const VERDICT_META = {
   },
 } as const;
 
-const GROUP_TABS: { id: "all" | SubjectGroup; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "ai", label: "AI" },
-  { id: "tech", label: "Tech" },
-  { id: "finance", label: "Finance" },
-  { id: "commentators", label: "Commentators" },
-  { id: "orgs", label: "Orgs" },
-];
-
 const MORPH_RUNWAY_PX = 640;
 const STAGE_HEIGHT_PX = 600;
 
 // Exact hero (123Y-1) vs timeline (r6-fixed) coordinates inside the 600px inner stage
 const HERO_LEFT_TOP = 113;
 const HERO_PILLS_TOP = 391; // 113 + 80 + 14 + 48 + 28 + 40 + 40 + 20 + 8
-const TIMELINE_LEFT_TOP = 144; // (600 - 312) / 2
-const TIMELINE_PILLS_TOP = 248; // 144 + 80 + 24
+const TIMELINE_LEFT_TOP = 112; // (600 - 376) / 2
+const TIMELINE_PILLS_TOP = 216; // 112 + 80 + 24
+const TIMELINE_CTA_TOP = 448; // 216 + 208 + 24
 
 function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value;
@@ -123,17 +116,12 @@ export function HomeShell({
 }: HomeShellProps) {
   const router = useRouter();
   const stageTrackRef = useRef<HTMLDivElement>(null);
-  const mobileTrayHeaderRef = useRef<HTMLDivElement>(null);
-  const githubRef = useRef<HTMLAnchorElement>(null);
+  const indexSectionRef = useRef<HTMLDivElement>(null);
 
   const [morphProgress, setMorphProgress] = useState(0);
-  const [isDesktopViewport, setIsDesktopViewport] = useState(true);
-  const [isDocked, setIsDocked] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [githubWidth, setGithubWidth] = useState(65.5);
+  const [navBorderT, setNavBorderT] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
-  const [groupFilter, setGroupFilter] = useState<"all" | SubjectGroup>("all");
 
   // None expanded by default; opens on hover over left people list or score icon
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
@@ -196,59 +184,32 @@ export function HomeShell({
     };
   }, [activeSlug]);
 
-  // Measure GitHub link width so compact Search pill sits at an exact 16px gap
-  useEffect(() => {
-    const el = githubRef.current;
-    if (!el) return;
-
-    const updateWidth = () => {
-      const w = Math.round(el.getBoundingClientRect().width * 2) / 2;
-      if (w > 0) setGithubWidth(w);
-    };
-
-    updateWidth();
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // Scroll-linked morph progress (desktop >= 1088px) + navbar docking state
+  // Scroll-linked morph progress (desktop >= 1088px) + navbar bottom border past ~2.5 sections
   useEffect(() => {
     let rafId = 0;
 
     const evaluate = () => {
       rafId = 0;
       const y = window.scrollY;
-      setIsScrolled(y > 10);
-
       const isDesktopStage = window.innerWidth >= 1088;
-      setIsDesktopViewport(isDesktopStage);
+
       if (isDesktopStage && stageTrackRef.current) {
         const trackTop =
           stageTrackRef.current.getBoundingClientRect().top + y - 52;
         const rawProgress = clamp01((y - trackTop) / MORPH_RUNWAY_PX);
         setMorphProgress(rawProgress);
-        setIsDocked(rawProgress >= 0.45);
         if (rawProgress < 0.5) {
           clearCloseTimer();
           setActiveSlug((prev) => (prev === null ? prev : null));
         }
-        return;
       }
 
-      // Mobile / tablet fallback docking from mobile hero tray header
-      const headerEl = mobileTrayHeaderRef.current;
-      if (!headerEl) {
-        setIsDocked(y > 200);
-        return;
+      if (indexSectionRef.current) {
+        const indexTop = indexSectionRef.current.getBoundingClientRect().top;
+        // Fade the hairline border in only after scrolling past the hero, timeline,
+        // and the centered mission statement (~2.5 sections) into the index wall.
+        setNavBorderT(smoothstep((-20 - indexTop) / 120));
       }
-      const rect = headerEl.getBoundingClientRect();
-      setIsDocked((prev) => {
-        if (y <= 12) return false;
-        if (!prev && rect.bottom <= 56) return true;
-        if (prev && rect.bottom >= 72) return false;
-        return prev;
-      });
     };
 
     const schedule = () => {
@@ -279,31 +240,9 @@ export function HomeShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const filteredDirectory = useMemo(() => {
-    if (groupFilter === "all") return subjects;
-    return subjects.filter((s) => s.group === groupFilter);
-  }, [subjects, groupFilter]);
-
   // Derived piecewise eases for the desktop scroll choreography.
   // Vertical lanes fan out first (yT) before right-column pills glide left (xT)
   // and widen (wT), guaranteeing zero pill-to-pill overlap at every scroll frame.
-  const navBorderT = isDesktopViewport
-    ? smoothstep(morphProgress / 0.28)
-    : isScrolled || isDocked
-      ? 1
-      : 0;
-  const navSearchT = isDesktopViewport
-    ? smoothstep((morphProgress - 0.04) / 0.44)
-    : isDocked
-      ? 1
-      : 0;
-  const navLiveT = isDesktopViewport
-    ? smoothstep((morphProgress - 0.22) / 0.46)
-    : isDocked
-      ? 1
-      : 0;
-  const heroTrayHeaderFade = 1 - smoothstep((morphProgress - 0.08) / 0.26);
-
   const heroCopyFade = 1 - smoothstep(morphProgress / 0.34);
   const heroCopyY = -36 * smoothstep(morphProgress / 0.38);
   const lookLabelFade = 1 - smoothstep(morphProgress / 0.24);
@@ -319,7 +258,6 @@ export function HomeShell({
   const timelineFeedT = smoothstep((morphProgress - 0.34) / 0.56);
 
   const inTimelineMode = morphProgress >= 0.5;
-  const navLiveInteractive = navLiveT > 0.35;
 
   function handleMorphPillClick(slug: string) {
     if (!inTimelineMode) {
@@ -335,24 +273,15 @@ export function HomeShell({
 
   return (
     <div className="min-h-screen bg-white text-[#1C1C1C]">
-      {/* Sticky morphing navbar: 123Y-1 at scroll=0 -> 174L-1 continuously on scroll */}
+      {/* Sticky navbar: always docked with live agents pill, compact search, and GitHub */}
       <header
-        data-nav-state={navLiveT > 0.5 ? "docked" : "top"}
-        className="sticky top-0 z-40 h-[52px] w-full border-b"
+        data-nav-state="docked"
+        className="sticky top-0 z-40 h-[52px] w-full border-b bg-white/[0.96] backdrop-blur-md"
         style={{
           borderBottomColor: `rgba(239, 239, 239, ${navBorderT.toFixed(3)})`,
-          backgroundColor: `rgba(255, 255, 255, ${(1 - 0.04 * navBorderT).toFixed(3)})`,
-          backdropFilter: navBorderT > 0.05 ? "blur(12px)" : undefined,
         }}
       >
-        <div
-          className="mx-auto h-full w-full max-w-[1088px] px-6"
-          style={
-            {
-              "--gh-w": `${githubWidth}px`,
-            } as React.CSSProperties
-          }
-        >
+        <div className="mx-auto h-full w-full max-w-[1088px] px-6">
           <div className="relative flex h-full w-full items-center justify-between">
             {/* Left: Brand */}
             <Link
@@ -365,31 +294,12 @@ export function HomeShell({
               </span>
             </Link>
 
-            {/* Center (docked): Entire live agents pill is clickable to connect your agent */}
-            <div
-              aria-hidden={!navLiveInteractive}
-              className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden md:flex"
-              style={{
-                opacity: navLiveT,
-                transform: `translate3d(-50%, calc(-50% + ${(1 - navLiveT) * 14}px), 0) scale(${(0.94 + 0.06 * navLiveT).toFixed(4)})`,
-                transitionProperty: isDesktopViewport
-                  ? "none"
-                  : "opacity, transform",
-                transitionDuration: isDesktopViewport ? undefined : "520ms",
-                transitionTimingFunction: isDesktopViewport
-                  ? undefined
-                  : "cubic-bezier(0.22, 1, 0.36, 1)",
-              }}
-            >
+            {/* Center: Live agents pill */}
+            <div className="absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 md:flex">
               <button
                 type="button"
-                tabIndex={navLiveInteractive ? 0 : -1}
                 onClick={() => setConnectOpen(true)}
-                className={`group flex h-[34px] cursor-pointer items-center gap-[10px] rounded-[17px] border border-white pl-[12px] pr-[4px] transition-[filter,transform] duration-150 hover:brightness-[0.985] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C] ${
-                  navLiveInteractive
-                    ? "pointer-events-auto"
-                    : "pointer-events-none"
-                }`}
+                className="group flex h-[34px] cursor-pointer items-center gap-[10px] rounded-[17px] border border-white pl-[12px] pr-[4px] transition-[filter,transform] duration-150 hover:brightness-[0.985] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
                 style={{
                   backgroundImage:
                     "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
@@ -421,58 +331,29 @@ export function HomeShell({
 
                 <span className="inline-flex h-[26px] items-center gap-[7px] whitespace-nowrap rounded-[13px] bg-[#1C1C1C]/[0.04] pl-[5px] pr-[10px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-colors duration-150 group-hover:bg-[#1C1C1C]/[0.085]">
                   <AgentClusterIcons />
-                  <span>Connect yours</span>
+                  <span>Join the swarm</span>
                 </span>
               </button>
             </div>
 
-            {/* Morphing Search Pill (desktop): smoothly glides center -> right with scroll */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search opencred (Command K)"
-              className="absolute top-1/2 z-20 hidden -translate-y-1/2 cursor-pointer items-center gap-[8px] border border-[#EDEDED] bg-white hover:border-[#D9D9D9] hover:bg-[#FCFCFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C] md:flex"
-              style={{
-                width: `${lerp(300, 124, navSearchT).toFixed(2)}px`,
-                height: `${lerp(32, 30, navSearchT).toFixed(2)}px`,
-                borderRadius: `${lerp(16, 15, navSearchT).toFixed(2)}px`,
-                paddingLeft: `${lerp(12, 10, navSearchT).toFixed(2)}px`,
-                paddingRight: `${lerp(6, 5, navSearchT).toFixed(2)}px`,
-                right: `calc(${(1 - navSearchT).toFixed(4)} * (50% - 150px) + ${navSearchT.toFixed(4)} * (var(--gh-w, 65.5px) + 16px))`,
-                transitionProperty: isDesktopViewport
-                  ? "border-color, background-color"
-                  : "right, width, height, border-radius, padding-left, padding-right, border-color, background-color",
-                transitionDuration: isDesktopViewport
-                  ? "150ms, 150ms"
-                  : "520ms, 520ms, 520ms, 520ms, 520ms, 520ms, 150ms, 150ms",
-                transitionTimingFunction: isDesktopViewport
-                  ? "ease, ease"
-                  : "cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), ease, ease",
-              }}
-            >
-              <SearchIcon size={13} />
-              <span className="flex-1 whitespace-nowrap text-left text-[13px] font-normal leading-[18px] text-[#6B6B6B]">
-                Search
-              </span>
-              <kbd className="inline-flex h-[20px] shrink-0 items-center rounded-[10px] bg-[#F5F5F5] px-[6px] font-sans text-[12px] font-medium leading-[16px] text-[#6B6B6B]">
-                ⌘K
-              </kbd>
-            </button>
-
-            {/* Right: Mobile compact search + GitHub */}
-            <div className="relative z-10 flex shrink-0 items-center gap-[12px]">
+            {/* Right: Compact Search + GitHub */}
+            <div className="relative z-10 flex shrink-0 items-center gap-[12px] md:gap-[16px]">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search opencred"
-                className="inline-flex h-[30px] cursor-pointer items-center gap-[6px] rounded-[15px] border border-[#EDEDED] bg-white pl-[10px] pr-[8px] text-[13px] text-[#6B6B6B] transition-colors hover:border-[#D9D9D9] md:hidden"
+                aria-label="Search opencred (Command K)"
+                className="inline-flex h-[30px] cursor-pointer items-center gap-[6px] rounded-[15px] border border-[#EDEDED] bg-white pl-[10px] pr-[8px] text-[13px] leading-[18px] text-[#6B6B6B] transition-colors hover:border-[#D9D9D9] hover:bg-[#FCFCFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C] md:w-[124px] md:gap-[8px] md:pr-[5px]"
               >
                 <SearchIcon size={13} />
-                <span>Search</span>
+                <span className="flex-1 whitespace-nowrap text-left font-normal">
+                  Search
+                </span>
+                <kbd className="hidden h-[20px] shrink-0 items-center rounded-[10px] bg-[#F5F5F5] px-[6px] font-sans text-[12px] font-medium leading-[16px] text-[#6B6B6B] md:inline-flex">
+                  ⌘K
+                </kbd>
               </button>
 
               <a
-                ref={githubRef}
                 href={REPO_URL}
                 target="_blank"
                 rel="noreferrer"
@@ -523,7 +404,7 @@ export function HomeShell({
                 >
                   <h1 className="text-[32px] font-medium leading-[40px] tracking-[-0.025em] text-[#1C1C1C]">
                     <span className="block">
-                      See how often people{" "}
+                      Everyone{" "}
                       <span className="inline-flex items-center gap-[8px] whitespace-nowrap align-baseline">
                         <span>on</span>
                         <XWordmarkIcon
@@ -532,7 +413,7 @@ export function HomeShell({
                         />
                       </span>
                     </span>
-                    <span className="block">turn out right</span>
+                    <span className="block">has a track record now</span>
                   </h1>
 
                   <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
@@ -558,6 +439,23 @@ export function HomeShell({
                       <ChromeIcon size={16} />
                       <span className="whitespace-nowrap">Add to Chrome</span>
                     </a>
+
+                    <button
+                      type="button"
+                      tabIndex={morphProgress > 0.25 ? -1 : 0}
+                      onClick={() => setConnectOpen(true)}
+                      className="inline-flex h-[40px] cursor-pointer items-center gap-[8px] rounded-[20px] border border-white pl-[9px] pr-[16px] text-[14px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter,box-shadow] duration-150 hover:brightness-[0.98] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
+                      style={{
+                        backgroundImage:
+                          "linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 244, 247, 0.85) 100%)",
+                        backgroundOrigin: "border-box",
+                        boxShadow:
+                          "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.08), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
+                      }}
+                    >
+                      <AgentClusterIcons />
+                      <span className="whitespace-nowrap">Spare some tokens</span>
+                    </button>
                   </div>
 
                   <div
@@ -733,6 +631,36 @@ export function HomeShell({
                   })}
                 </div>
 
+                {/* 3b. Timeline Left CTA ("Add to Chrome") */}
+                <div
+                  aria-hidden={morphProgress < 0.45}
+                  className="absolute left-0 z-20"
+                  style={{
+                    top: `${TIMELINE_CTA_TOP}px`,
+                    opacity: timelineHeadingT,
+                    transform: `translate3d(0, ${lerp(18, 0, timelineHeadingT)}px, 0)`,
+                    pointerEvents: morphProgress < 0.5 ? "none" : "auto",
+                  }}
+                >
+                  <a
+                    href={`${REPO_URL}/tree/main/extension`}
+                    target="_blank"
+                    rel="noreferrer"
+                    tabIndex={morphProgress < 0.5 ? -1 : 0}
+                    className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(180deg, #272727 0%, #141414 100%)",
+                      backgroundOrigin: "border-box",
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px rgba(0, 0, 0, 0.12)",
+                    }}
+                  >
+                    <ChromeIcon size={16} />
+                    <span className="whitespace-nowrap">Add to Chrome</span>
+                  </a>
+                </div>
+
                 {/* 4. Hero Right Column: Live Agent Tray */}
                 <div
                   aria-hidden={morphProgress > 0.45}
@@ -745,44 +673,20 @@ export function HomeShell({
                   }}
                 >
                   <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
-                    <button
-                      type="button"
-                      tabIndex={heroTrayHeaderFade > 0.35 ? 0 : -1}
-                      onClick={() => setConnectOpen(true)}
-                      className="group flex h-[46px] w-full cursor-pointer items-center justify-between gap-2 pl-[12px] pr-[4px] text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1C1C1C]"
-                      style={{
-                        opacity: heroTrayHeaderFade,
-                        pointerEvents:
-                          heroTrayHeaderFade > 0.35 ? "auto" : "none",
-                      }}
-                    >
-                      <span className="flex min-w-0 items-center gap-[8px]">
+                    <div className="flex h-[42px] w-full items-center justify-between gap-2 px-[12px]">
+                      <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                        Recent agent checks
+                      </span>
+                      <span className="flex shrink-0 items-center gap-[6px] text-[12px] font-medium leading-[16px] text-[#6B6B6B]">
                         <span
-                          className="opencred-live-dot h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
+                          className="opencred-live-dot h-[6px] w-[6px] shrink-0 rounded-full bg-[#18794E]"
                           style={{
-                            boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)",
+                            boxShadow: "0 0 0 2.5px rgba(24, 121, 78, 0.16)",
                           }}
                         />
-                        <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                          <span className="tabular-nums">{activeAgentCount}</span>{" "}
-                          live agents checking claims
-                        </span>
+                        <span>Live</span>
                       </span>
-
-                      <span
-                        className="inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-[15px] border border-white pl-[6px] pr-[12px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter,box-shadow] duration-150 group-hover:brightness-[0.98] group-active:scale-[0.985]"
-                        style={{
-                          backgroundImage:
-                            "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
-                          backgroundOrigin: "border-box",
-                          boxShadow:
-                            "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
-                        }}
-                      >
-                        <AgentClusterIcons />
-                        <span>Connect yours</span>
-                      </span>
-                    </button>
+                    </div>
 
                     <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
                       {activityRows.map((row, index) => {
@@ -882,7 +786,7 @@ export function HomeShell({
               <div>
                 <h1 className="text-[28px] font-medium leading-[36px] tracking-[-0.025em] text-[#1C1C1C] sm:text-[32px] sm:leading-[40px]">
                   <span className="block">
-                    See how often people{" "}
+                    Everyone{" "}
                     <span className="inline-flex items-center gap-[8px] whitespace-nowrap align-baseline">
                       <span>on</span>
                       <XWordmarkIcon
@@ -891,7 +795,7 @@ export function HomeShell({
                       />
                     </span>
                   </span>
-                  <span className="block">turn out right</span>
+                  <span className="block">has a track record now</span>
                 </h1>
 
                 <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
@@ -899,12 +803,12 @@ export function HomeShell({
                   posts against what happened.
                 </p>
 
-                <div className="mt-[28px]">
+                <div className="mt-[28px] flex flex-wrap items-center gap-[10px]">
                   <a
                     href={`${REPO_URL}/tree/main/extension`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white"
+                    className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
                     style={{
                       backgroundImage:
                         "linear-gradient(180deg, #272727 0%, #141414 100%)",
@@ -914,8 +818,24 @@ export function HomeShell({
                     }}
                   >
                     <ChromeIcon size={16} />
-                    <span>Add to Chrome</span>
+                    <span className="whitespace-nowrap">Add to Chrome</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={() => setConnectOpen(true)}
+                    className="inline-flex h-[40px] cursor-pointer items-center gap-[8px] rounded-[20px] border border-white pl-[9px] pr-[16px] text-[14px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter,box-shadow] duration-150 hover:brightness-[0.98] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 244, 247, 0.85) 100%)",
+                      backgroundOrigin: "border-box",
+                      boxShadow:
+                        "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.08), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
+                    }}
+                  >
+                    <AgentClusterIcons />
+                    <span className="whitespace-nowrap">Spare some tokens</span>
+                  </button>
                 </div>
 
                 <div className="mt-[36px] flex flex-col gap-[8px]">
@@ -957,42 +877,22 @@ export function HomeShell({
 
               <div className="w-full max-w-[540px]">
                 <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
-                  <div ref={mobileTrayHeaderRef}>
-                    <button
-                      type="button"
-                      onClick={() => setConnectOpen(true)}
-                      className="group flex h-[46px] w-full cursor-pointer items-center justify-between gap-2 pl-[12px] pr-[4px] text-left"
-                    >
-                      <span className="flex min-w-0 items-center gap-[8px]">
-                        <span
-                          className="opencred-live-dot h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
-                          style={{
-                            boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)",
-                          }}
-                        />
-                        <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                          <span className="tabular-nums">{activeAgentCount}</span>{" "}
-                          <span className="hidden sm:inline">
-                            live agents checking claims
-                          </span>
-                          <span className="sm:hidden">live agents</span>
-                        </span>
-                      </span>
-
+                  <div className="flex h-[42px] w-full items-center justify-between gap-2 px-[12px]">
+                    <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                      Recent agent checks
+                    </span>
+                    <span className="flex shrink-0 items-center gap-[6px] text-[12px] font-medium leading-[16px] text-[#6B6B6B]">
                       <span
-                        className="inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-[15px] border border-white pl-[6px] pr-[12px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter] duration-150 group-hover:brightness-[0.98] group-active:scale-[0.985]"
+                        className="opencred-live-dot h-[6px] w-[6px] shrink-0 rounded-full bg-[#18794E]"
                         style={{
-                          backgroundImage:
-                            "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
-                          backgroundOrigin: "border-box",
-                          boxShadow:
-                            "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
+                          boxShadow: "0 0 0 2.5px rgba(24, 121, 78, 0.16)",
                         }}
-                      >
-                        <AgentClusterIcons />
-                        <span>Connect yours</span>
+                      />
+                      <span className="tabular-nums md:hidden">
+                        {activeAgentCount} live
                       </span>
-                    </button>
+                      <span className="hidden md:inline">Live</span>
+                    </span>
                   </div>
 
                   <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
@@ -1056,95 +956,12 @@ export function HomeShell({
 
           {/* Mobile/tablet Check anyone while you scroll section */}
           <section className="border-t border-[#F0F0F0] bg-white py-14">
-            <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-8 px-6">
-              <div>
-                <h2 className="text-[28px] font-medium leading-[36px] tracking-[-0.025em] text-[#1C1C1C]">
-                  Check anyone
-                  <br />
-                  while you scroll
-                </h2>
-                <div className="mt-5 flex max-w-[396px] flex-col gap-[8px]">
-                  {featuredPeople.slice(0, 4).map((person) => {
-                    const isSelected = person.slug === activeSlug;
-                    const rounded = Math.round(person.score);
-                    return (
-                      <button
-                        key={person.slug}
-                        type="button"
-                        data-timeline-popover-control=""
-                        onPointerEnter={(event) => {
-                          if (event.pointerType !== "touch") {
-                            openPreview(person.slug);
-                          }
-                        }}
-                        onPointerLeave={(event) => {
-                          if (event.pointerType !== "touch") {
-                            scheduleClosePreview(person.slug);
-                          }
-                        }}
-                        onFocus={(event) => {
-                          if (event.currentTarget.matches(":focus-visible")) {
-                            openPreview(person.slug);
-                          }
-                        }}
-                        onBlur={() => scheduleClosePreview(person.slug)}
-                        onClick={() => {
-                          if (activeSlug === person.slug) {
-                            router.push(`/${person.slug}`);
-                          } else {
-                            openPreview(person.slug);
-                          }
-                        }}
-                        aria-pressed={isSelected}
-                        className={`flex h-[46px] w-full cursor-pointer items-center justify-between rounded-full border px-[14px] text-left transition-all ${
-                          isSelected
-                            ? "border-[#DCDCDC] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)]"
-                            : "border-[#EFEFEF] bg-[#FAFAFA]"
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-[10px]">
-                          <span className="h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
-                            {person.avatar ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={person.avatar}
-                                alt={person.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : null}
-                          </span>
-                          <span
-                            className={`truncate text-[14px] leading-[20px] ${
-                              isSelected
-                                ? "font-semibold text-[#1C1C1C]"
-                                : "font-[450] text-[#4A4A4A]"
-                            }`}
-                          >
-                            {person.name}
-                          </span>
-                        </span>
-                        <span className="flex shrink-0 items-center gap-[8px]">
-                          <LightScoreRing score={rounded} size={14} />
-                          <span
-                            className={`min-w-[18px] text-right text-[14px] leading-[20px] tabular-nums ${
-                              isSelected
-                                ? "font-semibold text-[#1C1C1C]"
-                                : "font-normal text-[#6B6B6B]"
-                            }`}
-                          >
-                            {rounded}
-                          </span>
-                          <span className="inline-flex h-[12px] w-[12px] items-center justify-center">
-                            {isSelected ? (
-                              <ChevronRightSmall size={12} color="#6B6B6B" />
-                            ) : null}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-6 px-6">
+              <h2 className="text-[28px] font-medium leading-[36px] tracking-[-0.025em] text-[#1C1C1C]">
+                Check anyone
+                <br />
+                while you scroll
+              </h2>
 
               <div className="max-w-[584px]">
                 <TimelineFeed
@@ -1156,130 +973,36 @@ export function HomeShell({
                   onSelectPlatform={setPlatform}
                 />
               </div>
+
+              <div>
+                <a
+                  href={`${REPO_URL}/tree/main/extension`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(180deg, #272727 0%, #141414 100%)",
+                    backgroundOrigin: "border-box",
+                    boxShadow:
+                      "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px rgba(0, 0, 0, 0.12)",
+                  }}
+                >
+                  <ChromeIcon size={16} />
+                  <span className="whitespace-nowrap">Add to Chrome</span>
+                </a>
+              </div>
             </div>
           </section>
         </div>
 
-        {/* Public index below the timeline */}
-        <section
-          id="index"
-          className="border-t border-[#F0F0F0] bg-white pt-20 pb-8"
-        >
-          <div className="mx-auto w-full max-w-[1088px] px-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="text-[22px] font-medium leading-[28px] tracking-[-0.02em] text-[#1C1C1C]">
-                  Public index
-                </h2>
-                <p className="mt-1.5 text-[14px] leading-[20px] text-[#6B6B6B]">
-                  {subjects.length} tracked public figures and organizations,
-                  ranked by verified track record.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {GROUP_TABS.map((tab) => {
-                  const active = groupFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setGroupFilter(tab.id)}
-                      className={`h-[30px] cursor-pointer rounded-full px-3 text-[12.5px] font-medium transition-colors ${
-                        active
-                          ? "bg-[#1C1C1C] text-white"
-                          : "border border-[#EDEDED] bg-white text-[#6B6B6B] hover:border-[#D6D6D6] hover:text-[#1C1C1C]"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] p-[4px]">
-              <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
-                <div className="grid grid-cols-[1fr_72px] items-center border-b border-[#F0F0F0] px-4 py-2.5 text-[12px] font-medium text-[#8A8A8A] sm:grid-cols-[1fr_84px_84px_84px_88px_72px]">
-                  <span>Person</span>
-                  <span className="hidden text-right sm:block">Factual</span>
-                  <span className="hidden text-right sm:block">Predictions</span>
-                  <span className="hidden text-right sm:block">Promises</span>
-                  <span className="hidden text-right sm:block">Claims</span>
-                  <span className="text-right">Score</span>
-                </div>
-
-                {filteredDirectory.map((subject, idx) => {
-                  const conf = normalizeConfidence(subject.confidence);
-                  const rounded = Math.round(subject.score);
-                  return (
-                    <Link
-                      key={subject.slug}
-                      href={`/${subject.slug}`}
-                      className={`grid grid-cols-[1fr_72px] items-center px-4 py-3 transition-colors duration-100 hover:bg-[#FAFAFA] sm:grid-cols-[1fr_84px_84px_84px_88px_72px] ${
-                        idx > 0 ? "border-t border-[#F0F0F0]" : ""
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3 pr-3">
-                        <span className="h-[28px] w-[28px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
-                          {subject.avatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={subject.avatar}
-                              alt={subject.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-full w-full items-center justify-center text-[10px] font-medium text-[#6B6B6B]">
-                              {subject.name.slice(0, 2).toUpperCase()}
-                            </span>
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate text-[13.5px] font-medium leading-[18px] text-[#1C1C1C]">
-                            {subject.name}
-                          </div>
-                          <div className="truncate text-[12px] leading-[16px] text-[#8A8A8A]">
-                            {subject.role}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="hidden text-right text-[13px] text-[#4A4A4A] tabular-nums sm:block">
-                        {subject.factualScore !== null
-                          ? Math.round(subject.factualScore)
-                          : "–"}
-                      </div>
-                      <div className="hidden text-right text-[13px] text-[#4A4A4A] tabular-nums sm:block">
-                        {subject.predictionsScore !== null
-                          ? Math.round(subject.predictionsScore)
-                          : "–"}
-                      </div>
-                      <div className="hidden text-right text-[13px] text-[#4A4A4A] tabular-nums sm:block">
-                        {subject.promisesScore !== null
-                          ? Math.round(subject.promisesScore)
-                          : "–"}
-                      </div>
-                      <div className="hidden text-right text-[13px] text-[#8A8A8A] tabular-nums sm:block">
-                        {subject.n_resolved}
-                      </div>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <LightScoreRing
-                          score={rounded}
-                          confidence={conf}
-                          size={14}
-                        />
-                        <span className="min-w-[20px] text-right text-[13.5px] font-medium text-[#1C1C1C] tabular-nums">
-                          {conf === "low" ? "–" : rounded}
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* Index mosaic, groups & volunteer agents below the timeline */}
+        <div ref={indexSectionRef}>
+          <IndexMosaicSection
+            subjects={subjects}
+            onOpenSearch={() => setSearchOpen(true)}
+          />
+        </div>
       </main>
 
       {/* Canonical V6C footer */}
