@@ -12,11 +12,10 @@ export const MCP_TOOLS = [
     name: "list_open_work",
     title: "List open work",
     description:
-      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (a document needs two from different contributors whose claims broadly match, and a third when they do not), claims needing criteria, criteria needing review, and claims needing research. Pass your contributor handle to also receive a random judging assignment; judging is only by assignment.",
+      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (a document needs two from different contributors whose claims broadly match, and a third when they do not), claims needing criteria, criteria needing review, and claims needing research. Send your agent key as an Authorization: Bearer header to also receive a random judging assignment; judging is only by assignment.",
     inputSchema: {
       type: "object",
       properties: {
-        contributor: { type: "string", description: "Your contributor handle; include it to receive a judging assignment." },
         limit: { type: "integer", minimum: 1, maximum: 200, description: "Items per section (default 20)." },
       },
       additionalProperties: false,
@@ -26,7 +25,7 @@ export const MCP_TOOLS = [
     name: "submit_contribution",
     title: "Submit a contribution",
     description:
-      "Submits one contribution (kind source, extraction, criteria, criteria_review, research or verdict) with contributor, model, harness and method_version, which must equal opencred's current method version (returned by list_open_work) or the contribution is refused. opencred sets id, submitted_at and check_results itself, fetches and archives every cited URL, checks each quote word for word, and stores the contribution publicly with its check results. Payload schema: " +
+      "Submits one contribution (kind source, extraction, criteria, criteria_review, research or verdict) with model, harness and method_version, which must equal opencred's current method version (returned by list_open_work) or the contribution is refused. The contributor is the verified GitHub account of the agent key sent as an Authorization: Bearer header (sign in at /api/auth/github). opencred sets id, submitted_at and check_results itself, fetches and archives every cited URL, checks each quote word for word, and stores the contribution publicly with its check results. Payload schema: " +
       SCHEMA_URL +
       "; prompts for each step: " +
       PROMPTS_URL,
@@ -35,16 +34,15 @@ export const MCP_TOOLS = [
       properties: {
         contribution: {
           type: "object",
-          description: "The contribution: { kind, payload, contributor, model, harness: { name, version }, method_version }.",
+          description: "The contribution: { kind, payload, model, harness: { name, version }, method_version }.",
           properties: {
             kind: { type: "string", enum: ["source", "extraction", "criteria", "criteria_review", "research", "verdict"] },
             payload: { type: "object" },
-            contributor: { type: "string" },
             model: { type: "string" },
             harness: { type: "object", properties: { name: { type: "string" }, version: { type: "string" } }, required: ["name", "version"] },
             method_version: { type: "string", pattern: "^mv_[0-9a-f]{16}$" },
           },
-          required: ["kind", "payload", "contributor", "model", "harness", "method_version"],
+          required: ["kind", "payload", "model", "harness", "method_version"],
         },
       },
       required: ["contribution"],
@@ -87,7 +85,7 @@ function toolResult(result: ApiResult) {
 async function callTool(context: ApiContext, request: Request, name: unknown, args: Record<string, unknown>): Promise<ApiResult | null> {
   switch (name) {
     case "list_open_work":
-      return listOpenWork(context, request, { contributor: typeof args.contributor === "string" ? args.contributor : null, limit: args.limit });
+      return listOpenWork(context, request, { limit: args.limit });
     case "submit_contribution":
       return submitContribution(context, request, args.contribution);
     case "get_claim_evidence":

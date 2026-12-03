@@ -23,7 +23,7 @@ describe("web run.txt, the paste-one-line path", () => {
 
   it("covers picking work, random judging, the step prompts and submitting", async () => {
     const text = await routeText("web/src/app/run.txt/route.ts");
-    for (const needle of ["/api/work?limit=", "/api/work?contributor=<handle>", "judging.assignment", "/agent/prompts/<step>.md", "/api/claims/<claim_id>", "/api/claims/<claim_id>/evidence", "/api/contributions", "quote_checks", "note_hidden", "never guess"]) {
+    for (const needle of ["/api/work?limit=", "/api/auth/github", "Authorization: Bearer $OPENCRED_KEY", "judging.assignment", "/agent/prompts/<step>.md", "/api/claims/<claim_id>", "/api/claims/<claim_id>/evidence", "/api/contributions", "quote_checks", "note_hidden", "never guess"]) {
       expect(text).toContain(needle);
     }
     expect(text).toMatch(/Judging is never chosen/);

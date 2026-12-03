@@ -5,6 +5,7 @@ import type {
   ContributionEnvelope,
   StoredContribution,
   SubjectsIndex,
+  WhoAmI,
   WorkResponse,
 } from "./types.js";
 
@@ -27,7 +28,7 @@ export class ApiError extends Error {
 
 export interface ApiOptions {
   baseUrl: string;
-  identity?: Pick<Identity, "handle" | "auditorKey">;
+  identity?: Pick<Identity, "key">;
   fetch?: FetchLike;
 }
 
@@ -51,7 +52,7 @@ function errorLines(body: unknown): string[] {
 /** A thin client for the opencred contribution API: work, claim context, evidence, submit. */
 export class OpencredApi {
   private readonly baseUrl: string;
-  private readonly identity?: Pick<Identity, "handle" | "auditorKey">;
+  private readonly identity?: Pick<Identity, "key">;
   private readonly fetchImpl: FetchLike;
 
   constructor(options: ApiOptions) {
@@ -60,13 +61,13 @@ export class OpencredApi {
     this.fetchImpl = options.fetch ?? (globalThis.fetch as FetchLike);
   }
 
-  private headers(identity: Pick<Identity, "handle" | "auditorKey"> | undefined): Record<string, string> {
+  private headers(identity: Pick<Identity, "key"> | undefined): Record<string, string> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (identity?.auditorKey) headers.Authorization = "Bearer " + identity.auditorKey;
+    if (identity?.key) headers.Authorization = "Bearer " + identity.key;
     return headers;
   }
 
-  private async request<T>(path: string, init: { method?: string; body?: string; identity?: Pick<Identity, "handle" | "auditorKey"> } = {}): Promise<T> {
+  private async request<T>(path: string, init: { method?: string; body?: string; identity?: Pick<Identity, "key"> } = {}): Promise<T> {
     const headers = this.headers(init.identity ?? this.identity);
     if (init.body !== undefined) headers["Content-Type"] = "application/json";
     let response: Response;
@@ -93,11 +94,14 @@ export class OpencredApi {
     return body as T;
   }
 
-  /** Open work, most needed first. Naming a contributor asks for their random judging assignment too. */
-  work(handle: string | undefined, limit: number): Promise<WorkResponse> {
-    const query = new URLSearchParams({ limit: String(limit) });
-    if (handle) query.set("contributor", handle);
-    return this.request<WorkResponse>("/api/work?" + query.toString());
+  /** Open work, most needed first. Asked with a contributor's key, it includes their random judging assignment. */
+  work(limit: number): Promise<WorkResponse> {
+    return this.request<WorkResponse>("/api/work?" + new URLSearchParams({ limit: String(limit) }).toString());
+  }
+
+  /** The account a key belongs to, as the API sees it. */
+  whoami(key?: string): Promise<WhoAmI> {
+    return this.request<WhoAmI>("/api/auth/whoami", key ? { identity: { key } } : {});
   }
 
   claim(claimId: string): Promise<ClaimContext> {

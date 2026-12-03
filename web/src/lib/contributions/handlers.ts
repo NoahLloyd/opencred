@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { corsHeaders, jsonResponse } from "./http";
 import { handleMcpPost, mcpParseError } from "./mcp";
 import { processPendingWork } from "./cron";
+import { whoAmI } from "./github-sign-in";
 import { getClaimEvidence, listContributions, listOpenWork, submitContribution, type ApiContext, type ApiResult } from "./service";
 import { StorageNotConfiguredError } from "./store";
 
@@ -50,6 +51,11 @@ export async function handleContributionsPost(request: Request, context: ApiCont
 export async function handleWorkGet(request: Request, context: ApiContext): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const result = await unlessUnconfigured(() => listOpenWork(context, request, { contributor: query.get("contributor"), limit: query.get("limit") }));
+  return jsonResponse(result.body, result.status, READ_CORS);
+}
+
+export async function handleWhoAmIGet(request: Request, context: ApiContext): Promise<Response> {
+  const result = await whoAmI(request, context);
   return jsonResponse(result.body, result.status, READ_CORS);
 }
 

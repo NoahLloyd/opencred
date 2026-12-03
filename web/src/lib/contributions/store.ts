@@ -177,7 +177,7 @@ export class VercelBlobRecordStore implements RecordStore {
 }
 
 /** Prefixes whose records are created once and never replaced. */
-export const IMMUTABLE_RECORD_PREFIXES = ["contributions/", "claims/", "evidence/", "persons/", "assignments/", "archive/texts/"];
+export const IMMUTABLE_RECORD_PREFIXES = ["contributions/", "claims/", "evidence/", "persons/", "assignments/", "archive/texts/", "agent-keys/"];
 
 export class StorageNotConfiguredError extends Error {
   constructor() {

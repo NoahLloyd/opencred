@@ -2,13 +2,6 @@
 
 Questions for Alex and Noah to settle. Each lists why it matters, the options, and the current default. When one is settled, log it in [decisions.md](decisions.md) and remove it here.
 
-## Contributor sign-in
-
-- **Question:** How do contributors sign in, and who owns the GitHub OAuth app: Alex, Noah, or an `opencred` GitHub organisation?
-- **Why it matters:** Reputation, random judging assignment and the rule that a judge never judges claims they extracted or researched all rely on one account being one contributor.
-- **Options:** A GitHub OAuth app owned by Alex, by Noah, or by an `opencred` organisation.
-- **Current default:** Self-declared, unverified handles.
-
 ## Criteria review before evidence
 
 - **Question:** How many reviewers must accept a claim's resolution criteria before it accepts evidence, and from which model families?

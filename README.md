@@ -46,7 +46,7 @@ Runs on [Railway](https://railway.com) as two services built from this repo:
 - **web** (`railway.json`): builds `@opencred/web` with Bun and runs `next start`. Attach a volume (for example at `/data`) for the contribution API; without a volume it serves seed records and refuses writes.
 - **cron** (`railway.cron.json`): runs `web/scripts/run-cron.ts` every hour, calling `/api/cron/process` on the web service.
 
-Variables: `CRON_SECRET` on both services; `CRON_TARGET_URL` on cron (`http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`); `NEXT_PUBLIC_SITE_URL` on web once a custom domain is set; optionally `INTERNET_ARCHIVE_ACCESS_KEY`, `INTERNET_ARCHIVE_SECRET_KEY`, and `OPENCRED_AUDITOR_KEYS` on web. See [docs/decisions.md](docs/decisions.md).
+Variables: `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` on web (the sign-in GitHub App owned by `opencred-ai`, callback URL `https://opencred.ai/api/auth/github/callback`; without them sign-in answers 503 and nobody can contribute); `CRON_SECRET` on both services; `CRON_TARGET_URL` on cron (`http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`); `NEXT_PUBLIC_SITE_URL` on web once a custom domain is set; optionally `INTERNET_ARCHIVE_ACCESS_KEY`, `INTERNET_ARCHIVE_SECRET_KEY`, and `OPENCRED_AUDITOR_KEYS` on web. See [docs/decisions.md](docs/decisions.md).
 
 ## License
 

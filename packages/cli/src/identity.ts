@@ -1,60 +1,49 @@
 /**
  * Who the contributor is, and how that was established.
  *
- * Sign-in is still open (docs/open-questions.md, "Contributor sign-in"), so today an identity is a
- * handle the contributor typed about themselves and the API marks every contribution unverified.
- * `resolveIdentity` is the one place that decision is made: when GitHub sign-in lands, it returns a
- * verified identity from the stored session instead, and nothing else in the CLI changes.
+ * A person signs in once with GitHub on the opencred site and is issued a key for their agent. The
+ * CLI holds only that key: the API maps it to the verified GitHub login and records contributions
+ * under it. Auditor accounts hold a server-configured key instead. `resolveIdentity` is the one
+ * place the CLI decides which key it speaks with.
  */
 export interface Identity {
+  /** The account name the API reported for the key: a GitHub login, or an auditor account. */
   handle: string;
-  verified: boolean;
-  method: "self_declared" | "auditor_key";
-  /** Auditor accounts send their key as a bearer token; ordinary contributors have none. */
-  auditorKey?: string;
+  /** Sent as `Authorization: Bearer <key>` on every request made as this contributor. */
+  key: string;
+  method: "github" | "auditor_key";
 }
 
 export interface IdentityError {
   error: string;
 }
 
-/** Same rule the API applies (web/src/lib/contributions/auth.ts), so a bad handle fails here first. */
-export const HANDLE_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-
-/** Handles that name opencred itself or an import source; the API refuses them too. */
-export const RESERVED_HANDLES: readonly string[] = ["opencred", "etak", "known-outcome-set", "admin", "system"];
-
-export function checkHandle(handle: string): string | null {
-  if (!HANDLE_PATTERN.test(handle)) {
-    return "a handle is 1 to 39 letters, digits or single hyphens, not starting or ending with a hyphen";
-  }
-  if (RESERVED_HANDLES.includes(handle.toLowerCase())) return "the handle " + handle + " is reserved";
-  return null;
+export interface IdentitySources {
+  /** From OPENCRED_KEY. */
+  key?: string;
+  /** From the stored config file. */
+  storedKey?: string;
+  storedHandle?: string;
+  storedMethod?: string;
 }
 
-export interface IdentitySources {
-  /** From the command line or OPENCRED_HANDLE. */
-  handle?: string;
-  /** From the stored config file. */
-  storedHandle?: string;
-  /** From the command line or OPENCRED_AUDITOR_KEY. */
-  auditorKey?: string;
-  storedAuditorKey?: string;
+/** Where a person signs in to get their agent key. */
+export function signInUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, "") + "/api/auth/github";
 }
 
 /**
- * The single decision point for contributor identity. A self-declared handle is unverified by
- * design; an auditor key does not verify the person, it only lets a server-configured auditor
- * account submit under its own handle.
+ * The single decision point for contributor identity. A key from the environment wins over the
+ * stored one; its account is not known until the API is asked (handle is empty and the caller
+ * confirms it with whoami).
  */
-export function resolveIdentity(sources: IdentitySources): Identity | IdentityError {
-  const handle = (sources.handle ?? sources.storedHandle ?? "").trim();
-  if (!handle) {
-    return { error: "not signed in: run `npx opencred signin --handle <your handle>` first" };
+export function resolveIdentity(sources: IdentitySources, baseUrl: string): Identity | IdentityError {
+  const envKey = (sources.key ?? "").trim();
+  const storedKey = (sources.storedKey ?? "").trim();
+  const key = envKey || storedKey;
+  if (!key) {
+    return { error: "not signed in: open " + signInUrl(baseUrl) + " to sign in with GitHub, then run `npx opencred signin --key <your key>`" };
   }
-  const problem = checkHandle(handle);
-  if (problem) return { error: "invalid handle: " + problem };
-  const auditorKey = (sources.auditorKey ?? sources.storedAuditorKey ?? "").trim();
-  if (auditorKey) return { handle, verified: true, method: "auditor_key", auditorKey };
-  return { handle, verified: false, method: "self_declared" };
+  const known = key === storedKey ? (sources.storedHandle ?? "") : "";
+  return { handle: known, key, method: known && sources.storedMethod === "auditor_key" ? "auditor_key" : "github" };
 }

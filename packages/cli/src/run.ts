@@ -5,7 +5,7 @@ import { ApiError, DEFAULT_API_BASE_URL, OpencredApi, type FetchLike } from "./a
 import { readStepPrompt, shippedMethodVersion } from "./assets.js";
 import { configPath, readConfig, updateConfig, writeConfig, type CliConfig } from "./config.js";
 import { checkResultLines, summaryLines, workMenu, type RunRecord } from "./display.js";
-import { checkHandle, resolveIdentity, type Identity } from "./identity.js";
+import { resolveIdentity, signInUrl, type Identity } from "./identity.js";
 import { STEPS, isStepKind } from "./steps.js";
 import { buildTask, pinIds, type Target, type TaskDeps } from "./tasks.js";
 import type { ContributionEnvelope } from "./types.js";
@@ -29,11 +29,12 @@ export interface CliDeps {
 export const USAGE = `Usage: npx opencred <command> [options]
 
 Commands:
-  signin --handle <handle> [--auditor-key <key>]
-                 Store your contributor handle (self-declared and unverified until
-                 sign-in is decided) and, for auditor accounts, the account key.
-  whoami         Show the stored identity.
-  signout        Forget the stored identity.
+  signin [--key <key>]
+                 Sign in with GitHub in your browser to get a key for your agent,
+                 then store it. Contributions are recorded under your verified
+                 GitHub login. Auditor accounts pass their account key.
+  whoami         Show the account the stored key belongs to.
+  signout        Forget the stored key.
   work           List open work, most needed first.
   run            Pick open work or take a random judging assignment, run your
                  agent on it, check its output and submit it.
@@ -53,6 +54,7 @@ Options for run:
   --dry-run               Check the output but do not submit.
 
 Global options:
+  OPENCRED_KEY            Use this key instead of the stored one.
   --api <url>             API base URL (default ${DEFAULT_API_BASE_URL}; also OPENCRED_API_URL).
   --limit <n>             Items to show per step (default 5).
 `;
@@ -118,7 +120,7 @@ async function pickTarget(values: Record<string, unknown>, identity: Identity, a
   if (values.judge) {
     picked = "judge";
   } else {
-    const work = await api.work(undefined, Math.max(limit, Number(values.pick ?? 0)));
+    const work = await api.work(Math.max(limit, Number(values.pick ?? 0)));
     const menu = workMenu(work, values.step ? Number.MAX_SAFE_INTEGER : limit);
     if (typeof values.step === "string") {
       if (!isStepKind(values.step)) throw new CliError("unknown step " + values.step);
@@ -137,7 +139,7 @@ async function pickTarget(values: Record<string, unknown>, identity: Identity, a
   }
   if (picked !== "judge") return picked;
   if (identity.method === "auditor_key") throw new CliError("auditor accounts re-run sampled claims as spot checks and get no judging assignments");
-  const work = await api.work(identity.handle, 1);
+  const work = await api.work(1);
   const assignment = work.judging.assignment;
   if (!assignment) {
     io.out("No claim is waiting for a judge you may take (you never judge claims you extracted or researched). Try again later.");
@@ -195,7 +197,6 @@ async function runCommand(values: Record<string, unknown>, identity: Identity, c
 
   const record: RunRecord = {
     contributor: identity.handle,
-    verified: identity.verified,
     model,
     harness: { name: agent.name, version },
     method_version: methodVersion,
@@ -233,8 +234,7 @@ export async function main(argv: string[], deps: CliDeps): Promise<number> {
       options: {
         api: { type: "string" },
         limit: { type: "string" },
-        handle: { type: "string" },
-        "auditor-key": { type: "string" },
+        key: { type: "string" },
         judge: { type: "boolean" },
         step: { type: "string" },
         pick: { type: "string" },
@@ -266,42 +266,45 @@ export async function main(argv: string[], deps: CliDeps): Promise<number> {
     const baseUrl = (values.api ?? env.OPENCRED_API_URL ?? config.api_url ?? DEFAULT_API_BASE_URL).replace(/\/+$/, "");
     switch (command) {
       case "signin": {
-        const handle = values.handle ?? (await io.ask("Your handle (letters, digits and hyphens; use your GitHub login if you have one): "))?.trim();
-        if (!handle) throw new CliError("pass --handle <handle>");
-        const problem = checkHandle(handle);
-        if (problem) throw new CliError("invalid handle: " + problem);
-        const next: CliConfig = { ...config, handle };
-        if (values["auditor-key"]) next.auditor_key = values["auditor-key"];
-        await writeConfig(path, next);
-        io.out("Signed in as " + handle + " (self-declared and unverified: opencred has not decided how contributors sign in yet). Stored in " + path + ".");
+        let key = (values.key ?? env.OPENCRED_KEY ?? "").trim();
+        if (!key) {
+          io.out("Open " + signInUrl(baseUrl) + " in your browser and sign in with GitHub. The page shows a key for your agent.");
+          key = ((await io.ask("Paste the key: ")) ?? "").trim();
+        }
+        if (!key) throw new CliError("pass --key <key> (get one by signing in at " + signInUrl(baseUrl) + ")");
+        const who = await new OpencredApi({ baseUrl, fetch: deps.fetch }).whoami(key);
+        const method = who.role === "auditor" ? "auditor_key" : "github";
+        await writeConfig(path, { ...config, key, handle: who.contributor, method });
+        io.out("Signed in as " + who.contributor + (method === "auditor_key" ? " (auditor account)" : " (verified GitHub account)") + ". Key stored in " + path + ".");
         return 0;
       }
       case "signout": {
-        const { handle: _handle, auditor_key: _key, ...rest } = config;
+        const { key: _key, handle: _handle, method: _method, ...rest } = config;
         await writeConfig(path, rest);
         io.out("Signed out.");
         return 0;
       }
       case "whoami": {
-        const identity = resolveIdentity({ handle: env.OPENCRED_HANDLE, storedHandle: config.handle, auditorKey: env.OPENCRED_AUDITOR_KEY, storedAuditorKey: config.auditor_key });
+        const identity = resolveIdentity({ key: env.OPENCRED_KEY, storedKey: config.key, storedHandle: config.handle, storedMethod: config.method }, baseUrl);
         if ("error" in identity) throw new CliError(identity.error);
-        io.out(identity.handle + (identity.method === "auditor_key" ? " (auditor account; the key is checked by the server)" : " (self-declared, unverified)"));
+        const who = await new OpencredApi({ baseUrl, fetch: deps.fetch }).whoami(identity.key);
+        io.out(who.contributor + (who.role === "auditor" ? " (auditor account)" : " (verified GitHub account)"));
         return 0;
       }
       case "work": {
         const api = new OpencredApi({ baseUrl, fetch: deps.fetch });
-        const work = await api.work(undefined, Number(values.limit ?? 5));
+        const work = await api.work(Number(values.limit ?? 5));
         for (const line of workMenu(work, Number(values.limit ?? 5)).lines) io.out(line);
         return 0;
       }
       case "run": {
-        const identity = resolveIdentity({
-          handle: values.handle ?? env.OPENCRED_HANDLE,
-          storedHandle: config.handle,
-          auditorKey: values["auditor-key"] ?? env.OPENCRED_AUDITOR_KEY,
-          storedAuditorKey: config.auditor_key,
-        });
-        if ("error" in identity) throw new CliError(identity.error);
+        const resolved = resolveIdentity({ key: env.OPENCRED_KEY, storedKey: config.key, storedHandle: config.handle, storedMethod: config.method }, baseUrl);
+        if ("error" in resolved) throw new CliError(resolved.error);
+        let identity: Identity = resolved;
+        if (!identity.handle) {
+          const who = await new OpencredApi({ baseUrl, fetch: deps.fetch }).whoami(identity.key);
+          identity = { handle: who.contributor, key: identity.key, method: who.role === "auditor" ? "auditor_key" : "github" };
+        }
         const api = new OpencredApi({ baseUrl, identity, fetch: deps.fetch });
         return await runCommand(values, identity, config, deps, path, api, baseUrl);
       }

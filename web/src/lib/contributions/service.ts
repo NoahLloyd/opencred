@@ -17,7 +17,8 @@ import {
   type Person,
 } from "@opencred/core";
 import { ContributionVerifier, sha256Text, type ArchiveStore, type PageArchiver, type QuoteCheckTarget, type VerifierClock } from "@opencred/verifier";
-import { resolveContributor, type ContributorIdentity } from "./auth";
+import { bearerToken, resolveContributor, type ContributorIdentity } from "./auth";
+import type { GitHubSignIn } from "./github-sign-in";
 import { checkContribution, StateVerifierRecords } from "./checks";
 import type { SeedRecords } from "./seed";
 import {
@@ -54,6 +55,8 @@ export interface ApiContext {
   methodVersion: string;
   /** Auditor accounts and their keys (see auditorKeysFromEnvironment). */
   auditorKeys: ReadonlyMap<string, string>;
+  /** The GitHub App contributors sign in through, or null when it is not configured. */
+  github: GitHubSignIn | null;
   clock: VerifierClock;
   randomHex(bytes: number): string;
   /** A uniformly random integer in [0, n). */
@@ -355,8 +358,11 @@ async function materialize(context: ApiContext, state: ApiState, stored: StoredC
  */
 export async function submitContribution(context: ApiContext, request: Request, body: unknown): Promise<ApiResult> {
   if (!isPlainObject(body)) return { status: 400, body: { error: "Body must be a JSON object" } };
-  const contributor = resolveContributor(request, body.contributor, context.auditorKeys);
+  const contributor = await resolveContributor(request, body.contributor, context);
   if (!contributor.ok) return { status: contributor.status, body: { error: contributor.error } };
+  if (typeof body.kind === "string" && !contributor.permissions.kinds.includes(body.kind)) {
+    return { status: 403, body: { error: "This account's tier may not submit " + body.kind + " contributions" } };
+  }
 
   const now = context.clock.now();
   const fields = Object.fromEntries(Object.entries(body).filter(([key]) => !SERVER_FIELDS.includes(key)));
@@ -563,14 +569,14 @@ async function assignmentFor(context: ApiContext, state: ApiState, contributor: 
 /**
  * GET /api/work: open work, most needed first. Free choice for steps that add material (sources,
  * extractions, criteria, reviews, research); judging only through a random assignment, issued when
- * the request names a contributor.
+ * the request carries a contributor's key.
  */
 export async function listOpenWork(context: ApiContext, request: Request, options: { contributor?: string | null; limit?: unknown }): Promise<ApiResult> {
   let judge: { contributor: string; identity: ContributorIdentity } | null = null;
-  if (options.contributor) {
-    const resolved = resolveContributor(request, options.contributor, context.auditorKeys);
+  if (options.contributor || bearerToken(request) !== null) {
+    const resolved = await resolveContributor(request, options.contributor ?? undefined, context);
     if (!resolved.ok) return { status: resolved.status, body: { error: resolved.error } };
-    if (resolved.role === "contributor") judge = resolved;
+    if (resolved.permissions.judging) judge = resolved;
   }
   const limit = listLimit(options.limit);
   const state = await loadState(context.store, await context.seed());
@@ -650,7 +656,7 @@ export async function listOpenWork(context: ApiContext, request: Request, option
         assignment,
         how: judge
           ? "Judge only the assigned claim: read GET /api/claims/{claim_id}/evidence, then submit a verdict contribution."
-          : "Judging is by random assignment: call GET /api/work?contributor=<your handle> to receive one.",
+          : "Judging is by random assignment: call GET /api/work with your key as Authorization: Bearer <key> to receive one.",
       },
     },
   };
