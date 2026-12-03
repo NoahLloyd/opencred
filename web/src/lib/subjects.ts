@@ -42,6 +42,17 @@ export interface EvidenceItem {
   published: string | null;
 }
 
+/** How a claim was checked: its verdicts, the model families behind them, and whether one contributor did every step. */
+export interface ClaimChecked {
+  verdicts: number;
+  model_families: string[];
+  one_contributor_did_every_step: boolean;
+  /** contributions: published through the contribution API; etak_import: imported from Etak Labs' pipeline. */
+  source: "contributions" | "etak_import";
+  /** The label in words. */
+  text: string;
+}
+
 export interface Claim {
   id: string;
   type: ClaimType;
@@ -57,6 +68,10 @@ export interface Claim {
   disagreement_note: string | null;
   quote_verified: boolean;
   evidence: EvidenceItem[];
+  /** Present on every claim served by the API and person pages; absent only in the static import file. */
+  checked?: ClaimChecked;
+  /** When the claim's latest verdict was submitted; null or absent for imported claims. */
+  published_at?: string | null;
 }
 
 export interface SubScore {
@@ -106,6 +121,8 @@ export interface Subject {
   n_total_claims: number;
   sub_scores: Partial<Record<SubScoreKey, SubScore>>;
   score_ranges: ScoreRanges;
+  /** True when the person has fewer than five resolved claims, so no score is shown. */
+  insufficient_record?: boolean;
   report_id: string;
   generated_at: string;
   etak_url: string;
@@ -126,6 +143,7 @@ export interface SlimSubject {
   n_resolved: number;
   sub_scores: Partial<Record<SubScoreKey, SubScore>>;
   score_ranges: ScoreRanges;
+  insufficient_record?: boolean;
 }
 
 const subjects = (rawSubjects as unknown as Subject[])

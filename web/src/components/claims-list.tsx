@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   type Claim,
+  type ClaimOutcome,
   type EvidenceItem,
   formatClaimType,
   formatOutcomeLabel,
@@ -23,6 +24,26 @@ const CLAIM_TABS: { id: ClaimFilter; label: string }[] = [
   { id: "factual", label: "Factual" },
   { id: "disputed", label: "Disputed" },
 ];
+
+type VerdictFilter = "all" | ClaimOutcome;
+type SortOrder = "default" | "newest" | "oldest";
+
+const VERDICT_OPTIONS: VerdictFilter[] = [
+  "all",
+  "true",
+  "mostly_true",
+  "mixed",
+  "mostly_false",
+  "false",
+];
+
+const SELECT_CLASS =
+  "h-7 cursor-pointer rounded-[6px] border border-white/[0.10] bg-[#111215] px-2 text-[12px] text-[#9BA1A6] transition-colors hover:border-white/[0.18] hover:text-[#F7F8F8] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25";
+
+/** When a claim was made, falling back to when it was published, as a sortable string. */
+function claimDate(claim: Claim): string {
+  return claim.said_on ?? claim.published_at ?? "";
+}
 
 interface IndexedEvidence {
   items: EvidenceItem[];
@@ -251,6 +272,8 @@ export function ClaimsList({
   etakUrl,
 }: ClaimsListProps) {
   const [filter, setFilter] = useState<ClaimFilter>("all");
+  const [verdict, setVerdict] = useState<VerdictFilter>("all");
+  const [order, setOrder] = useState<SortOrder>("default");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const counts = useMemo(() => {
@@ -271,10 +294,21 @@ export function ClaimsList({
   }, [claims]);
 
   const filteredClaims = useMemo(() => {
-    if (filter === "all") return claims;
-    if (filter === "disputed") return claims.filter((c) => c.judges_disagree);
-    return claims.filter((c) => c.type === filter);
-  }, [claims, filter]);
+    const shown = claims.filter(
+      (c) =>
+        (filter === "all" ||
+          (filter === "disputed" ? c.judges_disagree : c.type === filter)) &&
+        (verdict === "all" || c.outcome === verdict)
+    );
+    if (order === "default") return shown;
+    const direction = order === "newest" ? -1 : 1;
+    // Undated claims go last in either order.
+    return [...shown].sort((a, b) => {
+      const [dateA, dateB] = [claimDate(a), claimDate(b)];
+      if (!dateA || !dateB) return Number(!dateA) - Number(!dateB);
+      return direction * dateA.localeCompare(dateB) || a.id.localeCompare(b.id);
+    });
+  }, [claims, filter, verdict, order]);
 
   function toggle(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -343,9 +377,43 @@ export function ClaimsList({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 pt-3">
+        <label className="sr-only" htmlFor="claims-verdict">
+          Filter by verdict
+        </label>
+        <select
+          id="claims-verdict"
+          value={verdict}
+          onChange={(event) => setVerdict(event.target.value as VerdictFilter)}
+          className={SELECT_CLASS}
+        >
+          {VERDICT_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option === "all" ? "All verdicts" : formatOutcomeLabel(option)}
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="claims-order">
+          Sort claims
+        </label>
+        <select
+          id="claims-order"
+          value={order}
+          onChange={(event) => setOrder(event.target.value as SortOrder)}
+          className={SELECT_CLASS}
+        >
+          <option value="default">Default order</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+        <span className="text-[12px] text-[#7C828D] tabular-nums">
+          {filteredClaims.length} shown
+        </span>
+      </div>
+
       {filteredClaims.length === 0 ? (
         <div className="border-b border-white/[0.06] py-10 text-[13.5px] text-[#9BA1A6]">
-          No claims in this category.
+          No claims match these filters.
         </div>
       ) : (
         <ul className="divide-y divide-white/[0.06] border-b border-white/[0.06]">
@@ -502,6 +570,18 @@ export function ClaimsList({
                         </div>
                         <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#7C828D]">
                           {claim.resolution_criteria}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* How the claim was checked: verdicts, model families, and whether one contributor did every step */}
+                    {claim.checked && (
+                      <div className="mt-4 max-w-[76ch]">
+                        <div className="text-[12px] font-medium text-[#7C828D]">
+                          How it was checked
+                        </div>
+                        <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#7C828D]">
+                          {claim.checked.text}
                         </p>
                       </div>
                     )}
