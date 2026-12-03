@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { REPO_URL } from "@/lib/site";
 import {
   formatRange,
   formatScore,
@@ -19,15 +20,8 @@ export interface PreviewEntry {
   dateLabel: string;
 }
 
-export interface SecondaryFeedPost {
-  subject: Subject;
-  postText: string;
-  dateLabel: string;
-}
-
 interface ExtensionPreviewProps {
   entries: PreviewEntry[];
-  secondaryPost: SecondaryFeedPost | null;
 }
 
 function VerifiedBadge() {
@@ -51,9 +45,8 @@ function QuietActionRow() {
   return (
     <div
       aria-hidden="true"
-      className="mt-3 flex max-w-[380px] items-center justify-between text-[#71767B]"
+      className="mt-3 flex max-w-[360px] items-center justify-between text-[#71767B]"
     >
-      {/* Reply */}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <path
           d="M1.751 10c0-4.42 3.584-8 8.005-8h4.366c4.49 0 8.129 3.64 8.129 8.13 0 2.96-1.607 5.68-4.196 7.11l-8.054 4.46v-3.69h-.067c-4.49.1-8.183-3.51-8.183-8.01z"
@@ -62,8 +55,6 @@ function QuietActionRow() {
           strokeLinejoin="round"
         />
       </svg>
-
-      {/* Repost */}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <path
           d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"
@@ -73,8 +64,6 @@ function QuietActionRow() {
           strokeLinejoin="round"
         />
       </svg>
-
-      {/* Like */}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <path
           d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5c-1.243.07-2.349.78-2.91 1.91-.552 1.12-.633 2.78.479 4.82 1.074 1.97 3.257 4.27 7.129 6.61 3.87-2.34 6.052-4.64 7.126-6.61 1.111-2.04 1.03-3.7.477-4.82-.561-1.13-1.666-1.84-2.908-1.91z"
@@ -83,8 +72,6 @@ function QuietActionRow() {
           strokeLinejoin="round"
         />
       </svg>
-
-      {/* Bookmark */}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <path
           d="M5 4.5C5 3.12 6.12 2 7.5 2h9C17.88 2 19 3.12 19 4.5v17.2l-7-4.9-7 4.9V4.5z"
@@ -93,8 +80,6 @@ function QuietActionRow() {
           strokeLinejoin="round"
         />
       </svg>
-
-      {/* Share */}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <path
           d="M12 3v12M8 7l4-4 4 4M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"
@@ -108,10 +93,7 @@ function QuietActionRow() {
   );
 }
 
-export function ExtensionPreview({
-  entries,
-  secondaryPost,
-}: ExtensionPreviewProps) {
+export function ExtensionPreview({ entries }: ExtensionPreviewProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(true);
 
@@ -122,11 +104,9 @@ export function ExtensionPreview({
   const confidence = normalizeConfidence(subject.confidence);
   const isMedium = confidence === "medium";
   const isLow = confidence === "low";
-  // Omit low-confidence sub-scores in the hover card (e.g. Elon Musk's 5-claim Guidance)
   const subScores = getOrderedSubScores(subject.sub_scores, {
     excludeLowConfidence: true,
   });
-  // When only one sub-score exists and matches the headline score, qualify the claim count instead of repeating a 1-row breakdown.
   const redundantSingleSub =
     subScores.length === 1 &&
     Math.abs(subScores[0].data.score - subject.score) < 0.5
@@ -150,7 +130,6 @@ export function ExtensionPreview({
       aria-label={`${subject.name} opencred record`}
       className="w-[272px] overflow-hidden rounded-[10px] bg-[#111215] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_0_1px_rgba(255,255,255,0.09),0_20px_50px_-12px_rgba(0,0,0,0.85),0_4px_12px_rgba(0,0,0,0.40)]"
     >
-      {/* Header: 1:1 parity with extension/src/content/popover.ts */}
       <div className="px-4 pt-[14px]">
         <div className="flex items-center justify-between gap-2.5">
           <div className="min-w-0 flex-1 truncate text-[14px] font-semibold leading-[1.2] tracking-[-0.015em] text-[#F7F8F8]">
@@ -180,7 +159,6 @@ export function ExtensionPreview({
         </div>
       </div>
 
-      {/* Body: 80% range for medium confidence + unified fractional 10-segment pill bars */}
       {(isMedium || visibleSubScores.length > 0) && (
         <div className="px-4 pt-[14px] pb-[14px]">
           {isMedium && (
@@ -240,7 +218,6 @@ export function ExtensionPreview({
         </div>
       )}
 
-      {/* Footer: full-row interactive action link with right-edge flush chevron */}
       <div className="border-t border-white/[0.075]">
         <Link
           href={`/${subject.slug}`}
@@ -250,13 +227,13 @@ export function ExtensionPreview({
           <svg
             width="12"
             height="12"
-            viewBox="0 0 12 12"
+            viewBox="0 0 16 16"
             fill="none"
             aria-hidden="true"
-            className="shrink-0 opacity-75 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+            className="text-[#7C828D] transition-all duration-150 group-hover:translate-x-[1.5px] group-hover:text-[#F7F8F8]"
           >
             <path
-              d="M6 2.5L9.5 6L6 9.5"
+              d="M6 3.5L10.5 8L6 12.5"
               stroke="currentColor"
               strokeWidth="1.5"
               strokeLinecap="round"
@@ -269,194 +246,180 @@ export function ExtensionPreview({
   );
 
   return (
-    <section id="extension" className="mt-24 scroll-mt-24 sm:mt-28">
-      <div className="flex flex-col gap-3 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-[24px] font-medium tracking-[-0.025em] text-[#F7F8F8] sm:text-[26px]">
-          In your feed
-        </h2>
+    <section
+      id="extension"
+      className="mt-28 scroll-mt-20 border-t border-white/[0.07] pt-16"
+    >
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[0.88fr_1.12fr] lg:items-center">
+        {/* Left: Why the extension is useful + confidence mark legend */}
+        <div>
+          <h2 className="text-[26px] font-medium leading-[1.15] tracking-[-0.028em] text-[#F7F8F8] sm:text-[28px]">
+            On X and LinkedIn
+          </h2>
+          <p className="mt-3.5 max-w-[400px] text-[15px] leading-[1.56] text-[#8F95A0]">
+            The Chrome extension places a quiet mark next to tracked names on
+            x.com and linkedin.com. Hover for their track record, or click
+            through to the exact quotes and sources.
+          </p>
 
-        {/* Clean borderless switcher matching Workbench tabs */}
-        <div
-          role="tablist"
-          aria-label="Preview account"
-          className="inline-flex w-fit items-center gap-0.5"
-        >
-          {entries.map((entry, idx) => {
-            const isSelected = idx === selectedIdx;
-            return (
-              <button
-                key={entry.subject.slug}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => {
-                  setSelectedIdx(idx);
-                  setPopoverOpen(true);
-                }}
-                className={`cursor-pointer rounded-[6px] px-2.5 py-1.5 text-[12.5px] leading-none transition-colors ${
-                  isSelected
-                    ? "bg-white/[0.09] font-medium text-[#F7F8F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#8F95A0] hover:bg-white/[0.04] hover:text-[#E4E4E7]"
-                }`}
-              >
-                {entry.subject.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Studio stage with generous top clearance for tallest (3-row) anchored popover */}
-      <div className="relative mt-6 overflow-visible rounded-[12px] border border-white/[0.08] bg-[#0B0C0F] bg-[radial-gradient(60%_50%_at_50%_0%,rgba(255,255,255,0.035),transparent_72%)] px-4 pt-10 pb-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:px-8 sm:pt-20 sm:pb-9">
-        <div className="mx-auto max-w-[640px] rounded-[10px] border border-white/[0.06] bg-[#000000]">
-          {/* Context post above: softly masked & dimmed while popover floats above the active mark */}
-          {secondaryPost && (
-            <article
-              className={`border-b border-white/[0.07] px-4 py-4 transition-opacity duration-150 sm:px-5 ${
-                popoverOpen
-                  ? "opacity-[0.18] [mask-image:linear-gradient(to_bottom,transparent_0%,black_40%,black_100%)]"
-                  : "opacity-80"
-              }`}
-            >
-              <div className="flex gap-3">
-                <Avatar
-                  src={secondaryPost.subject.avatar}
-                  name={secondaryPost.subject.name}
-                  size={40}
-                  className="ring-0"
+          {/* 3-state confidence legend using real StageMarks */}
+          <dl className="mt-7 divide-y divide-white/[0.06] border-y border-white/[0.07]">
+            <div className="flex items-center justify-between gap-4 py-3 text-[13px]">
+              <dt className="inline-flex items-center gap-2.5 font-medium text-[#E4E4E7]">
+                <StageMark variant="score" score={81.2} confidence="high" size={14} />
+                <span>Solid ring</span>
+              </dt>
+              <dd className="text-[#7C828D]">High confidence</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3 text-[13px]">
+              <dt className="inline-flex items-center gap-2.5 font-medium text-[#E4E4E7]">
+                <StageMark variant="score" score={71.2} confidence="medium" size={14} />
+                <span>Dashed ring</span>
+              </dt>
+              <dd className="text-[#7C828D]">Medium confidence</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3 text-[13px]">
+              <dt className="inline-flex items-center gap-2.5 font-medium text-[#8F95A0]">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-[14px] w-[14px] rounded-full border border-dashed border-white/[0.16]"
                 />
+                <span>No mark shown</span>
+              </dt>
+              <dd className="text-[#7C828D]">Insufficient record</dd>
+            </div>
+          </dl>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-y-0.5 text-[15px] leading-[20px]">
-                    <span className="font-bold text-[#E7E9EA]">
-                      {secondaryPost.subject.name}
-                    </span>
-                    <VerifiedBadge />
-                    <span className="ml-[3px] inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center">
-                      <StageMark
-                        variant="score"
-                        score={secondaryPost.subject.score}
-                        confidence={normalizeConfidence(
-                          secondaryPost.subject.confidence
-                        )}
-                        size={15}
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <a
+              href={`${REPO_URL}/tree/main/extension`}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-white/[0.11] bg-white/[0.05] px-4 text-[13px] font-medium text-[#F7F8F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:border-white/[0.18] hover:bg-white/[0.09]"
+            >
+              <span>Load unpacked from GitHub</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="text-[#8F95A0] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#F7F8F8]"
+              >
+                <path
+                  d="M3.5 8H12.5M12.5 8L8.75 4.25M12.5 8L8.75 11.75"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </a>
+            <span className="text-[12.5px] text-[#7C828D]">
+              Chrome &amp; Chromium
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Focused native X post + cleanly anchored hover card */}
+        <div className="overflow-hidden rounded-[12px] border border-white/[0.09] bg-[#0B0C0F] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          {/* Switcher bar */}
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4">
+            <div
+              role="tablist"
+              aria-label="Preview extension on sample accounts"
+              className="flex items-center gap-1 overflow-x-auto"
+            >
+              {entries.map((entry, idx) => {
+                const isActive = idx === selectedIdx;
+                return (
+                  <button
+                    key={entry.subject.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setSelectedIdx(idx);
+                      setPopoverOpen(true);
+                    }}
+                    className={`relative h-11 shrink-0 cursor-pointer px-2.5 text-[12.5px] transition-colors first:pl-0 ${
+                      isActive
+                        ? "font-medium text-[#F7F8F8]"
+                        : "text-[#7C828D] hover:text-[#D4D6DC]"
+                    }`}
+                  >
+                    {entry.subject.name}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#F7F8F8]"
                       />
-                    </span>
-                    {secondaryPost.subject.x_handle && (
-                      <span className="ml-[5px] text-[14px] font-normal text-[#71767B]">
-                        @{secondaryPost.subject.x_handle} ·{" "}
-                        {secondaryPost.dateLabel}
-                      </span>
                     )}
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="shrink-0 text-[11.5px] text-[#6B717C]">
+              x.com preview
+            </span>
+          </div>
 
-                  <p className="mt-1.5 text-[15px] leading-[1.48] text-[#E7E9EA]">
-                    {secondaryPost.postText}
-                  </p>
-
-                  <QuietActionRow />
-                </div>
-              </div>
-            </article>
-          )}
-
-          {/* Active post with exact 3px / 3px / 5px StageMark spacing and anchored popover directly above the mark */}
-          <article className="px-4 py-4 sm:px-5">
-            <div className="flex gap-3">
-              <Avatar
-                src={subject.avatar}
-                name={subject.name}
-                size={40}
-                className="ring-0"
-              />
-
+          {/* Native X tweet surface + floating hover card cleanly arranged */}
+          <div className="bg-[#000000] px-5 pt-6 pb-7 sm:px-7">
+            <div className="flex items-start gap-3">
+              <Avatar src={subject.avatar} name={subject.name} size={40} />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-y-0.5 text-[15px] leading-[20px]">
-                  <span className="font-bold text-[#E7E9EA]">
+                <div className="flex flex-wrap items-center leading-[1.25]">
+                  <span className="text-[15px] font-bold text-[#E7E9EA]">
                     {subject.name}
                   </span>
-
                   <VerifiedBadge />
-
-                  <span className="relative ml-[3px] inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center">
+                  <span className="relative ml-[3px] mr-[5px] inline-flex items-center">
                     <button
                       type="button"
-                      onClick={() => setPopoverOpen((open) => !open)}
-                      aria-label={`Toggle opencred record for ${subject.name}`}
+                      onClick={() => setPopoverOpen((prev) => !prev)}
                       aria-expanded={popoverOpen}
-                      className={`relative inline-flex h-[15px] w-[15px] shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-[transform,box-shadow] duration-150 after:absolute after:-inset-1 after:content-[''] hover:scale-[1.06] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_rgba(255,255,255,0.36)] ${
+                      aria-label={`Toggle ${subject.name} opencred card`}
+                      className={`inline-flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
                         popoverOpen
-                          ? "ring-1 ring-white/[0.24] ring-offset-[2.5px] ring-offset-[#000000]"
-                          : "hover:ring-1 hover:ring-white/[0.18] hover:ring-offset-[2px] hover:ring-offset-[#000000]"
+                          ? "bg-white/[0.14] ring-1 ring-white/[0.22]"
+                          : "hover:bg-white/[0.10]"
                       }`}
                     >
                       <StageMark
                         variant="score"
                         score={subject.score}
                         confidence={confidence}
-                        size={15}
+                        size={14}
                       />
                     </button>
-
-                    {/* Desktop anchored popover floating directly above the active StageMark (exact -16px / +8px geometry) */}
-                    {popoverOpen && (
-                      <div className="pointer-events-auto absolute bottom-[calc(100%+8px)] left-[-16px] z-20 hidden sm:block">
-                        {popoverCard}
-                      </div>
-                    )}
                   </span>
-
                   {subject.x_handle && (
-                    <span className="ml-[5px] text-[14px] font-normal text-[#71767B]">
-                      @{subject.x_handle} · {dateLabel}
+                    <span className="text-[14.5px] text-[#71767B]">
+                      @{subject.x_handle}
                     </span>
                   )}
+                  <span className="ml-2 text-[14px] text-[#71767B]">
+                    {dateLabel}
+                  </span>
                 </div>
 
-                <p className="mt-1.5 text-[15px] leading-[1.48] text-[#E7E9EA]">
+                <p className="mt-1.5 text-[15px] leading-[1.45] text-[#E7E9EA]">
                   {postText}
                 </p>
 
                 <QuietActionRow />
               </div>
             </div>
-          </article>
-        </div>
 
-        {/* Mobile popover neatly centered below feed */}
-        {popoverOpen && (
-          <div className="mt-4 flex justify-center sm:hidden">
-            {popoverCard}
+            {/* Anchored hover card sitting cleanly beneath the inline mark */}
+            {popoverOpen && (
+              <div className="mt-5 flex justify-start pl-[52px] sm:pl-[84px]">
+                {popoverCard}
+              </div>
+            )}
           </div>
-        )}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-        <span className="text-[#8F95A0]">Works on x.com and linkedin.com</span>
-        <a
-          href="https://github.com/opencred-ai/opencred/tree/main/extension"
-          target="_blank"
-          rel="noreferrer"
-          className="group inline-flex items-center gap-1.5 font-medium text-[#D4D6DC] transition-colors hover:text-[#FFFFFF]"
-        >
-          <span>Load unpacked from GitHub</span>
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-            className="text-[#8F95A0] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#FFFFFF]"
-          >
-            <path
-              d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </a>
+        </div>
       </div>
     </section>
   );
