@@ -9,7 +9,7 @@ export const DEFAULT_FETCH_REQUEST_TIMEOUT_MS = 15_000;
 export const DEFAULT_FETCH_TOTAL_TIMEOUT_MS = 30_000;
 export const DEFAULT_FETCH_MAX_REDIRECTS = 5;
 export const DEFAULT_FETCH_ALLOWED_PORTS: readonly number[] = [80, 443];
-export const DEFAULT_FETCH_USER_AGENT = "opencred-verifier/0.1 (+https://github.com/NoahLloyd/opencred)";
+export const DEFAULT_FETCH_USER_AGENT = "opencred-verifier/0.1 (+https://github.com/opencred-ai/opencred)";
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 

@@ -4,8 +4,8 @@ import { StorageNotConfiguredError } from "./store";
 /** MCP protocol versions this server speaks, newest first. */
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-const SCHEMA_URL = "https://github.com/NoahLloyd/opencred/blob/main/packages/core/schemas/contribution.schema.json";
-const PROMPTS_URL = "https://github.com/NoahLloyd/opencred/tree/main/agent/prompts";
+const SCHEMA_URL = "https://github.com/opencred-ai/opencred/blob/main/packages/core/schemas/contribution.schema.json";
+const PROMPTS_URL = "https://github.com/opencred-ai/opencred/tree/main/agent/prompts";
 
 export const MCP_TOOLS = [
   {

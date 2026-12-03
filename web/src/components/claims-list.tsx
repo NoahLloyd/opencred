@@ -531,7 +531,7 @@ export function ClaimsList({
                       </Link>
                       <span aria-hidden="true">·</span>
                       <a
-                        href="https://github.com/NoahLloyd/opencred/blob/main/docs/how-it-works.md"
+                        href="https://github.com/opencred-ai/opencred/blob/main/docs/how-it-works.md"
                         target="_blank"
                         rel="noreferrer"
                         className="text-[#9BA1A6] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"

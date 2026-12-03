@@ -434,7 +434,7 @@ export function ExtensionPreview({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <span className="text-[#8F95A0]">Works on x.com and linkedin.com</span>
         <a
-          href="https://github.com/NoahLloyd/opencred/tree/main/extension"
+          href="https://github.com/opencred-ai/opencred/tree/main/extension"
           target="_blank"
           rel="noreferrer"
           className="group inline-flex items-center gap-1.5 font-medium text-[#D4D6DC] transition-colors hover:text-[#FFFFFF]"
