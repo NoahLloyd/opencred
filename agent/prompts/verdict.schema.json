@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/agent/prompts/verdict.schema.json",
+  "title": "Judge a claim: output",
+  "description": "Output of agent/prompts/verdict.md: the payload of a 'verdict' Contribution, defined in packages/core/schemas/contribution.schema.json.",
+  "$ref": "https://opencred.org/schemas/contribution.schema.json#/$defs/VerdictContributionPayload"
+}

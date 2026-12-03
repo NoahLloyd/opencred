@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencred.org/agent/prompts/extraction.schema.json",
+  "title": "Extract claims from a document: output",
+  "description": "Output of agent/prompts/extraction.md: the payload of a 'extraction' Contribution, defined in packages/core/schemas/contribution.schema.json.",
+  "$ref": "https://opencred.org/schemas/contribution.schema.json#/$defs/ExtractionContributionPayload"
+}
