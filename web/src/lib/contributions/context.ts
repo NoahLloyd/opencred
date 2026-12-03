@@ -10,8 +10,8 @@ import { storeFromEnvironment } from "./store";
 const rateLimiter = new HostRateLimiter();
 
 /**
- * The production context, built per request from the environment: Vercel Blob or the file system for
- * records and archived text, the verifier's SSRF-checked fetcher, and Wayback snapshots (anonymous
+ * The production context, built per request from the environment: the file system (a Railway volume
+ * in production) for records and archived text, the verifier's SSRF-checked fetcher, and Wayback snapshots (anonymous
  * unless INTERNET_ARCHIVE_ACCESS_KEY and INTERNET_ARCHIVE_SECRET_KEY are set). Background snapshot
  * requests run after the response through next/server's after().
  */

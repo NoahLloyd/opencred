@@ -14,8 +14,14 @@ const handleRedirects = subjects
     permanent: false,
   }));
 
+// The public URL is NEXT_PUBLIC_SITE_URL when set, otherwise the Railway service's public domain.
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : undefined);
+
 const nextConfig: NextConfig = {
   devIndicators: false,
+  env: siteUrl ? { NEXT_PUBLIC_SITE_URL: siteUrl } : {},
   cacheComponents: true,
   partialPrefetching: true,
   async redirects() {
