@@ -7,7 +7,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 74.81617647058825,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       59.279132645077645,
       88.62853493215472
@@ -16,7 +16,7 @@
     "sub_scores": {
       "factual": {
         "score": 74.42307692307692,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 90,
         "interval_80": [
           58.45532776702094,
@@ -68,7 +68,7 @@
     "linkedin_slug": "daniela-amodei-049b9537",
     "bluesky_handle": null,
     "score": 73.63281250000001,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       57.39883762579572,
       88.11070366573423
@@ -77,7 +77,7 @@
     "sub_scores": {
       "factual": {
         "score": 73.41269841269842,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 86,
         "interval_80": [
           57.01096035244202,
@@ -129,7 +129,7 @@
     "linkedin_slug": "satyanadella",
     "bluesky_handle": null,
     "score": 74.27536231884059,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       58.756537318617106,
       88.13339328808732
@@ -138,7 +138,7 @@
     "sub_scores": {
       "factual": {
         "score": 72.64957264957266,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 77,
         "interval_80": [
           55.49036427916321,
@@ -147,7 +147,7 @@
       },
       "promise": {
         "score": 60.08771929824561,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 17,
         "interval_80": [
           33.84253643455431,
@@ -199,7 +199,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 73.72881355932203,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       56.83163921529313,
       88.69758339458903
@@ -208,7 +208,7 @@
     "sub_scores": {
       "factual": {
         "score": 71.15384615384617,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 51,
         "interval_80": [
           51.411695849233894,
@@ -278,7 +278,7 @@
     "linkedin_slug": "rodney-brooks-38a627",
     "bluesky_handle": "rodneyabrooks.bsky.social",
     "score": 73.24218750000001,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       56.94142707626689,
       87.81561021771809
@@ -287,7 +287,7 @@
     "sub_scores": {
       "factual": {
         "score": 72.89915966386556,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 79,
         "interval_80": [
           55.92817906803861,
@@ -348,7 +348,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 73.46153846153847,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       57.32491094403436,
       87.88410007129261
@@ -357,7 +357,7 @@
     "sub_scores": {
       "factual": {
         "score": 70.45454545454548,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 70,
         "interval_80": [
           52.40100300977208,
@@ -366,7 +366,7 @@
       },
       "promise": {
         "score": 62.49999999999999,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 16,
         "interval_80": [
           36.15721851602219,
@@ -418,7 +418,7 @@
     "linkedin_slug": "sam-altman-02685360",
     "bluesky_handle": null,
     "score": 73.6220472440945,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       57.32176944905375,
       88.15184652285062
@@ -427,7 +427,7 @@
     "sub_scores": {
       "factual": {
         "score": 72.64957264957266,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 77,
         "interval_80": [
           55.49036427916321,
@@ -497,7 +497,7 @@
     "linkedin_slug": "demis-hassabis",
     "bluesky_handle": null,
     "score": 72.42063492063494,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       55.85402507569647,
       87.2913170147717
@@ -506,7 +506,7 @@
     "sub_scores": {
       "factual": {
         "score": 71.82203389830511,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 78,
         "interval_80": [
           54.601164573846376,
@@ -567,7 +567,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 72.08029197080295,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       56.14710832227142,
       86.4896022338413
@@ -576,7 +576,7 @@
     "sub_scores": {
       "factual": {
         "score": 71.8045112781955,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 93,
         "interval_80": [
           55.58949691523374,
@@ -628,7 +628,7 @@
     "linkedin_slug": "gary-marcus-11357717",
     "bluesky_handle": "garymarcus.bsky.social",
     "score": 72.90209790209795,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       57.435010436664705,
       86.86124203925989
@@ -637,7 +637,7 @@
     "sub_scores": {
       "factual": {
         "score": 68.75000000000003,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 64,
         "interval_80": [
           49.939283148806034,
@@ -646,7 +646,7 @@
       },
       "prediction": {
         "score": 66.34615384615384,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 38,
         "interval_80": [
           44.30641064940162,
@@ -698,7 +698,7 @@
     "linkedin_slug": null,
     "bluesky_handle": "natesilver.bsky.social",
     "score": 70.16129032258067,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       53.12353056004583,
       85.64568633092445
@@ -707,7 +707,7 @@
     "sub_scores": {
       "factual": {
         "score": 70.63106796116507,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 63,
         "interval_80": [
           51.99781158347574,
@@ -716,7 +716,7 @@
       },
       "prediction": {
         "score": 54.017857142857146,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 16,
         "interval_80": [
           27.5779062011486,
@@ -777,7 +777,7 @@
     "linkedin_slug": "yann-lecun",
     "bluesky_handle": "yann-lecun.bsky.social",
     "score": 69.55645161290327,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       52.437852815971716,
       85.16800973099126
@@ -786,7 +786,7 @@
     "sub_scores": {
       "factual": {
         "score": 69.32773109243702,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 79,
         "interval_80": [
           51.82090353980078,
@@ -847,7 +847,7 @@
     "linkedin_slug": "raydalio",
     "bluesky_handle": null,
     "score": 69.84732824427482,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       53.23288856818677,
       85.02214137337147
@@ -856,7 +856,7 @@
     "sub_scores": {
       "factual": {
         "score": 68.95833333333337,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 80,
         "interval_80": [
           51.47773316531894,
@@ -917,7 +917,7 @@
     "linkedin_slug": "williamhgates",
     "bluesky_handle": "billgates.bsky.social",
     "score": 68.40000000000002,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       51.206896544312066,
       84.18723587647081
@@ -926,7 +926,7 @@
     "sub_scores": {
       "factual": {
         "score": 68.69747899159665,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 79,
         "interval_80": [
           51.11055248072874,
@@ -1048,7 +1048,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 68.59504132231406,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       51.14225047624832,
       84.57518002901809
@@ -1057,7 +1057,7 @@
     "sub_scores": {
       "factual": {
         "score": 65.66666666666666,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 35,
         "interval_80": [
           43.116354250041105,
@@ -1066,7 +1066,7 @@
       },
       "prediction": {
         "score": 61.60714285714287,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 44,
         "interval_80": [
           39.958412840533924,
@@ -1118,7 +1118,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 68.52517985611513,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       52.240006674896186,
       83.55073441849201
@@ -1127,7 +1127,7 @@
     "sub_scores": {
       "factual": {
         "score": 68.03278688524593,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 82,
         "interval_80": [
           50.585334079756805,
@@ -1188,7 +1188,7 @@
     "linkedin_slug": "company/givewell",
     "bluesky_handle": null,
     "score": 62.301587301587304,
-    "confidence": "low",
+    "confidence": "medium",
     "interval_80": [
       37.41551560108629,
       85.12975263777761
@@ -1197,7 +1197,7 @@
     "sub_scores": {
       "factual": {
         "score": 59.09090909090909,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 15,
         "interval_80": [
           32.3615186161364,
@@ -1258,7 +1258,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 67.37288135593224,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       49.55570688332463,
       83.7749431205888
@@ -1267,7 +1267,7 @@
     "sub_scores": {
       "factual": {
         "score": 67.50000000000003,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 70,
         "interval_80": [
           49.05913177286196,
@@ -1328,7 +1328,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 67.80575539568353,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       51.44074676670627,
       82.95987525319491
@@ -1337,7 +1337,7 @@
     "sub_scores": {
       "factual": {
         "score": 67.33576642335774,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 97,
         "interval_80": [
           50.80123116972718,
@@ -1389,7 +1389,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 66.79104477611945,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       50.01584744975814,
       82.37734623582867
@@ -1398,7 +1398,7 @@
     "sub_scores": {
       "factual": {
         "score": 66.79104477611945,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 94,
         "interval_80": [
           50.01584744975814,
@@ -1450,7 +1450,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 66.15044247787614,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       47.81225579760938,
       83.10783352453362
@@ -1459,7 +1459,7 @@
     "sub_scores": {
       "factual": {
         "score": 65.5660377358491,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 66,
         "interval_80": [
           46.573695466486626,
@@ -1520,7 +1520,7 @@
     "linkedin_slug": "jenhsunhuang",
     "bluesky_handle": null,
     "score": 67.00680272108849,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       51.01467509646267,
       81.91075264539964
@@ -1529,7 +1529,7 @@
     "sub_scores": {
       "factual": {
         "score": 66.66666666666673,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 101,
         "interval_80": [
           50.30277473769246,
@@ -1581,7 +1581,7 @@
     "linkedin_slug": "dario-amodei-3934934",
     "bluesky_handle": null,
     "score": 67.09558823529416,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       50.47532101421732,
       82.52497785399912
@@ -1590,7 +1590,7 @@
     "sub_scores": {
       "factual": {
         "score": 67.82608695652178,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 75,
         "interval_80": [
           49.82904884959393,
@@ -1599,7 +1599,7 @@
       },
       "prediction": {
         "score": 52.19298245614034,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 17,
         "interval_80": [
           26.07275281753467,
@@ -1651,7 +1651,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 63.15789473684215,
-    "confidence": "low",
+    "confidence": "medium",
     "interval_80": [
       42.888599535957546,
       82.05925744081185
@@ -1660,7 +1660,7 @@
     "sub_scores": {
       "factual": {
         "score": 63.15789473684215,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 55,
         "interval_80": [
           42.888599535957546,
@@ -1712,7 +1712,7 @@
     "linkedin_slug": "balajisrinivasan",
     "bluesky_handle": null,
     "score": 65.00000000000004,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       47.09900769951167,
       81.70106426869052
@@ -1721,7 +1721,7 @@
     "sub_scores": {
       "factual": {
         "score": 64.00000000000003,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 60,
         "interval_80": [
           44.30589376541222,
@@ -1730,7 +1730,7 @@
       },
       "prediction": {
         "score": 56.35593220338983,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 19,
         "interval_80": [
           30.496442754867648,
@@ -1782,7 +1782,7 @@
     "linkedin_slug": "vinodkhosla",
     "bluesky_handle": null,
     "score": 62.50000000000003,
-    "confidence": "low",
+    "confidence": "medium",
     "interval_80": [
       41.858491315011236,
       81.79356947305632
@@ -1791,7 +1791,7 @@
     "sub_scores": {
       "factual": {
         "score": 62.65060240963855,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 43,
         "interval_80": [
           40.94144465044482,
@@ -1852,7 +1852,7 @@
     "linkedin_slug": "company/orsted",
     "bluesky_handle": null,
     "score": 60.507246376811594,
-    "confidence": "low",
+    "confidence": "medium",
     "interval_80": [
       36.603673233758514,
       82.83062452094619
@@ -1861,7 +1861,7 @@
     "sub_scores": {
       "factual": {
         "score": 62.05357142857143,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 16,
         "interval_80": [
           35.68097628797049,
@@ -1931,7 +1931,7 @@
     "linkedin_slug": "pmarca",
     "bluesky_handle": null,
     "score": 62.58620689655181,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       46.13080236269812,
       78.22364014431011
@@ -1940,7 +1940,7 @@
     "sub_scores": {
       "factual": {
         "score": 62.50000000000008,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 94,
         "interval_80": [
           45.37832900729698,
@@ -2001,7 +2001,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 60.840707964601826,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       42.106556452509345,
       78.64708533840866
@@ -2010,7 +2010,7 @@
     "sub_scores": {
       "factual": {
         "score": 62.19512195121951,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 42,
         "interval_80": [
           40.324478998397026,
@@ -2019,7 +2019,7 @@
       },
       "prediction": {
         "score": 53.16901408450704,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 31,
         "interval_80": [
           29.570638494389634,
@@ -2071,7 +2071,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 60.16949152542378,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       41.802129183122254,
       77.70739528908034
@@ -2080,7 +2080,7 @@
     "sub_scores": {
       "factual": {
         "score": 61.926605504587194,
-        "confidence": "low",
+        "confidence": "high",
         "n_resolved": 69,
         "interval_80": [
           42.914641162745745,
@@ -2141,7 +2141,7 @@
     "linkedin_slug": "nourielroubini",
     "bluesky_handle": null,
     "score": 58.72641509433967,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       39.30361309413268,
       77.34678792297103
@@ -2150,7 +2150,7 @@
     "sub_scores": {
       "factual": {
         "score": 63.06818181818184,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 48,
         "interval_80": [
           42.0081315212756,
@@ -2159,7 +2159,7 @@
       },
       "prediction": {
         "score": 46.120689655172406,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 18,
         "interval_80": [
           20.837478982693476,
@@ -2211,7 +2211,7 @@
     "linkedin_slug": null,
     "bluesky_handle": null,
     "score": 55.78358208955228,
-    "confidence": "low",
+    "confidence": "high",
     "interval_80": [
       38.4269133614769,
       72.73021160525983
@@ -2220,7 +2220,7 @@
     "sub_scores": {
       "factual": {
         "score": 60.66666666666666,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 35,
         "interval_80": [
           37.72557588952709,
@@ -2229,7 +2229,7 @@
       },
       "prediction": {
         "score": 48.36065573770492,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 21,
         "interval_80": [
           23.37664586230142,
@@ -2238,7 +2238,7 @@
       },
       "promise": {
         "score": 51.71232876712328,
-        "confidence": "low",
+        "confidence": "medium",
         "n_resolved": 33,
         "interval_80": [
           28.48869484008338,
