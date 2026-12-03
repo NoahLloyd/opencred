@@ -10,6 +10,7 @@
     "avatar": "/avatars/jeff-bezos.jpg",
     "x_handle": "JeffBezos",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 83.8,
     "interval_80": [
       78.8,
@@ -692,6 +693,7 @@
     "avatar": "/avatars/daniela-amodei.jpg",
     "x_handle": "DanielaAmodei",
     "linkedin_slug": "daniela-amodei-049b9537",
+    "bluesky_handle": null,
     "score": 82.8,
     "interval_80": [
       77.6,
@@ -1439,6 +1441,7 @@
     "avatar": "/avatars/satya-nadella.jpg",
     "x_handle": "satyanadella",
     "linkedin_slug": "satyanadella",
+    "bluesky_handle": null,
     "score": 81.7,
     "interval_80": [
       76.7,
@@ -2190,6 +2193,7 @@
     "avatar": "/avatars/warren-buffett.jpg",
     "x_handle": "WarrenBuffett",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 81.6,
     "interval_80": [
       76.3,
@@ -2875,6 +2879,7 @@
     "avatar": "/avatars/rodney-brooks.jpg",
     "x_handle": "rodneyabrooks",
     "linkedin_slug": "rodney-brooks-38a627",
+    "bluesky_handle": "rodneyabrooks.bsky.social",
     "score": 81.3,
     "interval_80": [
       76.1,
@@ -3591,6 +3596,7 @@
     "avatar": "/avatars/mark-zuckerberg.jpg",
     "x_handle": "finkd",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 81.3,
     "interval_80": [
       76.0,
@@ -4332,6 +4338,7 @@
     "avatar": "/avatars/sam-altman.jpg",
     "x_handle": "sama",
     "linkedin_slug": "sam-altman-02685360",
+    "bluesky_handle": null,
     "score": 81.2,
     "interval_80": [
       76.1,
@@ -5037,6 +5044,7 @@
     "avatar": "/avatars/demis-hassabis.jpg",
     "x_handle": "demishassabis",
     "linkedin_slug": "demis-hassabis",
+    "bluesky_handle": null,
     "score": 80.2,
     "interval_80": [
       74.9,
@@ -5738,6 +5746,7 @@
     "avatar": "/avatars/tyler-cowen.jpg",
     "x_handle": "tylercowen",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 79.9,
     "interval_80": [
       74.7,
@@ -6465,6 +6474,7 @@
     "avatar": "/avatars/gary-marcus.jpg",
     "x_handle": "GaryMarcus",
     "linkedin_slug": "gary-marcus-11357717",
+    "bluesky_handle": "garymarcus.bsky.social",
     "score": 79.3,
     "interval_80": [
       74.2,
@@ -7171,6 +7181,7 @@
     "avatar": "/avatars/nate-silver.jpg",
     "x_handle": "NateSilver538",
     "linkedin_slug": null,
+    "bluesky_handle": "natesilver.bsky.social",
     "score": 76.9,
     "interval_80": [
       71.5,
@@ -7916,6 +7927,7 @@
     "avatar": "/avatars/yann-lecun.jpg",
     "x_handle": "ylecun",
     "linkedin_slug": "yann-lecun",
+    "bluesky_handle": "yann-lecun.bsky.social",
     "score": 76.9,
     "interval_80": [
       71.2,
@@ -8667,6 +8679,7 @@
     "avatar": "/avatars/ray-dalio.jpg",
     "x_handle": "RayDalio",
     "linkedin_slug": "raydalio",
+    "bluesky_handle": null,
     "score": 76.4,
     "interval_80": [
       70.9,
@@ -9313,6 +9326,7 @@
     "avatar": "/avatars/bill-gates.jpg",
     "x_handle": "BillGates",
     "linkedin_slug": "williamhgates",
+    "bluesky_handle": "billgates.bsky.social",
     "score": 75.4,
     "interval_80": [
       69.7,
@@ -10014,6 +10028,7 @@
     "avatar": "/avatars/jim-cramer.jpg",
     "x_handle": "jimcramer",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 75.0,
     "interval_80": [
       60.8,
@@ -10628,6 +10643,7 @@
     "avatar": "/avatars/scott-alexander.jpg",
     "x_handle": "slatestarcodex",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 74.6,
     "interval_80": [
       68.7,
@@ -11304,6 +11320,7 @@
     "avatar": "/avatars/bill-ackman.jpg",
     "x_handle": "BillAckman",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 74.5,
     "interval_80": [
       69.0,
@@ -12020,6 +12037,7 @@
     "avatar": "/avatars/givewell.jpg",
     "x_handle": "GiveWell",
     "linkedin_slug": "company/givewell",
+    "bluesky_handle": null,
     "score": 74.5,
     "interval_80": [
       64.3,
@@ -12681,6 +12699,7 @@
     "avatar": "/avatars/eliezer-yudkowsky.jpg",
     "x_handle": "ESYudkowsky",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 74.4,
     "interval_80": [
       68.4,
@@ -13382,6 +13401,7 @@
     "avatar": "/avatars/steven-pinker.jpg",
     "x_handle": "sapinker",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 73.5,
     "interval_80": [
       67.9,
@@ -14069,6 +14089,7 @@
     "avatar": "/avatars/nassim-taleb.jpg",
     "x_handle": "nntaleb",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 73.0,
     "interval_80": [
       67.2,
@@ -14801,6 +14822,7 @@
     "avatar": "/avatars/michael-burry.jpg",
     "x_handle": "michaeljburry",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 72.7,
     "interval_80": [
       66.2,
@@ -15567,6 +15589,7 @@
     "avatar": "/avatars/jensen-huang.jpg",
     "x_handle": null,
     "linkedin_slug": "jenhsunhuang",
+    "bluesky_handle": null,
     "score": 72.4,
     "interval_80": [
       66.8,
@@ -16254,6 +16277,7 @@
     "avatar": "/avatars/dario-amodei.jpg",
     "x_handle": "DarioAmodei",
     "linkedin_slug": "dario-amodei-3934934",
+    "bluesky_handle": null,
     "score": 72.0,
     "interval_80": [
       66.3,
@@ -16985,6 +17009,7 @@
     "avatar": "/avatars/peter-thiel.jpg",
     "x_handle": "peterthiel",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 71.2,
     "interval_80": [
       63.5,
@@ -17732,6 +17757,7 @@
     "avatar": "/avatars/balaji-srinivasan.jpg",
     "x_handle": "balajis",
     "linkedin_slug": "balajisrinivasan",
+    "bluesky_handle": null,
     "score": 70.6,
     "interval_80": [
       64.2,
@@ -18478,6 +18504,7 @@
     "avatar": "/avatars/vinod-khosla.jpg",
     "x_handle": "vkhosla",
     "linkedin_slug": "vinodkhosla",
+    "bluesky_handle": null,
     "score": 69.8,
     "interval_80": [
       62.3,
@@ -19274,6 +19301,7 @@
     "avatar": "/avatars/orsted.jpg",
     "x_handle": "Orsted",
     "linkedin_slug": "company/orsted",
+    "bluesky_handle": null,
     "score": 69.6,
     "interval_80": [
       61.2,
@@ -19909,6 +19937,7 @@
     "avatar": "/avatars/marc-andreessen.jpg",
     "x_handle": "pmarca",
     "linkedin_slug": "pmarca",
+    "bluesky_handle": null,
     "score": 66.4,
     "interval_80": [
       60.6,
@@ -20610,6 +20639,7 @@
     "avatar": null,
     "x_handle": null,
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 65.2,
     "interval_80": [
       58.6,
@@ -21396,6 +21426,7 @@
     "avatar": "/avatars/ray-kurzweil.jpg",
     "x_handle": null,
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 64.9,
     "interval_80": [
       58.3,
@@ -22132,6 +22163,7 @@
     "avatar": "/avatars/nouriel-roubini.jpg",
     "x_handle": "Nouriel",
     "linkedin_slug": "nourielroubini",
+    "bluesky_handle": null,
     "score": 63.3,
     "interval_80": [
       56.4,
@@ -22873,6 +22905,7 @@
     "avatar": "/avatars/elon-musk.jpg",
     "x_handle": "elonmusk",
     "linkedin_slug": null,
+    "bluesky_handle": null,
     "score": 57.6,
     "interval_80": [
       51.8,

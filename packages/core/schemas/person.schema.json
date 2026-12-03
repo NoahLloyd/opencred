@@ -34,6 +34,14 @@
           "minLength": 1,
           "description": "LinkedIn profile or company path slug (e.g. 'company/givewell')."
         },
+        "bluesky_handle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Bluesky handle without leading '@' (e.g. 'garymarcus.bsky.social' or a custom domain)."
+        },
         "website": {
           "oneOf": [
             {

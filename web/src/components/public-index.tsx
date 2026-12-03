@@ -23,6 +23,7 @@ export interface IndexSubject {
   group: SubjectGroup;
   avatar: string | null;
   x_handle: string | null;
+  bluesky_handle?: string | null;
   score: number;
   interval_80: [number, number];
   confidence: string;
@@ -88,13 +89,15 @@ export function PublicIndex({ subjects, totalClaims }: PublicIndexProps) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const handleQ = q.replace(/^@/, "");
     const list = subjects.filter((s) => {
       if (category !== "all" && s.group !== category) return false;
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
         s.role.toLowerCase().includes(q) ||
-        (s.x_handle && s.x_handle.toLowerCase().includes(q))
+        (handleQ.length > 0 && s.x_handle && s.x_handle.toLowerCase().includes(handleQ)) ||
+        (handleQ.length > 0 && s.bluesky_handle && s.bluesky_handle.toLowerCase().includes(handleQ))
       );
     });
 
