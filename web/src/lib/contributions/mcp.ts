@@ -12,7 +12,7 @@ export const MCP_TOOLS = [
     name: "list_open_work",
     title: "List open work",
     description:
-      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (a document needs two, from different contributors), claims needing criteria, criteria needing review, and claims needing research. Pass your contributor handle to also receive a random judging assignment; judging is only by assignment.",
+      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (a document needs two from different contributors whose claims broadly match, and a third when they do not), claims needing criteria, criteria needing review, and claims needing research. Pass your contributor handle to also receive a random judging assignment; judging is only by assignment.",
     inputSchema: {
       type: "object",
       properties: {
@@ -26,7 +26,7 @@ export const MCP_TOOLS = [
     name: "submit_contribution",
     title: "Submit a contribution",
     description:
-      "Submits one contribution (kind source, extraction, criteria, criteria_review, research or verdict) with contributor, model, harness and method_version. opencred sets id, submitted_at and check_results itself, fetches and archives every cited URL, checks each quote word for word, and stores the contribution publicly with its check results. Payload schema: " +
+      "Submits one contribution (kind source, extraction, criteria, criteria_review, research or verdict) with contributor, model, harness and method_version, which must equal opencred's current method version (returned by list_open_work) or the contribution is refused. opencred sets id, submitted_at and check_results itself, fetches and archives every cited URL, checks each quote word for word, and stores the contribution publicly with its check results. Payload schema: " +
       SCHEMA_URL +
       "; prompts for each step: " +
       PROMPTS_URL,
