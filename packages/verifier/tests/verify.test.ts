@@ -366,7 +366,7 @@ describe("ContributionVerifier: verdicts and other kinds", () => {
     },
   ];
 
-  it("passes an independent judge and fails one who extracted or researched the claim", async () => {
+  it("passes every judge, and records whether they extracted or researched the claim", async () => {
     const { verifier } = await setup({ contributions: prior });
     const independent = await verifier.verify(verdict("judge-1"));
     expect(independent.check_results).toMatchObject({ status: "passed", judge_independent_of_claim: true, criteria_before_evidence: null, quote_checks: [] });
@@ -374,9 +374,9 @@ describe("ContributionVerifier: verdicts and other kinds", () => {
 
     for (const judge of ["researcher-1", "extractor-1"]) {
       const result = await verifier.verify(verdict(judge));
-      expect(result.check_results.status).toBe("failed");
+      expect(result.check_results.status).toBe("passed");
       expect(result.check_results.judge_independent_of_claim).toBe(false);
-      expect(result.check_results.errors![0]).toStartWith(`judge independence: judge ${judge}`);
+      expect(result.check_results.errors ?? []).toEqual([]);
     }
   });
 

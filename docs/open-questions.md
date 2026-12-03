@@ -2,13 +2,6 @@
 
 Questions for Alex and Noah to settle. Each lists why it matters, the options, and the current default. When one is settled, log it in [decisions.md](decisions.md) and remove it here.
 
-## Judge exclusion scope
-
-- **Question:** Is a judge excluded only from the claims they extracted or researched, or from every claim extracted from the same document?
-- **Why it matters:** Excluding by document keeps a judge away from claims they may have read closely while extracting, but leaves fewer eligible judges for documents with many contributors.
-- **Options:** Exclude per claim; exclude per document.
-- **Current default:** Per document (5.2).
-
 ## Reputation weighting
 
 - **Question:** How does contributor reputation weight verdicts in the publication rule?

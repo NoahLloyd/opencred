@@ -686,3 +686,10 @@ D
 - **Alternatives rejected:** Keeping peer acceptance as a second gate (holds claims back and one contributor could not proceed alone); opencred calling the model itself (opencred checks work, it does not do it); a separate contribution kind for slot reviews (the payload is the same; the slot is known from the verified auditor account).
 - **Date:** 2026-12-03
 
+## Self-judging allowed, with provenance and a higher spot-check rate
+
+- **What:** A contributor is no longer stopped from judging a claim they extracted or researched. `checkJudgeIndependence` still runs and its result is stored on the verdict (`judge_independent_of_claim`), but a `false` no longer fails the contribution, and judging assignments no longer skip such claims (a contributor still judges a claim once per criteria record). `claimProvenance` in `packages/core/src/contribution-checks.ts` reports, per claim, who did each step (extracting its document, writing its criteria, researching, judging), who did more than one, and whether one contributor did every step. `GET /api/claims/{id}` and `GET /api/claims/{id}/evidence` return it as `provenance`; judges are listed only once the claim has published. Spot-check selection draws extraction, research and verdict contributions at 25% instead of 5% (`SPOT_CHECK_MULTI_STEP_RATES`) when their contributor did more than one step on the same claim, using the same seeded draw, so the raised rate only ever adds to the base sample; such tasks carry the reason `multi_step`.
+- **Why:** Alex asked for this (prompt queue P-003, 2 Dec 2026). Blocking kept willing contributors from finishing claims and needed a rule about scope (per claim or per document) that is now moot; recording and checking more often keeps the information without the block.
+- **Alternatives rejected:** Keeping the block for extraction only (still stops one contributor finishing a claim); flagging without raising the sampling rate (the record alone gives readers nothing to rely on); a rate of 100% (auditor re-runs are the scarce resource).
+- **Date:** 2026-12-03
+

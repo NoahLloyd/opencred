@@ -150,7 +150,7 @@ export function checkResultLines(stored: StoredContribution): string[] {
     for (const { check, index } of hidden) lines.push("             #" + (index + 1) + " states " + check.unquoted_figures.join(", ") + ", not in its quote");
   }
   if (checks.criteria_before_evidence !== undefined) lines.push("Criteria fixed before evidence: " + yesNo(checks.criteria_before_evidence));
-  if (checks.judge_independent_of_claim !== undefined) lines.push("Judge independent of the claim: " + yesNo(checks.judge_independent_of_claim));
+  if (checks.judge_independent_of_claim !== undefined) lines.push("Judge independent of the claim: " + yesNo(checks.judge_independent_of_claim) + (checks.judge_independent_of_claim === false ? " (allowed; recorded on the claim and spot-checked more often)" : ""));
   for (const error of checks.errors ?? []) lines.push("Problem:     " + error);
   const records = stored.records;
   const added = records

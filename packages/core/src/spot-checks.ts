@@ -1,4 +1,5 @@
 import type {
+  Claim,
   Contribution,
   ExtractionContribution,
   ResearchContribution,
@@ -6,6 +7,7 @@ import type {
   VerdictGrade,
 } from "./generated/types.js";
 import type { PublicationDecision } from "./publication.js";
+import { claimProvenance } from "./contribution-checks.js";
 import { pairExtractionQuotes, verifiedExtractionQuotes } from "./extraction-comparison.js";
 import { GRADED_VERDICTS, isGradedVerdict } from "./validate.js";
 
@@ -19,6 +21,17 @@ export const SPOT_CHECK_DEFAULT_RATES: Readonly<Record<SpotCheckKind, number>> =
   extraction: 0.05,
   research: 0.05,
   verdict: 0.05,
+};
+
+/**
+ * Share drawn when the contributor did more than one step on the same claim (extracting its document,
+ * writing its criteria, researching it, judging it). Nobody is stopped from doing several steps, so
+ * that work is checked five times as often instead.
+ */
+export const SPOT_CHECK_MULTI_STEP_RATES: Readonly<Record<SpotCheckKind, number>> = {
+  extraction: 0.25,
+  research: 0.25,
+  verdict: 0.25,
 };
 
 export type SpotCheckContribution = ExtractionContribution | ResearchContribution | VerdictContribution;
@@ -52,6 +65,10 @@ export interface SpotCheckSelectionOptions {
   seed: string;
   /** Per-kind random re-run rates in [0, 1]; missing kinds use SPOT_CHECK_DEFAULT_RATES. */
   rates?: Partial<Record<SpotCheckKind, number>>;
+  /** Per-kind rates for contributions whose contributor did more than one step on the same claim; missing kinds use SPOT_CHECK_MULTI_STEP_RATES. */
+  multi_step_rates?: Partial<Record<SpotCheckKind, number>>;
+  /** The claims the contributions are about. Needed to tell who did more than one step on a claim; without them only the base rates apply. */
+  claims?: readonly Pick<Claim, "id" | "document_id">[];
   /** Publication decisions by claim; every claim held with spot_check (an opposite-side split) is always selected. */
   publication_decisions?: readonly { claim_id: string; decision: PublicationDecision }[];
 }
@@ -59,10 +76,14 @@ export interface SpotCheckSelectionOptions {
 export interface SpotCheckSelectionParams {
   seed: string;
   rates: Record<SpotCheckKind, number>;
+  multi_step_rates: Record<SpotCheckKind, number>;
 }
 
-/** random: drawn at the kind's rate; opposite_split: the claim was held for an opposite-side split. */
-export type SpotCheckReason = "random" | "opposite_split";
+/**
+ * random: drawn at the kind's rate; multi_step: drawn at the raised rate because the contributor did
+ * more than one step on the claim; opposite_split: the claim was held for an opposite-side split.
+ */
+export type SpotCheckReason = "random" | "multi_step" | "opposite_split";
 
 /** What a task re-runs: an extraction of one person's document, or research or judging of one claim under one criteria record. */
 export type SpotCheckTarget =
@@ -88,7 +109,7 @@ export interface SpotCheckWorkList {
   params: SpotCheckSelectionParams;
 }
 
-const REASON_ORDER: readonly SpotCheckReason[] = ["random", "opposite_split"];
+const REASON_ORDER: readonly SpotCheckReason[] = ["random", "multi_step", "opposite_split"];
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -108,20 +129,59 @@ function taskTarget(contribution: SpotCheckContribution): { id: string } & SpotC
 }
 
 /**
+ * Ids of the extraction, research and verdict contributions whose contributor did more than one step
+ * on the same claim. A research or verdict contribution counts when its contributor also extracted the
+ * claim's document, wrote criteria for the claim, or did the other of research and judging on it; an
+ * extraction counts when its contributor did any later step on a claim from that document.
+ */
+export function multiStepContributionIds(contributions: readonly Contribution[], claims: readonly Pick<Claim, "id" | "document_id">[]): Set<string> {
+  const ids = new Set<string>();
+  const byDocument = new Map<string, Contribution[]>();
+  const byClaim = new Map<string, Contribution[]>();
+  const push = (map: Map<string, Contribution[]>, key: string, contribution: Contribution) => {
+    const list = map.get(key);
+    if (list) list.push(contribution);
+    else map.set(key, [contribution]);
+  };
+  for (const contribution of contributions) {
+    if (contribution.kind === "extraction") push(byDocument, contribution.payload.document_id, contribution);
+    else if (contribution.kind === "criteria" || contribution.kind === "research" || contribution.kind === "verdict") push(byClaim, contribution.payload.claim_id, contribution);
+  }
+  for (const claim of claims) {
+    const own = [...(byDocument.get(claim.document_id) ?? []), ...(byClaim.get(claim.id) ?? [])];
+    const provenance = claimProvenance(claim, own);
+    const multi = new Map(provenance.multi_step_contributors.map((entry) => [entry.contributor, new Set<string>(entry.steps)]));
+    for (const contribution of own) {
+      if (contribution.contributor_role === "auditor" || contribution.check_results.status === "failed") continue;
+      if (multi.get(contribution.contributor)?.has(contribution.kind)) ids.add(contribution.id);
+    }
+  }
+  return ids;
+}
+
+/**
  * Selects the contributions an external auditor re-runs and groups them into tasks.
  *
  * Eligible: extraction, research and verdict contributions from ordinary contributors whose checks did
  * not fail; extractions only when they cover a whole document (a single submission is not meant to be
  * complete). Each eligible contribution is drawn independently with spotCheckDraw at its kind's rate,
- * so selection never depends on input order or on other contributions. Every research and verdict
+ * so selection never depends on input order. A contribution whose contributor did more than one step
+ * on the same claim (see multiStepContributionIds) is drawn at the raised multi-step rate with the
+ * same draw value, so everything the base rate selects is still selected. Every research and verdict
  * contribution on a claim held for an opposite-side split is selected as well.
  */
 export function selectSpotChecks(contributions: readonly Contribution[], options: SpotCheckSelectionOptions): SpotCheckWorkList {
-  const params: SpotCheckSelectionParams = { seed: options.seed, rates: { ...SPOT_CHECK_DEFAULT_RATES, ...options.rates } };
+  const params: SpotCheckSelectionParams = {
+    seed: options.seed,
+    rates: { ...SPOT_CHECK_DEFAULT_RATES, ...options.rates },
+    multi_step_rates: { ...SPOT_CHECK_MULTI_STEP_RATES, ...options.multi_step_rates },
+  };
   for (const kind of SPOT_CHECK_KINDS) {
-    const rate = params.rates[kind];
-    if (!(rate >= 0 && rate <= 1)) throw new RangeError(kind + " rate must be between 0 and 1, got " + rate);
+    for (const rate of [params.rates[kind], params.multi_step_rates[kind]]) {
+      if (!(rate >= 0 && rate <= 1)) throw new RangeError(kind + " rate must be between 0 and 1, got " + rate);
+    }
   }
+  const multiStep = multiStepContributionIds(contributions, options.claims ?? []);
 
   const splitClaims = new Set<string>();
   for (const { claim_id, decision } of options.publication_decisions ?? []) {
@@ -140,7 +200,9 @@ export function selectSpotChecks(contributions: readonly Contribution[], options
     counts[contribution.kind].eligible += 1;
 
     const reasons = new Set<SpotCheckReason>();
-    if (spotCheckDraw(params.seed, contribution.id) < params.rates[contribution.kind]) reasons.add("random");
+    const draw = spotCheckDraw(params.seed, contribution.id);
+    if (draw < params.rates[contribution.kind]) reasons.add("random");
+    else if (multiStep.has(contribution.id) && draw < params.multi_step_rates[contribution.kind]) reasons.add("multi_step");
     if (contribution.kind !== "extraction" && splitClaims.has(contribution.payload.claim_id)) reasons.add("opposite_split");
     if (reasons.size === 0) continue;
     counts[contribution.kind].selected += 1;

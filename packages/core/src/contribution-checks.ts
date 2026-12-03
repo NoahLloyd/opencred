@@ -121,9 +121,11 @@ export function checkCriteriaBeforeEvidence(
 }
 
 /**
- * Judge independence: a judge never judges a claim they extracted or researched. A contributor
- * extracted the claim when they submitted any extraction of the claim's document, and researched it
- * when they submitted any research for the claim, whatever those contributions' own check results.
+ * Judge independence, recorded and not required: a contributor may judge a claim they extracted or
+ * researched. This reports whether the judge did either, so the verdict's check results say so
+ * (judge_independent_of_claim) and the claim's provenance can show it. A contributor extracted the
+ * claim when they submitted any extraction of the claim's document, and researched it when they
+ * submitted any research for the claim, whatever those contributions' own check results.
  * `contributions` may hold any contributions; only those for this claim and its document are used.
  * Contributors are compared by their exact `contributor` identifier.
  */
@@ -145,4 +147,50 @@ export function checkJudgeIndependence(
     }
   }
   return { passed: true, reason: null };
+}
+
+/** The steps of the pipeline that are done for one claim. */
+export type ClaimStep = "extraction" | "criteria" | "research" | "verdict";
+
+export const CLAIM_STEPS: readonly ClaimStep[] = ["extraction", "criteria", "research", "verdict"] as const;
+
+/** Who did which steps on one claim. */
+export interface ClaimProvenance {
+  claim_id: string;
+  /** Distinct contributors per step, sorted. Extraction lists everyone who extracted the claim's document. */
+  steps: Record<ClaimStep, string[]>;
+  /** Contributors who did more than one step on the claim, sorted by contributor, with their steps in CLAIM_STEPS order. */
+  multi_step_contributors: { contributor: string; steps: ClaimStep[] }[];
+  /** True when every one of the four steps has been done and one contributor alone did all of them. */
+  one_contributor_did_every_step: boolean;
+}
+
+/**
+ * Provenance of a claim: which contributors did which steps, and who did more than one. Counts
+ * contributions from ordinary contributors whose checks did not fail; auditor re-runs and reviewer
+ * slots are not steps of the claim. `contributions` may hold any contributions; only those for this
+ * claim and its document are used.
+ */
+export function claimProvenance(claim: Pick<Claim, "id" | "document_id">, contributions: readonly Contribution[]): ClaimProvenance {
+  const sets: Record<ClaimStep, Set<string>> = { extraction: new Set(), criteria: new Set(), research: new Set(), verdict: new Set() };
+  for (const contribution of contributions) {
+    if (contribution.contributor_role === "auditor" || contribution.check_results.status === "failed") continue;
+    if (contribution.kind === "extraction") {
+      if (contribution.payload.document_id === claim.document_id) sets.extraction.add(contribution.contributor);
+    } else if (contribution.kind === "criteria" || contribution.kind === "research" || contribution.kind === "verdict") {
+      if (contribution.payload.claim_id === claim.id) sets[contribution.kind].add(contribution.contributor);
+    }
+  }
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const steps = Object.fromEntries(CLAIM_STEPS.map((step) => [step, [...sets[step]].sort(compare)])) as Record<ClaimStep, string[]>;
+  const everyone = [...new Set(CLAIM_STEPS.flatMap((step) => steps[step]))].sort(compare);
+  const multi = everyone
+    .map((contributor) => ({ contributor, steps: CLAIM_STEPS.filter((step) => sets[step].has(contributor)) }))
+    .filter((entry) => entry.steps.length > 1);
+  return {
+    claim_id: claim.id,
+    steps,
+    multi_step_contributors: multi,
+    one_contributor_did_every_step: everyone.length === 1 && CLAIM_STEPS.every((step) => steps[step].length === 1),
+  };
 }

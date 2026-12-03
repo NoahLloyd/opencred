@@ -87,7 +87,7 @@ function apiRuleErrors(contribution: Contribution, context: ContributionCheckCon
 
 /**
  * The one function every contribution's checks go through: the verifier's mechanical checks (schema,
- * archive and quote check, figure check, criteria before evidence, judge independence), then the
+ * archive and quote check, figure check, criteria before evidence, and a record of judge independence), then the
  * API's own rules. Any API rule failure fails the contribution and is explained in errors.
  */
 export async function checkContribution(candidate: Record<string, unknown>, context: ContributionCheckContext): Promise<ContributionVerification> {

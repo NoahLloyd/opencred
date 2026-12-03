@@ -8,6 +8,7 @@ import {
   groupSpotCheckResultsByContributor,
   intakeSpotCheckRerun,
   mixSpotCheckKnownAnswers,
+  multiStepContributionIds,
   type PublicationJudgement,
   selectSpotChecks,
   type SpotCheckTask,
@@ -123,6 +124,7 @@ describe("selectSpotChecks", () => {
     expect(list.counts.verdict.selected).toBeGreaterThan(340);
     expect(list.counts.verdict.selected).toBeLessThan(460);
     expect(list.params.rates).toEqual({ extraction: 0.05, research: 0.05, verdict: 0.2 });
+    expect(list.params.multi_step_rates).toEqual({ extraction: 0.25, research: 0.25, verdict: 0.25 });
 
     expect(selectSpotChecks(contributions, { seed: "s", rates: { verdict: 0 } }).counts.verdict.selected).toBe(0);
     expect(selectSpotChecks(contributions, { seed: "s", rates: { verdict: 1 } }).counts.verdict.selected).toBe(2000);
@@ -202,6 +204,35 @@ describe("selectSpotChecks", () => {
     const list = selectSpotChecks(contributions, { seed: "s", rates: { extraction: 1, research: 1, verdict: 1 } });
     expect(list.counts).toEqual({ extraction: { eligible: 0, selected: 0 }, research: { eligible: 0, selected: 0 }, verdict: { eligible: 1, selected: 1 } });
     expect(list.tasks.flatMap((t) => t.contribution_ids)).toEqual(["ct_ok"]);
+  });
+
+  it("draws work at the raised rate when its contributor did more than one step on the claim", () => {
+    const claims = Array.from({ length: 2000 }, (_, i) => ({ id: "c_" + i, document_id: "d_" + i }));
+    const contributions = claims.flatMap((claim, i) => [
+      // Even claims: one contributor researched and judged. Odd claims: two different contributors.
+      research("ct_r" + i, "solo-" + i, [{ url: "https://example.com/" + i }], { payload: { claim_id: claim.id, criteria_id: "cr_1", evidence: [evidenceInput("https://example.com/" + i)] } } as Partial<Contribution>),
+      verdict("ct_v" + i, i % 2 === 0 ? "solo-" + i : "judge-" + i, "true", claim.id),
+    ]);
+    const multi = multiStepContributionIds(contributions, claims);
+    expect(multi.size).toBe(2000);
+    expect(multi.has("ct_v0") && multi.has("ct_r0") && !multi.has("ct_v1") && !multi.has("ct_r1")).toBe(true);
+
+    const list = selectSpotChecks(contributions, { seed: "s", claims });
+    const selected = new Map(list.tasks.flatMap((task) => task.contribution_ids.map((id) => [id, task.reasons] as const)));
+    const rate = (ids: string[]) => ids.filter((id) => selected.has(id)).length / ids.length;
+    const even = claims.filter((_, i) => i % 2 === 0).map((_, i) => "ct_v" + i * 2);
+    const odd = claims.filter((_, i) => i % 2 === 1).map((_, i) => "ct_v" + (i * 2 + 1));
+    expect(Math.abs(rate(even) - 0.25)).toBeLessThan(0.05);
+    expect(Math.abs(rate(odd) - 0.05)).toBeLessThan(0.03);
+    expect(list.tasks.some((task) => task.reasons.includes("multi_step"))).toBe(true);
+    expect([...selected].every(([id, reasons]) => !reasons.includes("multi_step") || multi.has(id))).toBe(true);
+
+    // The raised rate only adds: everything the base rate selects is still selected, and without claims only the base rate applies.
+    const base = selectSpotChecks(contributions, { seed: "s" });
+    const baseIds = base.tasks.flatMap((task) => task.contribution_ids);
+    expect(baseIds.every((id) => selected.has(id))).toBe(true);
+    expect(base.tasks.some((task) => task.reasons.includes("multi_step"))).toBe(false);
+    expect(selectSpotChecks(contributions, { seed: "s", claims, multi_step_rates: { research: 0.05, verdict: 0.05 } }).tasks.flatMap((t) => t.contribution_ids)).toEqual(baseIds);
   });
 
   it("rejects rates outside [0, 1] and duplicate ids", () => {

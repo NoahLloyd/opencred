@@ -394,7 +394,14 @@ describe("criteria, research, judging and verdict visibility", () => {
     expect(evidence.publication).toEqual({ status: "unpublished" });
     expect((await handleClaimEvidenceGet(context, "c_missing")).status).toBe(404);
 
-    expect((await work(context, "frank")).judging.assignment).toBeNull();
+    // Frank researched the claim and may still judge it; the assignment is not taken up here.
+    expect((await work(context, "frank")).judging.assignment).toMatchObject({ contributor: "frank", claim_id: claimId });
+    expect(evidence.provenance).toEqual({
+      claim_id: claimId,
+      steps: { extraction: ["alice"], criteria: ["dave"], research: ["frank"], verdict: [] },
+      multi_step_contributors: [],
+      one_contributor_did_every_step: false,
+    });
     expect((await work(context)).judging).toMatchObject({ claims_awaiting_judges: 1, assignment: null });
 
     const verdict = (contributor: string, model: string, grade: string) =>
@@ -418,7 +425,7 @@ describe("criteria, research, judging and verdict visibility", () => {
     expect(unassigned.body.contribution.check_results.errors.join(" ")).toContain("was not assigned");
 
     const judges: [string, string, string][] = [
-      ["grace", "claude-opus-5-5", "true"],
+      ["frank", "claude-opus-5-5", "true"],
       ["henry", "gpt-5.4", "mostly_true"],
       ["ivan", "gemini-3-pro", "true"],
     ];
@@ -427,7 +434,8 @@ describe("criteria, research, judging and verdict visibility", () => {
       expect(assignment).toMatchObject({ contributor: judge, claim_id: claimId, criteria_id: criteriaId });
       expect((await work(context, judge)).judging.assignment.id).toBe(assignment.id);
       const submitted = await verdict(judge, model, grade);
-      expect(submitted.body.contribution.check_results).toMatchObject({ status: "passed", judge_independent_of_claim: true });
+      expect(submitted.body.contribution.check_results).toMatchObject({ status: "passed", judge_independent_of_claim: judge !== "frank" });
+      if (index === 0) expect(((await (await handleClaimEvidenceGet(context, claimId)).json()) as any).provenance.steps.verdict).toEqual([]);
 
       const listed = await contributions(context, "?kind=verdict");
       const shown = listed.contributions.filter((c: any) => c.contribution.check_results.status === "passed");
@@ -444,6 +452,8 @@ describe("criteria, research, judging and verdict visibility", () => {
 
     const published = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
     expect(published.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
+    expect(published.provenance.steps.verdict).toEqual(["frank", "henry", "ivan"]);
+    expect(published.provenance.multi_step_contributors).toEqual([{ contributor: "frank", steps: ["research", "verdict"] }]);
     expect((await work(context, "judy")).judging).toMatchObject({ claims_awaiting_judges: 0, assignment: null });
   });
 });

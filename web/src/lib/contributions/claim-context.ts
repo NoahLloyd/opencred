@@ -1,6 +1,6 @@
 import type { Claim, Criteria, Document, Person } from "@opencred/core";
 import type { ApiContext, ApiResult } from "./service";
-import { criteriaForClaim, currentCriteria, isPublished, loadState, pooledEvidence } from "./state";
+import { criteriaForClaim, currentCriteria, isPublished, loadState, pooledEvidence, provenanceFor } from "./state";
 
 /** The person and document a claim points at, as much of each as a step needs to be written. */
 function personView(person: Person | undefined) {
@@ -99,6 +99,7 @@ export async function getClaimContext(context: ApiContext, claimId: string): Pro
       criteria_history: history,
       evidence_pool: { count: pool.length, urls: [...new Set(pool.map((item) => item.url))] },
       published: isPublished(state, claimId, at),
+      provenance: provenanceFor(state, claim, at),
     },
   };
 }

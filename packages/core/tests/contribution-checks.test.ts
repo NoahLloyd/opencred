@@ -3,6 +3,7 @@ import {
   checkCriteriaBeforeEvidence,
   checkJudgeIndependence,
   isCriteriaAcceptedAt,
+  claimProvenance,
   criteriaSlotDecisions,
   criteriaReviewerSlotFor,
   CRITERIA_REVIEWER_SLOTS,
@@ -228,5 +229,43 @@ describe("checkJudgeIndependence", () => {
 
   it("fails a verdict checked against the wrong claim", () => {
     expect(checkJudgeIndependence(verdict("judge-1"), { ...claim, id: "c_2" }, contributions).passed).toBe(false);
+  });
+});
+
+describe("claimProvenance", () => {
+  const criteriaBy = (contributor: string, id: string): Contribution => ({
+    ...base,
+    id,
+    contributor,
+    submitted_at: "2026-12-01T12:00:00Z",
+    kind: "criteria",
+    payload: { claim_id: "c_1", grade_standards: { true: "t", mostly_true: "mt", mixed: "m", mostly_false: "mf", false: "f" }, judge_at: "2026-06-30", evidence_needed: ["A report"] },
+  });
+
+  it("lists who did each step and who did more than one", () => {
+    const provenance = claimProvenance(claim, [
+      extraction("ada", "d_1", "ct_e1"),
+      extraction("bob", "d_2", "ct_e2"),
+      criteriaBy("cy", "ct_c1"),
+      research("2026-12-02T00:00:00Z", "cr_1", "ada", "ct_r1"),
+      research("2026-12-02T00:00:00Z", "cr_1", "dee", "ct_r2"),
+      verdict("ada"),
+    ]);
+    expect(provenance.steps).toEqual({ extraction: ["ada"], criteria: ["cy"], research: ["ada", "dee"], verdict: ["ada"] });
+    expect(provenance.multi_step_contributors).toEqual([{ contributor: "ada", steps: ["extraction", "research", "verdict"] }]);
+    expect(provenance.one_contributor_did_every_step).toBe(false);
+  });
+
+  it("says when one contributor did every step, and leaves out auditors and failed contributions", () => {
+    const solo = [extraction("ada", "d_1", "ct_e1"), criteriaBy("ada", "ct_c1"), research("2026-12-02T00:00:00Z", "cr_1", "ada", "ct_r1"), verdict("ada")];
+    expect(claimProvenance(claim, solo).one_contributor_did_every_step).toBe(true);
+    expect(claimProvenance(claim, solo.slice(0, 3)).one_contributor_did_every_step).toBe(false);
+    const withOthers = [
+      ...solo,
+      { ...research("2026-12-02T00:00:00Z", "cr_1", "etak-labs", "ct_a"), contributor_role: "auditor" as const },
+      { ...research("2026-12-02T00:00:00Z", "cr_1", "zed", "ct_f"), check_results: { status: "failed" as const } },
+    ];
+    expect(claimProvenance(claim, withOthers).one_contributor_did_every_step).toBe(true);
+    expect(claimProvenance(claim, withOthers).steps.research).toEqual(["ada"]);
   });
 });
