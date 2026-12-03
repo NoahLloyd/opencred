@@ -2,14 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { REPO_URL } from "@/lib/site";
-import {
-  normalizeConfidence,
-  type SubjectGroup,
-} from "@/lib/subjects";
+import { normalizeConfidence, type SubjectGroup } from "@/lib/subjects";
 import {
   AgentClusterIcons,
   AgentMonoIcon,
+  ChevronRightSmall,
   ChromeIcon,
   GitHubIcon,
   LightScoreRing,
@@ -25,13 +24,11 @@ import {
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
 import { CanonicalFooter } from "@/components/canonical-footer";
-
-export interface FeaturedPersonPill {
-  slug: string;
-  name: string;
-  avatar: string | null;
-  score: number;
-}
+import {
+  TimelineFeed,
+  type TimelinePerson,
+  type TimelinePlatform,
+} from "@/components/timeline-feed";
 
 export interface AgentActivityRow {
   id: string;
@@ -53,7 +50,7 @@ export interface DirectorySubject extends SearchableSubject {
 }
 
 interface HomeShellProps {
-  featuredPeople: FeaturedPersonPill[];
+  featuredPeople: TimelinePerson[];
   activityRows: AgentActivityRow[];
   subjects: DirectorySubject[];
   searchableClaims: SearchableClaim[];
@@ -87,6 +84,39 @@ const GROUP_TABS: { id: "all" | SubjectGroup; label: string }[] = [
   { id: "orgs", label: "Orgs" },
 ];
 
+const MORPH_RUNWAY_PX = 640;
+const STAGE_HEIGHT_PX = 600;
+
+// Exact hero (123Y-1) vs timeline (r6-fixed) coordinates inside the 600px inner stage
+const HERO_LEFT_TOP = 113;
+const HERO_PILLS_TOP = 391; // 113 + 80 + 14 + 48 + 28 + 40 + 40 + 20 + 8
+const TIMELINE_LEFT_TOP = 144; // (600 - 312) / 2
+const TIMELINE_PILLS_TOP = 248; // 144 + 80 + 24
+
+function clamp01(value: number): number {
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+function smoothstep(t: number): number {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function lerpRgb(
+  a: [number, number, number],
+  b: [number, number, number],
+  t: number
+): string {
+  const r = Math.round(lerp(a[0], b[0], t));
+  const g = Math.round(lerp(a[1], b[1], t));
+  const bl = Math.round(lerp(a[2], b[2], t));
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
 export function HomeShell({
   featuredPeople,
   activityRows,
@@ -94,9 +124,13 @@ export function HomeShell({
   searchableClaims,
   activeAgentCount,
 }: HomeShellProps) {
-  const trayHeaderRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const stageTrackRef = useRef<HTMLDivElement>(null);
+  const mobileTrayHeaderRef = useRef<HTMLDivElement>(null);
   const githubRef = useRef<HTMLAnchorElement>(null);
 
+  const [morphProgress, setMorphProgress] = useState(0);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(true);
   const [isDocked, setIsDocked] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [githubWidth, setGithubWidth] = useState(65.5);
@@ -104,8 +138,15 @@ export function HomeShell({
   const [connectOpen, setConnectOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<"all" | SubjectGroup>("all");
 
-  // Measure the GitHub link width so the morphed compact Search pill
-  // lands at an exact 16px gap to its left at every DPR / font metric.
+  // Default selected person in timeline: Elon Musk (matching r6-fixed X view)
+  const [selectedSlug, setSelectedSlug] = useState<string>(
+    featuredPeople.find((p) => p.slug === "elon-musk")?.slug ??
+      featuredPeople[0]?.slug ??
+      ""
+  );
+  const [platform, setPlatform] = useState<TimelinePlatform>("x");
+
+  // Measure GitHub link width so compact Search pill sits at an exact 16px gap
   useEffect(() => {
     const el = githubRef.current;
     if (!el) return;
@@ -121,9 +162,7 @@ export function HomeShell({
     return () => observer.disconnect();
   }, []);
 
-  // Track hero tray header position relative to the 52px sticky navbar.
-  // Dock right as the tray header finishes disappearing behind the navbar
-  // so there is never an empty gap above the white activity card nor duplicate headers.
+  // Scroll-linked morph progress (desktop >= 1088px) + navbar docking state
   useEffect(() => {
     let rafId = 0;
 
@@ -132,12 +171,23 @@ export function HomeShell({
       const y = window.scrollY;
       setIsScrolled(y > 10);
 
-      const headerEl = trayHeaderRef.current;
+      const isDesktopStage = window.innerWidth >= 1088;
+      setIsDesktopViewport(isDesktopStage);
+      if (isDesktopStage && stageTrackRef.current) {
+        const trackTop =
+          stageTrackRef.current.getBoundingClientRect().top + y - 52;
+        const rawProgress = clamp01((y - trackTop) / MORPH_RUNWAY_PX);
+        setMorphProgress(rawProgress);
+        setIsDocked(rawProgress >= 0.45);
+        return;
+      }
+
+      // Mobile / tablet fallback docking from mobile hero tray header
+      const headerEl = mobileTrayHeaderRef.current;
       if (!headerEl) {
         setIsDocked(y > 200);
         return;
       }
-
       const rect = headerEl.getBoundingClientRect();
       setIsDocked((prev) => {
         if (y <= 12) return false;
@@ -180,16 +230,66 @@ export function HomeShell({
     return subjects.filter((s) => s.group === groupFilter);
   }, [subjects, groupFilter]);
 
+  // Derived piecewise eases for the desktop scroll choreography.
+  // Vertical lanes fan out first (yT) before right-column pills glide left (xT)
+  // and widen (wT), guaranteeing zero pill-to-pill overlap at every scroll frame.
+  const navBorderT = isDesktopViewport
+    ? smoothstep(morphProgress / 0.28)
+    : isScrolled || isDocked
+      ? 1
+      : 0;
+  const navSearchT = isDesktopViewport
+    ? smoothstep((morphProgress - 0.04) / 0.44)
+    : isDocked
+      ? 1
+      : 0;
+  const navLiveT = isDesktopViewport
+    ? smoothstep((morphProgress - 0.22) / 0.46)
+    : isDocked
+      ? 1
+      : 0;
+  const heroTrayHeaderFade = 1 - smoothstep((morphProgress - 0.08) / 0.26);
+
+  const heroCopyFade = 1 - smoothstep(morphProgress / 0.34);
+  const heroCopyY = -36 * smoothstep(morphProgress / 0.38);
+  const lookLabelFade = 1 - smoothstep(morphProgress / 0.24);
+
+  const heroTrayFade = 1 - smoothstep(morphProgress / 0.4);
+  const heroTrayY = -54 * smoothstep(morphProgress / 0.44);
+
+  const pillYT = smoothstep((morphProgress - 0.08) / 0.44);
+  const pillXT = smoothstep((morphProgress - 0.26) / 0.54);
+  const pillWT = smoothstep((morphProgress - 0.28) / 0.54);
+  const pillStyleT = smoothstep((morphProgress - 0.48) / 0.42);
+  const timelineHeadingT = smoothstep((morphProgress - 0.46) / 0.42);
+  const timelineFeedT = smoothstep((morphProgress - 0.34) / 0.56);
+
+  const inTimelineMode = morphProgress >= 0.5;
+  const navLiveInteractive = navLiveT > 0.35;
+
+  function handleMorphPillClick(slug: string) {
+    if (!inTimelineMode) {
+      router.push(`/${slug}`);
+      return;
+    }
+    if (selectedSlug === slug) {
+      router.push(`/${slug}`);
+      return;
+    }
+    setSelectedSlug(slug);
+  }
+
   return (
     <div className="min-h-screen bg-white text-[#1C1C1C]">
-      {/* Sticky morphing navbar: 123Y-1 at scroll=0 -> 174L-1 when scrolled */}
+      {/* Sticky morphing navbar: 123Y-1 at scroll=0 -> 174L-1 continuously on scroll */}
       <header
-        data-nav-state={isDocked ? "docked" : "top"}
-        className={`sticky top-0 z-40 h-[52px] w-full border-b transition-[background-color,border-color,backdrop-filter] duration-250 ease-out ${
-          isScrolled || isDocked
-            ? "border-[#EFEFEF] bg-white/[0.96] backdrop-blur-[12px]"
-            : "border-transparent bg-white"
-        }`}
+        data-nav-state={navLiveT > 0.5 ? "docked" : "top"}
+        className="sticky top-0 z-40 h-[52px] w-full border-b"
+        style={{
+          borderBottomColor: `rgba(239, 239, 239, ${navBorderT.toFixed(3)})`,
+          backgroundColor: `rgba(255, 255, 255, ${(1 - 0.04 * navBorderT).toFixed(3)})`,
+          backdropFilter: navBorderT > 0.05 ? "blur(12px)" : undefined,
+        }}
       >
         <div
           className="mx-auto h-full w-full max-w-[1088px] px-6"
@@ -211,26 +311,30 @@ export function HomeShell({
               </span>
             </Link>
 
-            {/* Center (docked): Live agents pill — exact 174L-1 spec */}
+            {/* Center (docked): Entire live agents pill is clickable to connect your agent */}
             <div
-              aria-hidden={!isDocked}
+              aria-hidden={!navLiveInteractive}
               className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden md:flex"
               style={{
-                opacity: isDocked ? 1 : 0,
-                transform: isDocked
-                  ? "translate(-50%, -50%) scale(1)"
-                  : "translate(-50%, calc(-50% + 7px)) scale(0.965)",
-                transitionProperty: "opacity, transform",
-                transitionDuration: isDocked ? "360ms" : "200ms",
-                transitionDelay: isDocked ? "70ms" : "0ms",
-                transitionTimingFunction: isDocked
-                  ? "cubic-bezier(0.22, 1, 0.36, 1)"
-                  : "cubic-bezier(0.4, 0, 1, 1)",
+                opacity: navLiveT,
+                transform: `translate3d(-50%, calc(-50% + ${(1 - navLiveT) * 14}px), 0) scale(${(0.94 + 0.06 * navLiveT).toFixed(4)})`,
+                transitionProperty: isDesktopViewport
+                  ? "none"
+                  : "opacity, transform",
+                transitionDuration: isDesktopViewport ? undefined : "520ms",
+                transitionTimingFunction: isDesktopViewport
+                  ? undefined
+                  : "cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             >
-              <div
-                className={`flex h-[34px] items-center gap-[10px] rounded-[17px] border border-white pl-[12px] pr-[4px] ${
-                  isDocked ? "pointer-events-auto" : "pointer-events-none"
+              <button
+                type="button"
+                tabIndex={navLiveInteractive ? 0 : -1}
+                onClick={() => setConnectOpen(true)}
+                className={`group flex h-[34px] cursor-pointer items-center gap-[10px] rounded-[17px] border border-white pl-[12px] pr-[4px] transition-[filter,transform] duration-150 hover:brightness-[0.985] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C] ${
+                  navLiveInteractive
+                    ? "pointer-events-auto"
+                    : "pointer-events-none"
                 }`}
                 style={{
                   backgroundImage:
@@ -240,7 +344,7 @@ export function HomeShell({
                     "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04)",
                 }}
               >
-                <div className="flex items-center gap-[8px]">
+                <span className="flex items-center gap-[8px]">
                   <span
                     className="opencred-live-dot h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
                     style={{
@@ -254,49 +358,42 @@ export function HomeShell({
                     </span>
                     <span className="lg:hidden">live agents</span>
                   </span>
-                </div>
+                </span>
 
                 <span
                   className="h-[14px] w-px shrink-0 bg-[#EDEDED]"
                   aria-hidden="true"
                 />
 
-                <button
-                  type="button"
-                  tabIndex={isDocked ? 0 : -1}
-                  onClick={() => setConnectOpen(true)}
-                  className="inline-flex h-[26px] cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-[13px] bg-[#1C1C1C]/[0.04] pl-[5px] pr-[10px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-colors duration-150 hover:bg-[#1C1C1C]/[0.08] active:bg-[#1C1C1C]/[0.11]"
-                >
+                <span className="inline-flex h-[26px] items-center gap-[7px] whitespace-nowrap rounded-[13px] bg-[#1C1C1C]/[0.04] pl-[5px] pr-[10px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-colors duration-150 group-hover:bg-[#1C1C1C]/[0.085]">
                   <AgentClusterIcons />
                   <span>Connect yours</span>
-                </button>
-              </div>
+                </span>
+              </button>
             </div>
 
-            {/* Morphing Search Pill (desktop): single element gliding center -> right */}
+            {/* Morphing Search Pill (desktop): smoothly glides center -> right with scroll */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search opencred (Command K)"
               className="absolute top-1/2 z-20 hidden -translate-y-1/2 cursor-pointer items-center gap-[8px] border border-[#EDEDED] bg-white hover:border-[#D9D9D9] hover:bg-[#FCFCFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C] md:flex"
               style={{
-                width: isDocked ? "124px" : "300px",
-                height: isDocked ? "30px" : "32px",
-                borderRadius: isDocked ? "15px" : "16px",
-                paddingLeft: isDocked ? "10px" : "12px",
-                paddingRight: isDocked ? "5px" : "6px",
-                right: isDocked
-                  ? "calc(var(--gh-w, 65.5px) + 16px)"
-                  : "calc(50% - 150px)",
-                transitionProperty:
-                  "right, width, height, border-radius, padding-left, padding-right, border-color, background-color",
-                transitionDuration:
-                  "420ms, 420ms, 420ms, 420ms, 420ms, 420ms, 150ms, 150ms",
-                transitionDelay: isDocked
-                  ? "0ms, 0ms, 0ms, 0ms, 0ms, 0ms, 0ms, 0ms"
-                  : "35ms, 35ms, 35ms, 35ms, 35ms, 35ms, 0ms, 0ms",
-                transitionTimingFunction:
-                  "cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), ease, ease",
+                width: `${lerp(300, 124, navSearchT).toFixed(2)}px`,
+                height: `${lerp(32, 30, navSearchT).toFixed(2)}px`,
+                borderRadius: `${lerp(16, 15, navSearchT).toFixed(2)}px`,
+                paddingLeft: `${lerp(12, 10, navSearchT).toFixed(2)}px`,
+                paddingRight: `${lerp(6, 5, navSearchT).toFixed(2)}px`,
+                right: `calc(${(1 - navSearchT).toFixed(4)} * (50% - 150px) + ${navSearchT.toFixed(4)} * (var(--gh-w, 65.5px) + 16px))`,
+                transitionProperty: isDesktopViewport
+                  ? "border-color, background-color"
+                  : "right, width, height, border-radius, padding-left, padding-right, border-color, background-color",
+                transitionDuration: isDesktopViewport
+                  ? "150ms, 150ms"
+                  : "520ms, 520ms, 520ms, 520ms, 520ms, 520ms, 150ms, 150ms",
+                transitionTimingFunction: isDesktopViewport
+                  ? "ease, ease"
+                  : "cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), ease, ease",
               }}
             >
               <SearchIcon size={13} />
@@ -335,207 +432,627 @@ export function HomeShell({
         </div>
       </header>
 
-      {/* Hero Section — 123Y-1 */}
       <main>
-        <section className="mx-auto flex min-h-[min(calc(100svh-52px),720px)] w-full max-w-[1088px] items-center px-6 pt-6 pb-[24px] min-[1088px]:pt-0">
-          <div className="flex w-full flex-col gap-12 min-[1088px]:flex-row min-[1088px]:items-center min-[1088px]:justify-between min-[1088px]:gap-[60px]">
-            {/* Left Column: Headline, Subcopy, Add to Chrome, Look someone up */}
-            <div className="w-full min-[1088px]:w-[440px] min-[1088px]:shrink-0">
-              <h1 className="text-[28px] font-medium leading-[36px] tracking-[-0.025em] text-[#1C1C1C] sm:text-[32px] sm:leading-[40px]">
-                <span className="block">
-                  See how often people{" "}
-                  <span className="inline-flex items-center gap-[8px] whitespace-nowrap align-baseline">
-                    <span>on</span>
-                    <XWordmarkIcon
-                      size={26}
-                      className="h-[22px] w-[22px] translate-y-[1px] sm:h-[26px] sm:w-[26px] sm:translate-y-[1px]"
-                    />
-                  </span>
-                </span>
-                <span className="block">turn out right</span>
-              </h1>
-
-              <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
-                Volunteers send Claude Code, Codex, or Gemini to check old posts
-                against what happened.
-              </p>
-
-              <div className="mt-[28px] flex items-center gap-[10px]">
-                <a
-                  href={`${REPO_URL}/tree/main/extension`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
+        {/* ================================================================
+            DESKTOP (>= 1088px): Sticky Scroll-Linked Hero -> Timeline Morph
+           ================================================================ */}
+        <div
+          ref={stageTrackRef}
+          data-morph-progress={morphProgress.toFixed(3)}
+          className="relative hidden min-[1088px]:block"
+          style={{
+            height: `calc(min(100svh - 52px, 740px) + ${MORPH_RUNWAY_PX}px)`,
+          }}
+        >
+          <div className="sticky top-[52px] flex h-[min(calc(100svh-52px),740px)] w-full items-center overflow-hidden">
+            <div className="mx-auto w-full max-w-[1088px] px-6">
+              <div
+                className="relative w-full"
+                style={{ height: `${STAGE_HEIGHT_PX}px` }}
+              >
+                {/* 1. Hero Left Copy (headline, subcopy, Add to Chrome, "Look someone up") */}
+                <div
+                  aria-hidden={morphProgress > 0.45}
+                  className="absolute left-0 w-[440px]"
                   style={{
-                    backgroundImage:
-                      "linear-gradient(180deg, #272727 0%, #141414 100%)",
-                    backgroundOrigin: "border-box",
-                    boxShadow:
-                      "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px rgba(0, 0, 0, 0.12)",
+                    top: `${HERO_LEFT_TOP}px`,
+                    opacity: heroCopyFade,
+                    transform: `translate3d(0, ${heroCopyY}px, 0)`,
+                    pointerEvents: morphProgress > 0.25 ? "none" : "auto",
                   }}
                 >
-                  <ChromeIcon size={16} />
-                  <span className="whitespace-nowrap">Add to Chrome</span>
-                </a>
-              </div>
-
-              <div className="mt-[40px] flex flex-col gap-[8px]">
-                <div className="pb-[2px] text-[13px] font-normal leading-[18px] text-[#6B6B6B]">
-                  Look someone up
-                </div>
-                <div className="grid grid-cols-1 gap-[8px] sm:w-[420px] sm:grid-cols-2">
-                  {featuredPeople.map((person) => {
-                    const rounded = Math.round(person.score);
-                    return (
-                      <Link
-                        key={person.slug}
-                        href={`/${person.slug}`}
-                        className="group flex h-[36px] w-full items-center gap-[8px] rounded-[18px] border border-[#EDEDED] bg-white pl-[6px] pr-[12px] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[#D6D6D6] hover:bg-[#FCFCFC] hover:shadow-[0_1px_3px_rgba(0,0,0,0.04)] sm:w-[206px]"
-                      >
-                        <span className="h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
-                          {person.avatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={person.avatar}
-                              alt={person.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-full w-full items-center justify-center text-[10px] font-medium text-[#6B6B6B]">
-                              {person.name.slice(0, 2).toUpperCase()}
-                            </span>
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-[20px] text-[#1C1C1C]">
-                          {person.name}
-                        </span>
-                        <LightScoreRing score={rounded} size={14} />
-                        <span className="min-w-[18px] text-right text-[14px] font-medium leading-[20px] text-[#1C1C1C] tabular-nums">
-                          {rounded}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Live Agent Tray */}
-            <div className="w-full max-w-[540px] min-[1088px]:w-[540px] min-[1088px]:shrink-0">
-              <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
-                {/* Tray header — scrolls smoothly under the 52px navbar, then hands off into the centered live pill */}
-                <div
-                  ref={trayHeaderRef}
-                  className={`flex h-[46px] items-center justify-between gap-2 pl-[12px] pr-[4px] transition-opacity duration-150 ease-out ${
-                    isDocked ? "pointer-events-none opacity-0" : "opacity-100"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-[8px]">
-                    <span
-                      className="opencred-live-dot h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
-                      style={{
-                        boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)",
-                      }}
-                    />
-                    <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                      <span className="tabular-nums">{activeAgentCount}</span>{" "}
-                      <span className="hidden sm:inline">
-                        live agents checking claims
+                  <h1 className="text-[32px] font-medium leading-[40px] tracking-[-0.025em] text-[#1C1C1C]">
+                    <span className="block">
+                      See how often people{" "}
+                      <span className="inline-flex items-center gap-[8px] whitespace-nowrap align-baseline">
+                        <span>on</span>
+                        <XWordmarkIcon
+                          size={26}
+                          className="h-[26px] w-[26px] translate-y-[1px]"
+                        />
                       </span>
-                      <span className="sm:hidden">live agents</span>
                     </span>
+                    <span className="block">turn out right</span>
+                  </h1>
+
+                  <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
+                    Volunteers send Claude Code, Codex, or Gemini to check old
+                    posts against what happened.
+                  </p>
+
+                  <div className="mt-[28px] flex items-center gap-[10px]">
+                    <a
+                      href={`${REPO_URL}/tree/main/extension`}
+                      target="_blank"
+                      rel="noreferrer"
+                      tabIndex={morphProgress > 0.25 ? -1 : 0}
+                      className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
+                      style={{
+                        backgroundImage:
+                          "linear-gradient(180deg, #272727 0%, #141414 100%)",
+                        backgroundOrigin: "border-box",
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px rgba(0, 0, 0, 0.12)",
+                      }}
+                    >
+                      <ChromeIcon size={16} />
+                      <span className="whitespace-nowrap">Add to Chrome</span>
+                    </a>
                   </div>
 
-                  <button
-                    type="button"
-                    tabIndex={isDocked ? -1 : 0}
-                    onClick={() => setConnectOpen(true)}
-                    className="inline-flex h-[30px] cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-[15px] border border-white pl-[6px] pr-[12px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter,box-shadow] duration-150 hover:brightness-[0.985] active:scale-[0.985]"
-                    style={{
-                      backgroundImage:
-                        "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
-                      backgroundOrigin: "border-box",
-                      boxShadow:
-                        "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
-                    }}
+                  <div
+                    className="mt-[40px] pb-[2px] text-[13px] font-normal leading-[18px] text-[#6B6B6B]"
+                    style={{ opacity: lookLabelFade }}
                   >
-                    <AgentClusterIcons />
-                    <span>Connect yours</span>
-                  </button>
+                    Look someone up
+                  </div>
                 </div>
 
-                {/* Inner white card: recent verifications */}
-                <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
-                  {activityRows.map((row, index) => {
-                    const meta = VERDICT_META[row.verdict];
-                    return (
-                      <Link
-                        key={row.id}
-                        href={`/${row.subjectSlug}`}
-                        className={`flex h-[42px] items-center px-[14px] transition-colors duration-100 hover:bg-[#FAFAFA] ${
-                          index > 0 ? "border-t border-[#F0F0F0]" : ""
-                        }`}
-                      >
-                        {/* Agent column */}
-                        <div className="flex min-w-0 flex-1 items-center gap-[8px] sm:w-[210px] sm:flex-none">
-                          <AgentMonoIcon brand={row.brand} size={13} />
-                          <span className="truncate text-[13px] leading-[18px] text-[#6B6B6B]">
-                            <span className="font-medium text-[#1C1C1C]">
-                              {row.handle}
-                            </span>{" "}
-                            {row.agentLabel}
-                          </span>
-                        </div>
+                {/* 2. Timeline Left Heading ("Check anyone / while you scroll") */}
+                <div
+                  aria-hidden={morphProgress < 0.45}
+                  className="pointer-events-none absolute left-0 w-[396px]"
+                  style={{
+                    top: `${TIMELINE_LEFT_TOP}px`,
+                    opacity: timelineHeadingT,
+                    transform: `translate3d(0, ${lerp(18, 0, timelineHeadingT)}px, 0)`,
+                  }}
+                >
+                  <h2 className="max-w-[320px] text-[32px] font-medium leading-[40px] tracking-[-0.025em] text-[#1C1C1C]">
+                    Check anyone
+                    <br />
+                    while you scroll
+                  </h2>
+                </div>
 
-                        {/* Subject column */}
-                        <div className="flex shrink-0 items-center gap-[8px] pl-2 sm:w-[142px] sm:pl-0">
-                          <span className="h-[18px] w-[18px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
-                            {row.subjectAvatar ? (
+                {/* 3. MORPHING PERSON PILLS: exact same 4 elements gliding from 2x2 -> 4x1 */}
+                <div className="absolute left-0 top-0 z-20">
+                  {featuredPeople.slice(0, 4).map((person, index) => {
+                    const col = index % 2;
+                    const row = Math.floor(index / 2);
+
+                    const x0 = col * 214; // 206 + 8
+                    const y0 = HERO_PILLS_TOP + row * 44; // 36 + 8
+                    const x1 = 0;
+                    const y1 = TIMELINE_PILLS_TOP + index * 54; // 46 + 8
+
+                    const x = lerp(x0, x1, pillXT);
+                    const y = lerp(y0, y1, pillYT);
+                    const width = lerp(206, 396, pillWT);
+                    const height = lerp(36, 46, pillWT);
+                    const padLeft = lerp(6, 14, pillWT);
+                    const padRight = lerp(12, 14, pillWT);
+                    const avatarNameGap = lerp(8, 10, pillWT);
+                    const chevronW = lerp(0, 12, pillWT);
+                    const chevronGap = lerp(0, 8, pillWT);
+
+                    const isSelected = person.slug === selectedSlug;
+                    const rounded = Math.round(person.score);
+
+                    // Smoothly blend hero uniform white pill -> timeline active/rest switcher pill
+                    const bgColor = isSelected
+                      ? "#FFFFFF"
+                      : lerpRgb([255, 255, 255], [250, 250, 250], pillStyleT);
+                    const borderColor = isSelected
+                      ? lerpRgb([237, 237, 237], [220, 220, 220], pillStyleT)
+                      : lerpRgb([237, 237, 237], [239, 239, 239], pillStyleT);
+                    const nameColor = isSelected
+                      ? "#1C1C1C"
+                      : lerpRgb([28, 28, 28], [74, 74, 74], pillStyleT);
+                    const scoreColor = isSelected
+                      ? "#1C1C1C"
+                      : lerpRgb([28, 28, 28], [107, 107, 107], pillStyleT);
+                    const nameWeight = isSelected
+                      ? Math.round(lerp(500, 600, pillStyleT))
+                      : Math.round(lerp(500, 450, pillStyleT));
+                    const scoreWeight = isSelected
+                      ? Math.round(lerp(500, 600, pillStyleT))
+                      : Math.round(lerp(500, 400, pillStyleT));
+                    const selectedShadowAlpha1 = (0.06 * pillStyleT).toFixed(4);
+                    const selectedShadowAlpha2 = (0.03 * pillStyleT).toFixed(4);
+
+                    return (
+                      <button
+                        key={person.slug}
+                        type="button"
+                        onClick={() => handleMorphPillClick(person.slug)}
+                        onMouseEnter={() => {
+                          if (inTimelineMode) setSelectedSlug(person.slug);
+                        }}
+                        aria-pressed={inTimelineMode ? isSelected : undefined}
+                        className="group absolute left-0 top-0 flex cursor-pointer items-center rounded-full border text-left transition-[box-shadow,filter] duration-150 hover:brightness-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
+                        style={{
+                          width: `${width}px`,
+                          height: `${height}px`,
+                          paddingLeft: `${padLeft}px`,
+                          paddingRight: `${padRight}px`,
+                          transform: `translate3d(${x}px, ${y}px, 0)`,
+                          backgroundColor: bgColor,
+                          borderColor,
+                          boxShadow:
+                            isSelected && pillStyleT > 0.02
+                              ? `0 2px 8px rgba(0, 0, 0, ${selectedShadowAlpha1}), 0 1px 2px rgba(0, 0, 0, ${selectedShadowAlpha2})`
+                              : undefined,
+                        }}
+                      >
+                        <span
+                          className="flex min-w-0 flex-1 items-center"
+                          style={{ gap: `${avatarNameGap}px` }}
+                        >
+                          <span className="h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
+                            {person.avatar ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                src={row.subjectAvatar}
-                                alt={row.subjectName}
+                                src={person.avatar}
+                                alt={person.name}
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <span className="flex h-full w-full items-center justify-center text-[8px] font-medium text-[#6B6B6B]">
-                                {row.subjectName.slice(0, 1)}
+                              <span className="flex h-full w-full items-center justify-center text-[10px] font-medium text-[#6B6B6B]">
+                                {person.name.slice(0, 2).toUpperCase()}
                               </span>
                             )}
                           </span>
-                          <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                            {row.subjectName}
-                          </span>
-                        </div>
-
-                        {/* Verdict column */}
-                        <div className="hidden shrink-0 items-center gap-[7px] sm:flex sm:w-[116px]">
                           <span
-                            className="h-[6px] w-[6px] shrink-0 rounded-full"
-                            style={{ backgroundColor: meta.dot }}
-                          />
-                          <span
-                            className="whitespace-nowrap text-[13px] leading-[18px]"
-                            style={{ color: meta.text }}
+                            className="min-w-0 flex-1 truncate text-[14px] leading-[20px]"
+                            style={{
+                              color: nameColor,
+                              fontWeight: nameWeight,
+                            }}
                           >
-                            {meta.label}
+                            {person.name}
                           </span>
-                        </div>
+                        </span>
 
-                        {/* Relative time */}
-                        <div className="ml-3 shrink-0 text-right text-[13px] leading-[18px] text-[#8A8A8A] tabular-nums sm:ml-0 sm:flex-1">
-                          {row.age}
-                        </div>
-                      </Link>
+                        <span className="ml-[8px] flex shrink-0 items-center">
+                          <LightScoreRing score={rounded} size={14} />
+                          <span
+                            className="ml-[8px] min-w-[18px] text-right text-[14px] leading-[20px] tabular-nums"
+                            style={{
+                              color: scoreColor,
+                              fontWeight: scoreWeight,
+                            }}
+                          >
+                            {rounded}
+                          </span>
+                          <span
+                            className="inline-flex shrink-0 items-center justify-center overflow-hidden"
+                            style={{
+                              width: `${chevronW}px`,
+                              marginLeft: `${chevronGap}px`,
+                              opacity: isSelected ? pillStyleT : 0,
+                            }}
+                          >
+                            <ChevronRightSmall size={12} color="#6B6B6B" />
+                          </span>
+                        </span>
+                      </button>
                     );
                   })}
+                </div>
+
+                {/* 4. Hero Right Column: Live Agent Tray */}
+                <div
+                  aria-hidden={morphProgress > 0.45}
+                  className="absolute right-0 w-[540px]"
+                  style={{
+                    top: "118px",
+                    opacity: heroTrayFade,
+                    transform: `translate3d(0, ${heroTrayY}px, 0)`,
+                    pointerEvents: morphProgress > 0.25 ? "none" : "auto",
+                  }}
+                >
+                  <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
+                    <button
+                      type="button"
+                      tabIndex={heroTrayHeaderFade > 0.35 ? 0 : -1}
+                      onClick={() => setConnectOpen(true)}
+                      className="group flex h-[46px] w-full cursor-pointer items-center justify-between gap-2 pl-[12px] pr-[4px] text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1C1C1C]"
+                      style={{
+                        opacity: heroTrayHeaderFade,
+                        pointerEvents:
+                          heroTrayHeaderFade > 0.35 ? "auto" : "none",
+                      }}
+                    >
+                      <span className="flex min-w-0 items-center gap-[8px]">
+                        <span
+                          className="opencred-live-dot h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
+                          style={{
+                            boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)",
+                          }}
+                        />
+                        <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                          <span className="tabular-nums">{activeAgentCount}</span>{" "}
+                          live agents checking claims
+                        </span>
+                      </span>
+
+                      <span
+                        className="inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-[15px] border border-white pl-[6px] pr-[12px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter,box-shadow] duration-150 group-hover:brightness-[0.98] group-active:scale-[0.985]"
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
+                          backgroundOrigin: "border-box",
+                          boxShadow:
+                            "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
+                        }}
+                      >
+                        <AgentClusterIcons />
+                        <span>Connect yours</span>
+                      </span>
+                    </button>
+
+                    <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
+                      {activityRows.map((row, index) => {
+                        const meta = VERDICT_META[row.verdict];
+                        return (
+                          <Link
+                            key={row.id}
+                            href={`/${row.subjectSlug}`}
+                            tabIndex={morphProgress > 0.25 ? -1 : 0}
+                            className={`flex h-[42px] items-center px-[14px] transition-colors duration-100 hover:bg-[#FAFAFA] ${
+                              index > 0 ? "border-t border-[#F0F0F0]" : ""
+                            }`}
+                          >
+                            <div className="flex w-[210px] shrink-0 items-center gap-[8px]">
+                              <AgentMonoIcon brand={row.brand} size={13} />
+                              <span className="truncate text-[13px] leading-[18px] text-[#6B6B6B]">
+                                <span className="font-medium text-[#1C1C1C]">
+                                  {row.handle}
+                                </span>{" "}
+                                {row.agentLabel}
+                              </span>
+                            </div>
+
+                            <div className="flex w-[142px] shrink-0 items-center gap-[8px]">
+                              <span className="h-[18px] w-[18px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
+                                {row.subjectAvatar ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={row.subjectAvatar}
+                                    alt={row.subjectName}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="flex h-full w-full items-center justify-center text-[8px] font-medium text-[#6B6B6B]">
+                                    {row.subjectName.slice(0, 1)}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                                {row.subjectName}
+                              </span>
+                            </div>
+
+                            <div className="flex w-[116px] shrink-0 items-center gap-[7px]">
+                              <span
+                                className="h-[6px] w-[6px] shrink-0 rounded-full"
+                                style={{ backgroundColor: meta.dot }}
+                              />
+                              <span
+                                className="whitespace-nowrap text-[13px] leading-[18px]"
+                                style={{ color: meta.text }}
+                              >
+                                {meta.label}
+                              </span>
+                            </div>
+
+                            <div className="flex-1 text-right text-[13px] leading-[18px] text-[#8A8A8A] tabular-nums">
+                              {row.age}
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Timeline Right Column: Platform Switcher + Interactive Feed Frame */}
+                <div
+                  aria-hidden={morphProgress < 0.45}
+                  className="absolute right-0 top-[2px] w-[584px]"
+                  style={{
+                    opacity: timelineFeedT,
+                    transform: `translate3d(0, ${lerp(72, 0, timelineFeedT)}px, 0)`,
+                    pointerEvents: morphProgress < 0.5 ? "none" : "auto",
+                  }}
+                >
+                  <TimelineFeed
+                    people={featuredPeople}
+                    selectedSlug={selectedSlug}
+                    onSelectSlug={setSelectedSlug}
+                    platform={platform}
+                    onSelectPlatform={setPlatform}
+                  />
                 </div>
               </div>
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* Below-the-fold public directory (clean light-mode scroll surface while timeline design is in progress) */}
+        {/* ================================================================
+            MOBILE & TABLET (< 1088px): Clean Stacked Hero + Interactive Timeline
+           ================================================================ */}
+        <div className="min-[1088px]:hidden">
+          <section className="mx-auto w-full max-w-[1088px] px-6 pt-6 pb-12">
+            <div className="flex flex-col gap-10">
+              <div>
+                <h1 className="text-[28px] font-medium leading-[36px] tracking-[-0.025em] text-[#1C1C1C] sm:text-[32px] sm:leading-[40px]">
+                  <span className="block">
+                    See how often people{" "}
+                    <span className="inline-flex items-center gap-[8px] whitespace-nowrap align-baseline">
+                      <span>on</span>
+                      <XWordmarkIcon
+                        size={26}
+                        className="h-[22px] w-[22px] translate-y-[1px] sm:h-[26px] sm:w-[26px]"
+                      />
+                    </span>
+                  </span>
+                  <span className="block">turn out right</span>
+                </h1>
+
+                <p className="mt-[14px] max-w-[420px] text-[15px] font-normal leading-[24px] text-[#4A4A4A]">
+                  Volunteers send Claude Code, Codex, or Gemini to check old
+                  posts against what happened.
+                </p>
+
+                <div className="mt-[28px]">
+                  <a
+                    href={`${REPO_URL}/tree/main/extension`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(180deg, #272727 0%, #141414 100%)",
+                      backgroundOrigin: "border-box",
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px rgba(0, 0, 0, 0.12)",
+                    }}
+                  >
+                    <ChromeIcon size={16} />
+                    <span>Add to Chrome</span>
+                  </a>
+                </div>
+
+                <div className="mt-[36px] flex flex-col gap-[8px]">
+                  <div className="pb-[2px] text-[13px] leading-[18px] text-[#6B6B6B]">
+                    Look someone up
+                  </div>
+                  <div className="grid grid-cols-1 gap-[8px] sm:w-[420px] sm:grid-cols-2">
+                    {featuredPeople.slice(0, 4).map((person) => {
+                      const rounded = Math.round(person.score);
+                      return (
+                        <Link
+                          key={person.slug}
+                          href={`/${person.slug}`}
+                          className="flex h-[36px] w-full items-center gap-[8px] rounded-[18px] border border-[#EDEDED] bg-white pl-[6px] pr-[12px] sm:w-[206px]"
+                        >
+                          <span className="h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
+                            {person.avatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={person.avatar}
+                                alt={person.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : null}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-[20px] text-[#1C1C1C]">
+                            {person.name}
+                          </span>
+                          <LightScoreRing score={rounded} size={14} />
+                          <span className="min-w-[18px] text-right text-[14px] font-medium leading-[20px] text-[#1C1C1C] tabular-nums">
+                            {rounded}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="w-full max-w-[540px]">
+                <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
+                  <div ref={mobileTrayHeaderRef}>
+                    <button
+                      type="button"
+                      onClick={() => setConnectOpen(true)}
+                      className="group flex h-[46px] w-full cursor-pointer items-center justify-between gap-2 pl-[12px] pr-[4px] text-left"
+                    >
+                      <span className="flex min-w-0 items-center gap-[8px]">
+                        <span
+                          className="opencred-live-dot h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
+                          style={{
+                            boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)",
+                          }}
+                        />
+                        <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                          <span className="tabular-nums">{activeAgentCount}</span>{" "}
+                          <span className="hidden sm:inline">
+                            live agents checking claims
+                          </span>
+                          <span className="sm:hidden">live agents</span>
+                        </span>
+                      </span>
+
+                      <span
+                        className="inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-[15px] border border-white pl-[6px] pr-[12px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-[transform,filter] duration-150 group-hover:brightness-[0.98] group-active:scale-[0.985]"
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
+                          backgroundOrigin: "border-box",
+                          boxShadow:
+                            "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(23, 23, 23, 0.05), 0 6px 16px rgba(23, 23, 23, 0.06)",
+                        }}
+                      >
+                        <AgentClusterIcons />
+                        <span>Connect yours</span>
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
+                    {activityRows.map((row, index) => {
+                      const meta = VERDICT_META[row.verdict];
+                      return (
+                        <Link
+                          key={row.id}
+                          href={`/${row.subjectSlug}`}
+                          className={`flex h-[42px] items-center px-[14px] transition-colors hover:bg-[#FAFAFA] ${
+                            index > 0 ? "border-t border-[#F0F0F0]" : ""
+                          }`}
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-[8px] sm:w-[210px] sm:flex-none">
+                            <AgentMonoIcon brand={row.brand} size={13} />
+                            <span className="truncate text-[13px] leading-[18px] text-[#6B6B6B]">
+                              <span className="font-medium text-[#1C1C1C]">
+                                {row.handle}
+                              </span>{" "}
+                              {row.agentLabel}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-[8px] pl-2 sm:w-[142px] sm:pl-0">
+                            <span className="h-[18px] w-[18px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
+                              {row.subjectAvatar ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={row.subjectAvatar}
+                                  alt={row.subjectName}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : null}
+                            </span>
+                            <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                              {row.subjectName}
+                            </span>
+                          </div>
+                          <div className="hidden shrink-0 items-center gap-[7px] sm:flex sm:w-[116px]">
+                            <span
+                              className="h-[6px] w-[6px] shrink-0 rounded-full"
+                              style={{ backgroundColor: meta.dot }}
+                            />
+                            <span
+                              className="whitespace-nowrap text-[13px] leading-[18px]"
+                              style={{ color: meta.text }}
+                            >
+                              {meta.label}
+                            </span>
+                          </div>
+                          <div className="ml-3 shrink-0 text-right text-[13px] leading-[18px] text-[#8A8A8A] tabular-nums sm:ml-0 sm:flex-1">
+                            {row.age}
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Mobile/tablet Check anyone while you scroll section */}
+          <section className="border-t border-[#F0F0F0] bg-white py-14">
+            <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-8 px-6">
+              <div>
+                <h2 className="text-[28px] font-medium leading-[36px] tracking-[-0.025em] text-[#1C1C1C]">
+                  Check anyone
+                  <br />
+                  while you scroll
+                </h2>
+                <div className="mt-5 flex max-w-[396px] flex-col gap-[8px]">
+                  {featuredPeople.slice(0, 4).map((person) => {
+                    const isSelected = person.slug === selectedSlug;
+                    const rounded = Math.round(person.score);
+                    return (
+                      <button
+                        key={person.slug}
+                        type="button"
+                        onClick={() => setSelectedSlug(person.slug)}
+                        className={`flex h-[46px] w-full cursor-pointer items-center justify-between rounded-full border px-[14px] text-left transition-all ${
+                          isSelected
+                            ? "border-[#DCDCDC] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)]"
+                            : "border-[#EFEFEF] bg-[#FAFAFA]"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-[10px]">
+                          <span className="h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
+                            {person.avatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={person.avatar}
+                                alt={person.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : null}
+                          </span>
+                          <span
+                            className={`truncate text-[14px] leading-[20px] ${
+                              isSelected
+                                ? "font-semibold text-[#1C1C1C]"
+                                : "font-[450] text-[#4A4A4A]"
+                            }`}
+                          >
+                            {person.name}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-[8px]">
+                          <LightScoreRing score={rounded} size={14} />
+                          <span
+                            className={`min-w-[18px] text-right text-[14px] leading-[20px] tabular-nums ${
+                              isSelected
+                                ? "font-semibold text-[#1C1C1C]"
+                                : "font-normal text-[#6B6B6B]"
+                            }`}
+                          >
+                            {rounded}
+                          </span>
+                          <span className="inline-flex h-[12px] w-[12px] items-center justify-center">
+                            {isSelected ? (
+                              <ChevronRightSmall size={12} color="#6B6B6B" />
+                            ) : null}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="max-w-[584px]">
+                <TimelineFeed
+                  people={featuredPeople}
+                  selectedSlug={selectedSlug}
+                  onSelectSlug={setSelectedSlug}
+                  platform={platform}
+                  onSelectPlatform={setPlatform}
+                />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Public index below the timeline */}
         <section
           id="index"
           className="border-t border-[#F0F0F0] bg-white pt-20 pb-8"
