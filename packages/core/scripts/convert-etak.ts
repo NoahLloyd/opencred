@@ -141,6 +141,8 @@ interface SiteClaim {
   said_on: string | null;
   source_title: string;
   source_url: string;
+  /** Public Wayback Machine snapshot of the source; present only when one exists. */
+  source_archive_url?: string;
   rationale: string | null;
   resolution_criteria: string | null;
   judges_disagree: boolean;
@@ -424,6 +426,7 @@ function refreshSite(
         said_on: claim.said_on,
         source_title: claim.source.title,
         source_url: claim.source.url,
+        ...(claim.source.archive_url?.startsWith("https://web.archive.org/") ? { source_archive_url: claim.source.archive_url } : {}),
         rationale: claim.rationale,
         resolution_criteria: claim.resolution_criteria,
         judges_disagree: claim.judges_disagree,

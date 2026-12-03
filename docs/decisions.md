@@ -745,4 +745,10 @@ D
 - **Why:** Alex chose this on 3 Dec 2026. Claims publish on their first verdict, so under the old rule one later verdict on the opposite side took a published claim off the site, and adding judges could never bring it back because the rule reads every committed verdict. Showing the disagreement is neutral and keeps the record visible; `mixed` scores at the midpoint of the scale.
 - **Limits:** A split claim still counts in the person's score at the `mixed` value, and its weight rises with its verdict count like any other claim. Whether split claims should weigh less is not decided.
 - **Alternatives rejected:** Keeping the hold (one contributor can remove any claim); holding only when an auditor's spot check disagrees (leaves the first case unsolved between spot checks); publishing `unresolvable` (the judges did commit; the evidence was not insufficient).
+
+## Person pages link to the public archive copy of a claim's source where one exists
+
+- **What:** A claim on the site may carry `source_archive_url`, a Wayback Machine snapshot of its source: from Etak's dataset for imported claims, and from the document's `archive_url` for claims published through the contribution API. Only `https://web.archive.org/` addresses are accepted. The person page shows a small "Archived copy" link after the source link when the field is present and nothing when it is absent. The subjects API returns the field.
+- **Why:** Alex asked for the links to show somewhere on the site (3 Dec 2026), following the decision that the archive link is an optional extra. A missing link is not labelled and counts against nothing.
+- **Limits:** Evidence items do not show archive links yet.
 - **Date:** 2026-12-03

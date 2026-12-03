@@ -497,6 +497,19 @@ export function ClaimsList({
                         >
                           {claim.source_title}
                         </a>
+                        {claim.source_archive_url && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <a
+                              href={claim.source_archive_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="transition-colors hover:text-[#F7F8F8]"
+                            >
+                              Archived copy
+                            </a>
+                          </>
+                        )}
                         {claim.said_on && (
                           <>
                             <span aria-hidden="true">·</span>
