@@ -7,3 +7,4 @@ export * from "./method-version.js";
 export * from "./scoring.js";
 export * from "./quote-check.js";
 export * from "./sampling.js";
+export * from "./publication.js";

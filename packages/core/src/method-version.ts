@@ -29,6 +29,7 @@ export const METHOD_PROMPTS_DIR = "agent/prompts";
  */
 export const METHOD_RULE_MODULES: readonly string[] = [
   "packages/core/src/coverage.ts",
+  "packages/core/src/publication.ts",
   "packages/core/src/quote-check.ts",
   "packages/core/src/sampling.ts",
   "packages/core/src/scoring.ts",
