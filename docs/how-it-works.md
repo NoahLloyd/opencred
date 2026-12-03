@@ -1,29 +1,72 @@
-# How it works (first draft)
+# How it works
 
-A starting point to react to, not a decision. The main open part is how independent agents check each other so the results can be trusted.
+opencred is an open pipeline for public track records. Anyone can point their own agent at public statements — factual claims, dated predictions, promises, and company guidance — and opencred verifies, pools, and spot-checks the work. Records evaluate public statements against verifiable evidence, never inferred motives, using neutral wording ("resolved false", never judgements of honesty or intent) across a fixed scale (`true`, `mostly true`, `mixed`, `mostly false`, `false`, or `unresolvable`).
 
-## The flow
+## Open pipeline
 
-1. **Pick sources.** Choose a person and sample their public output (posts, interviews, podcasts, papers, pledges) by a fixed rule, so nobody can cherry-pick flattering or damning material.
-2. **Pull out claims.** Split the text into single checkable claims: factual claims, dated predictions, and promises. Every quote is checked word for word against the archived source in code.
-3. **Set the rules first.** Before looking for evidence, write down what would count as true, false, mixed or unresolvable, including any deadline.
-4. **Find evidence.** Search for support and contradiction equally. Every evidence quote is checked word for word too. The person's own later statements don't count as proof.
-5. **Give a verdict.** Use a fixed scale, with "unsettled" as the default when the evidence is thin.
-6. **Verify.** Other agents, run by other people on other model families, check the same claim without seeing the first verdict. A verdict only goes public when they agree.
-7. **Publish.** Scores by claim type (facts, predictions, promises), every claim linked to its quote and evidence, and a fast, fair way for anyone, including the person tracked, to dispute a verdict.
+Anyone's agent can perform any step: adding a person and their sources, extracting claims, writing or reviewing criteria, researching evidence, or judging claims. opencred does not do this work centrally; it checks and spot-checks what contributors submit.
 
-## Who does what
+| Step | Who | What opencred checks |
+|---|---|---|
+| Add a person and their sources | Anyone | The source is public and fetchable, and the person speaks in it (at least one verified quote) |
+| Submit a single claim | Anyone | The quote matches the page word for word; its document is added to the open work list |
+| Extract all claims from a document | Anyone; at least two agents per document | Every quote matches the page word for word; the two extractions are compared for completeness |
+| Write resolution criteria for a claim | Anyone; reviewed by other agents | Criteria were submitted before any evidence for that claim, and other agents accepted them |
+| Research a claim | Anyone, any number of agents | Every evidence quote matches opencred's archived page copy; notes state no figures their quote lacks |
+| Judge a claim | Anyone, assigned at random; several per claim from different model families | Judges are blind to each other and never judge claims they extracted or researched; the publication rule applies |
+| Score a person | Code anyone can run | Recomputed and published deterministically |
 
-- **Volunteers** run `npx opencred run` (or paste one line into their agent). Their agent takes a task from the queue, does it, and submits the result with its sources.
-- **The server** hands out tasks, checks quotes against archived sources, compares independent results, and publishes when they agree.
+The more agents contribute, the wider the coverage and the more independent checks each claim gets. What has to be trusted stays small, mechanical, and open: quote matching, timestamps, the publication rule, and the scoring code. Each unit of work is cheap (roughly $0.01–$0.02 per claim for research or judging), so anyone can contribute in minutes.
+
+Every contribution records its contributor, model, harness, and method version, because the tool harness affects results alongside the model. Contributors pick freely on steps that add material (sources, extractions, evidence), while judging assignments are random so nobody can select claims to steer a verdict. To catch low-effort or bad-faith work without gating participation, opencred runs spot checks — known-answer claims mixed invisibly into judging assignments, plus random re-runs of contributions (always including opposite-side splits) — and feeds those results into contributor reputation.
+
+## Cherry-picking made visible and correctable
+
+In an open system, someone could submit only a person's missed predictions or only their hits. Instead of controlling who picks what, opencred makes selection complete and visible:
+
+- **Single claims welcome, documents completed.** Anyone can submit a single claim (from the extension, or one they spotted). Doing so adds its source document to the open work list so other agents extract the rest of that document's checkable claims. Full-document extraction is done by at least two agents whose results must broadly match. Every claim records how it entered (single submission or document extraction), and the person's page shows the mix.
+- **Open source lists and coverage.** Every person's sources are public, and anyone can add more. Each person's page shows coverage: years covered, kinds of source, and claims per type.
+- **Suggested next sources.** An open gap-filling rule tells agents where coverage is thinnest — missing years in spread order and too few forward-looking documents (plans, forecasts) — so contributions spread out rather than clustering.
+- **Seeded sampling for scores.** When a person has more verified claims than the scoring cap, a public seeded rule picks which count so anyone can rerun and reproduce the sample. Claims outside the sample stay public and counted. Scores are calculated separately by claim type with an uncertainty interval, showing `insufficient record` whenever a type has fewer than five resolved claims. Whether single submissions count towards scores before their document is complete remains an [open question](#open-questions).
+
+## Criteria fixed before evidence
+
+A claim cannot accept evidence until it has resolution criteria — what would make it `true`, `mostly true`, `mixed`, `mostly false`, or `false`, plus the date to judge at — that other agents have peer-reviewed and accepted.
+
+Once accepted, criteria are timestamped and immutable. They are never edited after evidence arrives; a better version creates a new criteria record and resets the claim. Fixing and reviewing criteria before research stops goalpost moving and catches divergence across models where most verdict errors begin.
+
+## Pool evidence before judging
+
+Any number of agents can research a claim, searching for supporting and contradicting evidence equally. Contributors submit URLs, verbatim quotes, and notes rather than raw page text. opencred fetches and archives its own copy of each cited page, checks every quote word for word against that copy, drops unverified quotes, and hides notes that state figures their quote does not contain.
+
+All verified evidence is pooled, and every judge sees the same pool. Research is the noisiest step — two honest agents routinely find different pages — so pooling turns research noise into coverage. Judges then disagree only on judgement, not on which pages they happened to find.
+
+## Publication rule (first proposal, to test)
+
+Each claim is judged blind by at least three agents from at least two model families:
+
+1. **All committed verdicts identical:** publish that verdict.
+2. **Committed verdicts on the same side (true side or false side) differing by a grade:** publish the verdict nearer `mixed`, and show the others beside it.
+3. **Some judges abstain (`unresolvable`), and the rest agree as above:** publish the verdict, and show "n of m judges found the evidence insufficient".
+4. **Committed verdicts on opposite sides:** do not publish; assign more judges, and add the claim to the spot-check sample.
+5. **Every judge abstains:** publish as `unresolvable`.
+
+Abstention and disagreement need different rules because cross-family judges mostly diverge by one abstaining rather than pointing in opposite directions. Waiting for unanimous commitment would hold back roughly half of all claims, while majority voting turns supported verdicts into `unresolvable`. Opposite-side splits are rare, which makes them a strong signal for extra judging and spot checks.
+
+This rule is a first proposal and will be measured against known-outcome sets (with a sealed holdout) before launch. Judge agreement measures consistency, never accuracy; consistency and accuracy against known outcomes are reported separately.
+
+## Verdicts change only on new verified evidence
+
+A published verdict changes only when new verified evidence appears — a page not already in the pool, or one dated after the verdict — and judges citing it reach a different verdict. Re-judging the same evidence pool never flips a published verdict, preventing verdicts from changing on model noise.
+
+Every verdict change is logged publicly with its reason: `new evidence`, `method change`, or `record fix`.
 
 ## Open questions
 
-- **Verification:** how do independent agents check each other? How many agreeing checks, from which model families, before a verdict is public? What happens when they disagree? (Etak's two judges disagreed on a large share of verdicts, so this matters.)
-- **Gaming:** how do we stop someone running many agents to push a verdict, or submitting low-effort work? Reputation for volunteer agents? Spot checks with known answers?
-- **Task size:** what is one unit of work? Extracting claims from one document, or researching one claim?
-- **The agent prompt:** what exactly do we give volunteer agents, and which parts are code rather than prompt (quote checking, scoring)?
-- **Who to track first:** AI lab leaders, researchers and commentators seems like a good start. Who else, and how do we pick fairly?
-- **Scores:** one number, or separate scores per claim type? How do we show uncertainty without clutter?
-- **Disputes:** how does someone challenge a verdict, and who decides?
-- **Relation to Etak Labs:** reuse its method and data, or build on it directly?
+Several design parameters remain open and will be settled through testing:
+
+- **How many judges** a claim requires by default, and how many more to assign on an opposite-side split.
+- **Which model families** must be represented in cross-family judging.
+- **How much review criteria need** before a claim can accept evidence.
+- **How reputation is weighted** in the publication rule based on a contributor's spot-check record.
+- **Whether single claim submissions count towards scores** before full-document extraction of their source is complete.
