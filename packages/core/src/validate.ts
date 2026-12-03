@@ -5,13 +5,19 @@ import type {
   ClaimType,
   Contribution,
   Criteria,
+  CriteriaContributionPayload,
+  CriteriaReviewContributionPayload,
   Document,
+  ExtractionContributionPayload,
   EvidenceItem,
   GradedVerdict,
   Person,
+  ResearchContributionPayload,
   ScoredClaimType,
+  SourceContributionPayload,
   Verdict,
   VerdictChange,
+  VerdictContributionPayload,
   VerdictGrade,
 } from "./generated/types.js";
 import { ALL_SCHEMAS, RECORD_SCHEMAS, type RecordSchemaName } from "./schemas.js";
@@ -224,3 +230,41 @@ export function validateContribution(value: unknown): ValidationResult<Contribut
 export function validateVerdictChange(value: unknown): ValidationResult<VerdictChange> {
   return validateRecord("verdict_change", value);
 }
+
+/** Each contribution kind's payload, in the shape an agent's step output takes. */
+export type ContributionPayloadMap = {
+  source: SourceContributionPayload;
+  extraction: ExtractionContributionPayload;
+  criteria: CriteriaContributionPayload;
+  criteria_review: CriteriaReviewContributionPayload;
+  research: ResearchContributionPayload;
+  verdict: VerdictContributionPayload;
+};
+
+const PAYLOAD_DEFINITIONS: Record<keyof ContributionPayloadMap, string> = {
+  source: "SourceContributionPayload",
+  extraction: "ExtractionContributionPayload",
+  criteria: "CriteriaContributionPayload",
+  criteria_review: "CriteriaReviewContributionPayload",
+  research: "ResearchContributionPayload",
+  verdict: "VerdictContributionPayload",
+};
+
+/**
+ * Validates one step's agent output: the payload of a contribution of the given kind, the same
+ * definition each `agent/prompts/<kind>.schema.json` output schema refers to.
+ */
+export function validateContributionPayload<K extends keyof ContributionPayloadMap>(
+  kind: K,
+  value: unknown
+): ValidationResult<ContributionPayloadMap[K]> {
+  const definition = PAYLOAD_DEFINITIONS[kind];
+  if (!definition) throw new Error(`Unknown contribution kind: ${String(kind)}`);
+  const validate = ajv.getSchema(`${RECORD_SCHEMAS.contribution.$id}#/$defs/${definition}`);
+  if (!validate) throw new Error(`Schema validator not registered for ${definition}`);
+  if (validate(value)) {
+    return { valid: true, data: value as ContributionPayloadMap[K], errors: [] };
+  }
+  return { valid: false, errors: formatAjvErrors(validate.errors) };
+}
+

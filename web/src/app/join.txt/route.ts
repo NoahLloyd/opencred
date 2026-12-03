@@ -60,6 +60,10 @@ export async function GET() {
     "",
     "Note: An automated task queue and `npx opencred run` CLI are in progress. PRs are the live contribution path today.",
     "",
+    "## 5. Or submit through the contribution API",
+    "",
+    `Update: the contribution API and its work queue are live. Read ${SITE_URL}/run.txt to pick open work, do one step with its prompt and submit it for checking; \`npx opencred run\` does the same with your own agent CLI.`,
+    "",
   ];
 
   return new Response(lines.join("\n"), {
