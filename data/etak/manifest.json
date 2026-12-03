@@ -1,33 +1,238 @@
 {
   "source": "etak",
-  "input": {
-    "path": "web/src/data/subjects.json",
-    "sha256": "c7494dc6e9fffdb9ace6f991ffd07bc0aa36a083c248907e013d23f85e1b1c5d"
+  "contributor": "Etak Labs",
+  "dataset": {
+    "repo": "alexcsaky/reliability-dataset",
+    "revision": "6def1397f1401a87977b34247ef31b0f2bb3b512",
+    "release": "v1.1.2",
+    "file": "v1.1.2/claims.jsonl.gz",
+    "sha256": "3d59aa2301e2190540de028c42106d8a3ffd7a3e530c86991894f3fef5f67d8e",
+    "url": "https://huggingface.co/datasets/alexcsaky/reliability-dataset/blob/6def1397f1401a87977b34247ef31b0f2bb3b512/v1.1.2/claims.jsonl.gz",
+    "licence": "CC BY 4.0",
+    "citation": "Reliability dataset v1.1.2, etaklabs.com"
   },
   "script": "packages/core/scripts/convert-etak.ts",
+  "files": {
+    "claims.json.gz": {
+      "records": 28534,
+      "sha256": "8c813c2ca40e6feaf546d3d5e0f0f02bea1959132cb92087993229ea13f7b48d"
+    },
+    "criteria.json.gz": {
+      "records": 3812,
+      "sha256": "b6269560ee9dde752e8d13573780087a6f4fc43812d6b6054711064d7f22fe58"
+    },
+    "documents.json.gz": {
+      "records": 2642,
+      "sha256": "fffffeb5090e3fe04a956e3955583e2883c1fd93e376bf2b74309a1141e1e36f"
+    },
+    "etak-claims.json.gz": {
+      "records": 28534,
+      "sha256": "e14ee3c7643fea15bceea458b0b0d9c7e7e3ab130592b6f7b7911b0d5c1ff972"
+    },
+    "etak-persons.json.gz": {
+      "records": 33,
+      "sha256": "0443205874b2d0f2e828887fe09a91c867e7c199cf07acecf4c20832ffab5e7d"
+    },
+    "evidence-items.json.gz": {
+      "records": 16985,
+      "sha256": "f39f06e12cbc4138c4990541b76be3ec3132bc8e21bbed932e97216931b9acd9"
+    },
+    "persons.json.gz": {
+      "records": 33,
+      "sha256": "0d87f05eb8162afce998bdc0c220aca9ee7d5be19047780adccf1af932c22cb3"
+    },
+    "verdicts.json.gz": {
+      "records": 3808,
+      "sha256": "1fe7b1e3855fd6779f5ebd98c1572ccf0cd3f3bff45dcf553672739646345080"
+    }
+  },
   "records": {
     "person": 33,
-    "document": 328,
-    "claim": 590,
-    "criteria": 590,
-    "evidence_item": 0,
-    "verdict": 590
+    "document": 2642,
+    "claim": 28534,
+    "criteria": 3812,
+    "evidence_item": 16985,
+    "verdict": 3808
+  },
+  "etak": {
+    "subjects": 33,
+    "claims": 28548,
+    "claims_by_type": {
+      "citation": 97,
+      "factual": 7391,
+      "guidance": 14,
+      "not_checkable": 18133,
+      "prediction": 2625,
+      "promise": 288
+    },
+    "claims_by_outcome": {
+      "false": 62,
+      "mixed": 244,
+      "mostly_false": 183,
+      "mostly_true": 1191,
+      "not_checkable": 18133,
+      "not_researched": 3665,
+      "not_yet_due": 498,
+      "research_failed": 12,
+      "self_record_only": 549,
+      "true": 973,
+      "unresolvable": 3038
+    },
+    "evidence_links": 17027,
+    "quote_verified_false": 375,
+    "judges_disagree": 1751,
+    "verdict_history_entries": 0
+  },
+  "mapped_with_loss": {
+    "citation_claims_as_not_checkable": 97
   },
   "not_mapped": {
-    "evidence_items": {
-      "count": 2423,
-      "reason": "EvidenceItem requires a verbatim quote, note, publisher and independence; Etak's export has only title, url and published date. Links are kept in etak-unmapped.json as research leads."
+    "claims": {
+      "count": 14,
+      "reason": "Only not_checkable claims may have an empty proposition; a checkable claim without one is left out rather than given a placeholder restatement.",
+      "items": [
+        {
+          "id": "c_11e0fea2ae84",
+          "claim_type": "factual",
+          "outcome": "unresolvable",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_27bcaa0cde88",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_3d66fa7cb12a",
+          "claim_type": "factual",
+          "outcome": "unresolvable",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_43be15600ae2",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_520567e805e4",
+          "claim_type": "factual",
+          "outcome": "mostly_true",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_522eba169aa5",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_5f5e7aaa79ba",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_67c5e310b0b4",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_716ef9035b08",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_955999454309",
+          "claim_type": "factual",
+          "outcome": "mixed",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_a511446a99b4",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_be50f96f1a6a",
+          "claim_type": "factual",
+          "outcome": "unresolvable",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_c30a2364d8ab",
+          "claim_type": "prediction",
+          "outcome": "unresolvable",
+          "reason": "empty proposition"
+        },
+        {
+          "id": "c_d623bc2f0fbf",
+          "claim_type": "factual",
+          "outcome": "not_researched",
+          "reason": "empty proposition"
+        }
+      ]
     },
-    "claims": []
+    "verdicts": {
+      "outcome_without_grade": {
+        "not_checkable": 18133,
+        "not_researched": 3657,
+        "research_failed": 12,
+        "self_record_only": 549
+      },
+      "no_resolution_criteria": {
+        "not_yet_due": 486,
+        "unresolvable": 1889
+      },
+      "reason": "A Verdict needs an opencred grade and the Criteria it was judged against; these claims keep Etak's outcome in etak-claims.json.gz and enter the pipeline as needing work."
+    },
+    "evidence_items": {
+      "count": 23,
+      "reason": "Quotes over 60 words (never truncated) and URLs that fail the HttpUrl format check (never rewritten) stay in etak-claims.json.gz under evidence_not_mapped.",
+      "items": [
+        "c_02f0c160fccb E5",
+        "c_080c462e5f8f E2",
+        "c_15bf678bb1ee E6",
+        "c_16ee9eb9ea94 E8",
+        "c_1739d11992fa E1",
+        "c_1c36828bb704 E1",
+        "c_2ed38c8cebad E2",
+        "c_6407436a81db E1",
+        "c_7100c15bff65 E2",
+        "c_7854c0b9b6df E3",
+        "c_847dbdf66bad E4",
+        "c_a69e57b729cd E2",
+        "c_a6e2e0f4389d E4",
+        "c_b363a3acf3df E5",
+        "c_bc6f2678b6f3 E1",
+        "c_d07f1de5625f E1",
+        "c_dc8d982ea8a7 E1",
+        "c_eca4dd37db28 E1",
+        "c_f1c70b81389d E5",
+        "c_f59b94f2b4e7 E1",
+        "c_f59b94f2b4e7 E5",
+        "c_f7e18149e8c6 E5",
+        "c_f7e18149e8c6 E6"
+      ]
+    }
   },
   "criteria_grades_not_stated": {
-    "true": 4,
-    "mostly_true": 29,
-    "mixed": 224,
-    "mostly_false": 29,
-    "false": 4
+    "true": 35,
+    "mostly_true": 96,
+    "mixed": 932,
+    "mostly_false": 140,
+    "false": 36
   },
-  "criteria_without_any_parsed_grade": 1,
-  "etak_quote_verified_false": 10,
-  "etak_judges_disagree": 101
+  "criteria_without_any_parsed_grade": 12,
+  "criteria_with_repeated_grade_labels": 1,
+  "site": {
+    "path": "web/src/data/subjects.json",
+    "subjects": 33,
+    "claims": 590,
+    "subjects_not_displayed": []
+  }
 }

@@ -267,7 +267,7 @@ export interface Claim {
   /** Date the statement was made with known precision, or null when unknown. */
   said_on: DateWithPrecision | null;
   claim_type: ClaimType;
-  /** Self-contained, neutral restatement of the claim preserving all qualifiers. */
+  /** Self-contained, neutral restatement of the claim preserving all qualifiers; may be empty only when claim_type is not_checkable. */
   proposition: string;
   /** Deadline or target date with precision for predictions, promises, and guidance; null if not applicable. */
   due_date: DateWithPrecision | null;
@@ -353,7 +353,7 @@ export interface EvidenceItem {
   published_at: DateWithPrecision | null;
   quote: EvidenceQuote;
   /** Neutral explanation of what the quote shows; must not introduce figures absent from the quote. */
-  note: string;
+  note?: string;
   independence: EvidenceIndependence;
   quote_check: QuoteCheckResult;
   figure_check?: FigureCheckResult;

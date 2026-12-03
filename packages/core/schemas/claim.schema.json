@@ -61,8 +61,7 @@
     },
     "proposition": {
       "type": "string",
-      "minLength": 1,
-      "description": "Self-contained, neutral restatement of the claim preserving all qualifiers."
+      "description": "Self-contained, neutral restatement of the claim preserving all qualifiers; may be empty only when claim_type is not_checkable."
     },
     "due_date": {
       "oneOf": [
@@ -113,6 +112,24 @@
     },
     "origin": {
       "$ref": "./common.schema.json#/$defs/OriginMarker"
+    }
+  },
+  "if": {
+    "properties": {
+      "claim_type": {
+        "const": "not_checkable"
+      }
+    },
+    "required": [
+      "claim_type"
+    ]
+  },
+  "else": {
+    "properties": {
+      "proposition": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   }
 }
