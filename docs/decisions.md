@@ -586,6 +586,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Alternatives rejected:** Fetching pages in the test; matching archived text by URL rather than hash (a changed page would be checked instead of the built copy); committing page text to the repository.
 - **Date:** 2026-12-03
 
+D
 ## Hosting moves from Vercel to Railway
 
 - **What:** `web/` runs on Railway as a long-lived `next start` server (`railway.json` at the repo root: Railpack with Bun, build `bun --filter @opencred/web build`, health check on `/`). Contribution API records live on a Railway volume through `FileSystemRecordStore`: `storeFromEnvironment` uses `OPENCRED_DATA_DIR`, else `RAILWAY_VOLUME_MOUNT_PATH`, and on Railway with neither it serves the seed and answers writes with 503, since the container disk is wiped on deploy. `/api/cron/process` is called by a second Railway service in cron mode (`railway.cron.json`, `web/scripts/run-cron.ts`) every hour over the private network with the same `CRON_SECRET`. `web/vercel.json` is removed. The public URL comes from `NEXT_PUBLIC_SITE_URL`, else the service's `RAILWAY_PUBLIC_DOMAIN`, set at build time in `next.config.ts`. `VercelBlobRecordStore` stays, used only while `BLOB_READ_WRITE_TOKEN` is set, so `web/scripts/copy-blob-records.ts` can copy existing records onto the volume; it and `@vercel/blob` can go once that copy is done.
@@ -627,4 +628,39 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **What:** The cron archiving entry above was written for Vercel's 300 s function limit and daily Hobby schedule. On Railway (#24) the route runs in a long-lived server, `web/scripts/run-cron.ts` calls it hourly and waits up to 10 minutes. The defaults stay as they are: no page starts after 220 s, the snapshot-link pass stops at 260 s, 30 snapshot requests a run. The `maxDuration` export on the route is left in place; it has no effect outside Vercel. At the measured 625 and then about 215 pages a run, the 2,642 pending Etak documents clear in about 11 hourly runs, roughly half a day.
 - **Why:** A short run stays well inside the cron client's 10-minute timeout, so runs never overlap and a run that stalls cannot hold the next one up. The rate is bound by `x.com`'s one page a second, not by the budget, so a longer budget would only make each run longer. The snapshot cap keeps one run's background capture queue (5 s apart, polled up to 2 minutes each) well inside the hour.
 - **Alternatives rejected:** Raising the budget towards the 10-minute timeout (no gain in total time, and a slow run would collide with the next); removing the snapshot cap now that background work is not cut off (the first run would queue 625 captures, about 52 minutes at 5 s spacing, into the next run).
+- **Date:** 2026-12-03
+
+## The CLI's identity, agent, model and harness (4.3)
+
+- **What:** `npx opencred run` (`packages/cli`, npm name `opencred`, not published) stores a self-declared handle in `~/.config/opencred/config.json` (mode 600), decided in one function, `resolveIdentity`, so GitHub sign-in replaces only that function. An optional auditor key is sent as `Authorization: Bearer`. The contributor must state the model (`--model`, `OPENCRED_MODEL` or a prompt); the CLI passes it to the agent as the agent's own `--model`, so the recorded model is the one that ran. The harness is `claude-code`, `codex`, `gemini-cli` or the custom agent's name, with the first line the agent prints for `--version`; a run stops if no version can be read.
+- **Why:** lesson 8. Passing the stated model to the agent turns "stated" into "used"; reading the version from the tool keeps it from being typed from memory.
+- **Alternatives rejected:** guessing the model from the agent's defaults or its output; storing the model in the config (it goes stale when the agent's default changes); a fixed `opencred-cli` harness name (hides which tool did the work).
+- **Date:** 2026-12-03
+
+## The CLI ships and hashes its own method files (4.3)
+
+- **What:** `bun run build` in `packages/cli` copies every method file (`readMethodFiles`) into `assets/method/` (not committed). The CLI reads step prompts from there and records the hash of those files as `method_version`. Agent output is checked locally with `validateContributionPayload`, added to `packages/core/src/validate.ts` (an existing module, so no method-version classification changes). Ids the task fixed (claim, criteria, person, document) are pinned onto the payload, and any correction is printed. Since the server now computes its own method version (#23) and refuses a contribution that declares another with 409, the CLI's shipped hash must equal the server's: built from the same commit it does, and an out-of-date CLI is told to update rather than left to guess.
+- **Why:** contributors need no checkout, and the recorded version is the hash of the prompts that actually produced the answer.
+- **Alternatives rejected:** fetching prompts from GitHub at run time (network-dependent, and the version would describe `main` rather than what ran); committing the copies (two sources of truth).
+- **Date:** 2026-12-03
+
+## Claim context endpoint, and listing work without an assignment (4.3)
+
+- **What:** new `GET /api/claims/[id]` (`web/src/lib/contributions/claim-context.ts`): the claim, person, source document, current criteria, every criteria version with its reviews, and the URLs in the evidence pool, never verdicts. The CLI lists work without `contributor`, and asks for `/api/work?contributor=<handle>` only when the contributor chooses to judge.
+- **Why:** the criteria, review, research and verdict prompts need fields `/api/work` and `/evidence` do not return (person, source URL, review notes). `/api/work` with a contributor creates an assignment, so browsing must not send one.
+- **Alternatives rejected:** extending `/api/work` items (heavy for a list); letting the CLI read the Etak seed itself.
+- **Open:** the source task has no list of the person's existing source URLs (no endpoint lists a person's documents), and the extraction task does not include opencred's archived text.
+- **Date:** 2026-12-03
+
+## Paste-one-line path: /run.txt (4.3)
+
+- **What:** new `web/src/app/run.txt/route.ts`, agent-readable: record contributor, model, harness and method version without guessing, pick work (judging only by assignment), build the task from the prompt and the API, submit, report the check results. It states the method version from `web/src/app/run.txt/method-version.json`, written by `bun packages/cli/scripts/write-method-version.ts` and checked by `bun test`. `join.txt` gets one appended section pointing at it; Noah's existing text is unchanged.
+- **Why:** an agent without a checkout cannot compute the method version, and the API does not report one.
+- **Alternatives rejected:** computing the version per request from files traced into the deployment (needs every method file listed by hand); adding it to `/api/work` (changes Noah's response shape); replacing join.txt's PR instructions.
+- **Date:** 2026-12-03
+
+## The CLI's default API URL (4.3)
+
+- **What:** `https://opencred.ai`, overridden by `--api`, `OPENCRED_API_URL` or `api_url` in the config.
+- **Why:** it is the domain the API responses, the extension and the site's metadata use. `web/src/lib/site.ts` falls back to `http://localhost:3000` only when `NEXT_PUBLIC_SITE_URL` is unset (it fell back to the Vercel domain before the move to Railway, #24).
 - **Date:** 2026-12-03
