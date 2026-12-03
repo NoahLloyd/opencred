@@ -452,6 +452,10 @@
         },
         "check_results": {
           "$ref": "#/$defs/ContributionCheckResults"
+        },
+        "contributor_role": {
+          "$ref": "./common.schema.json#/$defs/ContributorRole",
+          "description": "Absent means 'contributor'. 'auditor' contributions are spot-check re-runs: they are compared with the originals and never enter the evidence pool, judging panels or scores."
         }
       }
     },

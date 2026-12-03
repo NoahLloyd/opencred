@@ -9,3 +9,4 @@ export * from "./quote-check.js";
 export * from "./sampling.js";
 export * from "./publication.js";
 export * from "./contribution-checks.js";
+export * from "./spot-checks.js";

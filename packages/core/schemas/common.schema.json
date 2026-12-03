@@ -574,6 +574,14 @@
       "minLength": 1,
       "pattern": "^\\s*\\S+(?:\\s+\\S+){0,59}\\s*$",
       "description": "Verbatim quote copied from an evidence page, containing between 1 and 60 words."
+    },
+    "ContributorRole": {
+      "type": "string",
+      "enum": [
+        "contributor",
+        "auditor"
+      ],
+      "description": "Role of the account behind a contribution, set by opencred from the account and never by the contributor's agent. 'auditor' marks an external auditor (such as Etak Labs) whose contributions are spot-check re-runs."
     }
   }
 }
