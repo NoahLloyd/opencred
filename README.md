@@ -35,6 +35,15 @@ bun run dev:extension  # Chrome extension (WXT)
 bun run build          # Build both
 ```
 
+## Deployment
+
+The site runs on [Railway](https://railway.com) as two services built from this repo:
+
+- **web** (`railway.json`): builds `@opencred/web` with Bun and runs `next start`. Attach a volume (for example at `/data`); the contribution API keeps its records there. Without a volume the API serves the seed records and refuses writes.
+- **cron** (`railway.cron.json`): runs `web/scripts/run-cron.ts` every hour, which calls `/api/cron/process` on the web service.
+
+Variables: `CRON_SECRET` on both services; `CRON_TARGET_URL` on cron (the web service's private URL, `http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`); `NEXT_PUBLIC_SITE_URL` on web once a custom domain is set (it defaults to the Railway domain); optionally `INTERNET_ARCHIVE_ACCESS_KEY`, `INTERNET_ARCHIVE_SECRET_KEY` and `OPENCRED_AUDITOR_KEYS` on web. See the "Hosting moves from Vercel to Railway" entry in [docs/decisions.md](docs/decisions.md).
+
 ## License
 
 Code is MIT (see [LICENSE](LICENSE)). Data (claims, verdicts and evidence) is intended to be published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

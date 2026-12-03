@@ -441,11 +441,14 @@ describe("record stores and seed", () => {
     await expect(store.read("../escape.json")).rejects.toThrow("invalid record key");
   });
 
-  it("refuses writes with 503 on Vercel when no Blob token is set", async () => {
-    const context = { ...makeContext(), store: storeFromEnvironment({ VERCEL: "1" }) };
+  it("refuses writes with 503 on Railway when no volume is attached", async () => {
+    const context = { ...makeContext(), store: storeFromEnvironment({ RAILWAY_ENVIRONMENT: "production" }) };
     const response = await post(context, { ...META, ...extraction("alice", "single_submission", [PROMISE]) });
     expect(response.status).toBe(503);
-    expect(((await response.json()) as any).error).toContain("BLOB_READ_WRITE_TOKEN");
+    expect(((await response.json()) as any).error).toContain("Railway volume");
+    const onVolume = storeFromEnvironment({ RAILWAY_ENVIRONMENT: "production", RAILWAY_VOLUME_MOUNT_PATH: "/data" });
+    expect(onVolume).toBeInstanceOf(FileSystemRecordStore);
+    expect((onVolume as FileSystemRecordStore).root).toBe("/data");
     expect(storeFromEnvironment({ BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_x" }).constructor.name).toBe("VercelBlobRecordStore");
   });
 

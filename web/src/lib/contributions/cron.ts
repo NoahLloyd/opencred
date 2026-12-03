@@ -3,9 +3,10 @@ import type { ApiContext, ApiResult } from "./service";
 import { loadState } from "./state";
 
 /**
- * How one cron run spends its time. Vercel stops the function at maxDuration (300 s on the cron
- * route), so archiving stops starting new pages at archiveBudgetMs, leaving room for fetches already
- * running (each is capped at 30 s by the fetcher), for the snapshot-link pass and for the response.
+ * How one cron run spends its time. The Railway cron service (web/scripts/run-cron.ts) calls the
+ * route hourly and waits up to 10 minutes for the answer; archiving stops starting new pages at
+ * archiveBudgetMs, so a run ends well inside that, with room for fetches already running (each is
+ * capped at 30 s by the fetcher), for the snapshot-link pass and for the response, and runs never overlap.
  */
 export interface PendingWorkOptions {
   /** Most documents to archive in one run. */
@@ -17,9 +18,9 @@ export interface PendingWorkOptions {
   /** The snapshot-link pass stops after this many milliseconds from the start of the run. */
   totalBudgetMs: number;
   /**
-   * Wayback snapshot requests per run. Captures are spaced 5 s apart and run in the background, so
-   * only the first pages archived in a run can finish theirs before the function stops; later pages
-   * are archived with no snapshot requested.
+   * Wayback snapshot requests per run. Captures are spaced 5 s apart and run in the background after
+   * the response; capping them keeps one run's queue (30 x 5 s, plus polling) well inside the hour
+   * before the next run. Later pages are archived with no snapshot requested.
    */
   snapshotsPerRun: number;
   /** Lookups at once in the snapshot-link pass. */
