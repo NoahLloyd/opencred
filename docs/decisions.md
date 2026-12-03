@@ -375,3 +375,10 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** The dataset holds every claim with its verdict, evidence links and verdict changes, in numbered releases, while the site export holds only the 18 displayed claims per person. Releases make a re-sync a comparison against a known version.
 - **Alternatives rejected:** Keeping `subjects.json` as the source (incomplete); a one-time import (goes stale as Etak publishes); scraping Etak's report pages (fragile, and the dataset already has the full records).
 - **Date:** 2026-12-03
+
+## Known-outcome sets: published outcomes kept beside claims, not as verdicts
+
+- **What:** The known-outcome sets in `data/known-outcomes/` store each published outcome as a `known_outcome` object next to a core `Claim`, not as a `Verdict`. Graders' markings map to `VerdictGrade` by a stated rule per set, and every uncertain mapping is flagged as a judgement call. Three self-grades that contradict the public record are left out of both splits. A claim whose quote source is itself on the leak list has the quote alone as its context and no `origin.source_url`. 30% of each stratum is a seeded holdout kept privately outside the repository; only its size, composition, seed hash and canonical file hash are published.
+- **Why:** A `Verdict` needs criteria and evidence written by opencred, which a published outcome does not have. Scoring against a key believed to be wrong would penalise correct verdicts. A claim handed to agents must not carry its own answer. A public set that is tuned on repeatedly overfits.
+- **Alternatives rejected:** Faking criteria to fit outcomes into `Verdict`; overriding a grader's self-grade with our own reading; keeping the 100-word context for claims quoted from grading pages; publishing the holdout encrypted in this repository.
+- **Date:** 2026-12-03
