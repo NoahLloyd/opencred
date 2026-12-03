@@ -246,6 +246,9 @@ describe("rangeConfidence", () => {
     expect(scored(scoreRange(claims({ true: 30, mostly_true: 15, mixed: 5 }))).confidence).toBe("low");
     expect(scored(scoreRange(claims({ true: 30, mostly_true: 15, mixed: 5 }, PANEL))).confidence).toBe("medium");
     expect(scored(scoreRange(claims({ true: 30, mostly_true: 15, mixed: 5 }, WELL_CHECKED))).confidence).toBe("high");
+    // The record-size tier ignores how well checked the claims are.
+    expect(scored(scoreRange(claims({ true: 30, mostly_true: 15, mixed: 5 }))).record_confidence).toBe("high");
+    expect(scored(scoreRange(claims({ true: 30, mostly_true: 15, mixed: 5 }, WELL_CHECKED))).record_confidence).toBe("high");
   });
 });
 

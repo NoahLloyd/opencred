@@ -172,7 +172,7 @@ function merge(base: Subject | null, live: LivePerson, imported: readonly Checke
   for (const key of ["factual", "prediction", "promise", "guidance"] as const) {
     const range = ranges.by_type[key];
     if (range.status !== "scored") continue;
-    subScores[key] = { score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.confidence };
+    subScores[key] = { score: range.midpoint, interval_80: range.range, n_resolved: range.inputs.n_resolved, confidence: range.record_confidence };
     scoreRangesOut[key] = siteRange(range);
   }
   const { person } = live;
@@ -194,7 +194,7 @@ function merge(base: Subject | null, live: LivePerson, imported: readonly Checke
     generated_at: at,
     score: scoreRangesOut.overall.midpoint,
     interval_80: scoreRangesOut.overall.range,
-    confidence: scoreRangesOut.overall.confidence,
+    confidence: overall.status === "scored" ? overall.record_confidence : "low",
     insufficient_record: overall.status !== "scored",
     n_resolved: overall.inputs.n_resolved,
     n_total_claims: (base?.n_total_claims ?? 0) + live.claims.length,
