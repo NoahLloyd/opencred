@@ -107,35 +107,31 @@ describe("claim check weight", () => {
 });
 
 describe("scoreRange", () => {
-  it("is the Beta(2 + sum of w x, 2 + sum of w (1 - x)) posterior mean and 80% interval", () => {
+  it("takes the midpoint from the full record and the range width from the check weights", () => {
     const pool = [...claims({ true: 4, mostly_false: 2 }), ...claims({ mixed: 1, false: 1 }, PANEL), ...claims({ mostly_true: 2 }, WELL_CHECKED)];
-    let a = 2;
-    let b = 2;
+    let sum = 0;
+    let weighted = 0;
     for (const c of pool) {
-      const w = claimCheckWeight(c);
-      const x = SCORE_VALUE_BY_VERDICT[c.grade as GradedVerdict];
-      a += w * x;
-      b += w * (1 - x);
+      sum += SCORE_VALUE_BY_VERDICT[c.grade as GradedVerdict];
+      weighted += claimCheckWeight(c);
     }
+    const mean = (2 + sum) / (4 + pool.length);
     const range = scored(scoreRange(pool));
-    expect(range.midpoint).toBeCloseTo((100 * a) / (a + b), 12);
-    const [low, high] = betaInterval80(a, b);
+    expect(range.midpoint).toBeCloseTo(100 * mean, 12);
+    const [low, high] = betaInterval80(mean * (4 + weighted), (1 - mean) * (4 + weighted));
     expect(range.range[0]).toBeCloseTo(low, 9);
     expect(range.range[1]).toBeCloseTo(high, 9);
   });
 
-  it("lets a single-verdict claim nudge the midpoint only slightly", () => {
-    // From the prior alone: one true single-verdict claim moves 50 to 51.2, where a well-checked one moves it to 58.3.
-    const nudge = scoreRange([...claims({ mixed: 4 }, SINGLE), claim("true")]);
-    expect(scored(nudge).midpoint).toBeCloseTo((100 * (2 + 0.2 + 0.1)) / 4.5, 12);
-    // On an established record, one single-verdict false claim moves the midpoint by under half a point.
-    const record = claims({ true: 15, mostly_true: 10 }, WELL_CHECKED);
-    const before = scored(scoreRange(record)).midpoint;
-    const after = scored(scoreRange([...record, claim("false")])).midpoint;
-    expect(before - after).toBeGreaterThan(0);
-    expect(before - after).toBeLessThan(0.5);
-    const afterChecked = scored(scoreRange([...record, claim("false", WELL_CHECKED)])).midpoint;
-    expect(before - afterChecked).toBeGreaterThan(5 * (before - after));
+  it("gives the same midpoint however well checked the claims are, with a wider range when lightly checked", () => {
+    const mix = { true: 15, mostly_true: 10, false: 3 };
+    const single = scored(scoreRange(claims(mix)));
+    const checked = scored(scoreRange(claims(mix, WELL_CHECKED)));
+    expect(single.midpoint).toBeCloseTo(checked.midpoint, 12);
+    expect(single.midpoint).toBeCloseTo((100 * (2 + 15 + 7.5)) / 32, 12);
+    expect(width(single)).toBeGreaterThan(1.5 * width(checked));
+    expect(single.range[0]).toBeLessThan(single.midpoint);
+    expect(single.range[1]).toBeGreaterThan(single.midpoint);
   });
 
   it("keeps a record of single-verdict claims wide and low confidence however many there are", () => {

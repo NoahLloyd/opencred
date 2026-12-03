@@ -752,3 +752,11 @@ D
 - **Why:** Alex asked for the links to show somewhere on the site (3 Dec 2026), following the decision that the archive link is an optional extra. A missing link is not labelled and counts against nothing.
 - **Limits:** Evidence items do not show archive links yet.
 - **Date:** 2026-12-03
+
+## The midpoint comes from the full record; how well checked the claims are sets only the range
+
+- **What:** In `scoreRange`, the midpoint is now the posterior mean with every resolved claim at full weight, `m = (2 + Σ x) / (4 + n)` times 100, which is the `scoring.ts` score. The check weights no longer move the midpoint. They set the width: the range is the 10th and 90th percentiles of Beta(m·s, (1 − m)·s) with `s = 4 + Σ w`, so it is wide while claims rest on single verdicts and narrows as they gain verdicts, model families and passed spot checks. With every weight at 1 the range is the `scoring.ts` interval. Weights, confidence levels, inputs and the five-claim floor are unchanged. This replaces the weighted midpoint in "Scores shown as a range with a midpoint and confidence level".
+- **Why:** Alex chose this on 3 Dec 2026. Weighting the midpoint pulled every score towards 50, because each imported claim has one verdict and counted 0.1: the site's midpoints fell by about nine points and sat between 56 and 75, which read as a downgrade of everyone although no record had changed. The uncertainty belongs in the range.
+- **Limits:** A person with a few single-verdict claims gets a midpoint that reflects them fully, tempered only by a wide range.
+- **Alternatives rejected:** Raising the single-verdict weight (still compresses scores, and narrows ranges that should stay wide); keeping the weighted midpoint.
+- **Date:** 2026-12-03
