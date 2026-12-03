@@ -138,13 +138,66 @@ export function HomeShell({
   const [connectOpen, setConnectOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<"all" | SubjectGroup>("all");
 
-  // Default selected person in timeline: Elon Musk (matching r6-fixed X view)
-  const [selectedSlug, setSelectedSlug] = useState<string>(
-    featuredPeople.find((p) => p.slug === "elon-musk")?.slug ??
-      featuredPeople[0]?.slug ??
-      ""
-  );
+  // None expanded by default; opens on hover over left people list or score icon
+  const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [platform, setPlatform] = useState<TimelinePlatform>("x");
+  const closeTimerRef = useRef<number | null>(null);
+
+  function clearCloseTimer() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }
+
+  function openPreview(slug: string) {
+    clearCloseTimer();
+    setActiveSlug(slug);
+  }
+
+  function scheduleClosePreview(slug?: string) {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      setActiveSlug((prev) => (!slug || prev === slug ? null : prev));
+    }, 80);
+  }
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimer();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activeSlug) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        clearCloseTimer();
+        setActiveSlug(null);
+      }
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("[data-timeline-popover-control]")
+      ) {
+        return;
+      }
+      clearCloseTimer();
+      setActiveSlug(null);
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [activeSlug]);
 
   // Measure GitHub link width so compact Search pill sits at an exact 16px gap
   useEffect(() => {
@@ -179,6 +232,10 @@ export function HomeShell({
         const rawProgress = clamp01((y - trackTop) / MORPH_RUNWAY_PX);
         setMorphProgress(rawProgress);
         setIsDocked(rawProgress >= 0.45);
+        if (rawProgress < 0.5) {
+          clearCloseTimer();
+          setActiveSlug((prev) => (prev === null ? prev : null));
+        }
         return;
       }
 
@@ -272,11 +329,11 @@ export function HomeShell({
       router.push(`/${slug}`);
       return;
     }
-    if (selectedSlug === slug) {
+    if (activeSlug === slug) {
       router.push(`/${slug}`);
       return;
     }
-    setSelectedSlug(slug);
+    openPreview(slug);
   }
 
   return (
@@ -546,7 +603,8 @@ export function HomeShell({
                     const chevronW = lerp(0, 12, pillWT);
                     const chevronGap = lerp(0, 8, pillWT);
 
-                    const isSelected = person.slug === selectedSlug;
+                    const isSelected =
+                      inTimelineMode && person.slug === activeSlug;
                     const rounded = Math.round(person.score);
 
                     // Smoothly blend hero uniform white pill -> timeline active/rest switcher pill
@@ -575,9 +633,30 @@ export function HomeShell({
                       <button
                         key={person.slug}
                         type="button"
+                        data-timeline-popover-control=""
                         onClick={() => handleMorphPillClick(person.slug)}
-                        onMouseEnter={() => {
-                          if (inTimelineMode) setSelectedSlug(person.slug);
+                        onPointerEnter={(event) => {
+                          if (inTimelineMode && event.pointerType !== "touch") {
+                            openPreview(person.slug);
+                          }
+                        }}
+                        onPointerLeave={(event) => {
+                          if (inTimelineMode && event.pointerType !== "touch") {
+                            scheduleClosePreview(person.slug);
+                          }
+                        }}
+                        onFocus={(event) => {
+                          if (
+                            inTimelineMode &&
+                            event.currentTarget.matches(":focus-visible")
+                          ) {
+                            openPreview(person.slug);
+                          }
+                        }}
+                        onBlur={() => {
+                          if (inTimelineMode) {
+                            scheduleClosePreview(person.slug);
+                          }
                         }}
                         aria-pressed={inTimelineMode ? isSelected : undefined}
                         className="group absolute left-0 top-0 flex cursor-pointer items-center rounded-full border text-left transition-[box-shadow,filter] duration-150 hover:brightness-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
@@ -779,8 +858,9 @@ export function HomeShell({
                 >
                   <TimelineFeed
                     people={featuredPeople}
-                    selectedSlug={selectedSlug}
-                    onSelectSlug={setSelectedSlug}
+                    activeSlug={inTimelineMode ? activeSlug : null}
+                    onActivateSlug={openPreview}
+                    onDeactivateSlug={scheduleClosePreview}
                     platform={platform}
                     onSelectPlatform={setPlatform}
                   />
@@ -982,13 +1062,37 @@ export function HomeShell({
                 </h2>
                 <div className="mt-5 flex max-w-[396px] flex-col gap-[8px]">
                   {featuredPeople.slice(0, 4).map((person) => {
-                    const isSelected = person.slug === selectedSlug;
+                    const isSelected = person.slug === activeSlug;
                     const rounded = Math.round(person.score);
                     return (
                       <button
                         key={person.slug}
                         type="button"
-                        onClick={() => setSelectedSlug(person.slug)}
+                        data-timeline-popover-control=""
+                        onPointerEnter={(event) => {
+                          if (event.pointerType !== "touch") {
+                            openPreview(person.slug);
+                          }
+                        }}
+                        onPointerLeave={(event) => {
+                          if (event.pointerType !== "touch") {
+                            scheduleClosePreview(person.slug);
+                          }
+                        }}
+                        onFocus={(event) => {
+                          if (event.currentTarget.matches(":focus-visible")) {
+                            openPreview(person.slug);
+                          }
+                        }}
+                        onBlur={() => scheduleClosePreview(person.slug)}
+                        onClick={() => {
+                          if (activeSlug === person.slug) {
+                            router.push(`/${person.slug}`);
+                          } else {
+                            openPreview(person.slug);
+                          }
+                        }}
+                        aria-pressed={isSelected}
                         className={`flex h-[46px] w-full cursor-pointer items-center justify-between rounded-full border px-[14px] text-left transition-all ${
                           isSelected
                             ? "border-[#DCDCDC] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)]"
@@ -1042,8 +1146,9 @@ export function HomeShell({
               <div className="max-w-[584px]">
                 <TimelineFeed
                   people={featuredPeople}
-                  selectedSlug={selectedSlug}
-                  onSelectSlug={setSelectedSlug}
+                  activeSlug={activeSlug}
+                  onActivateSlug={openPreview}
+                  onDeactivateSlug={scheduleClosePreview}
                   platform={platform}
                   onSelectPlatform={setPlatform}
                 />
