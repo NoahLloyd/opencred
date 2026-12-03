@@ -180,6 +180,9 @@ export type CheckStatus = "passed" | "failed" | "skipped";
 /** Verbatim quote copied from an evidence page, containing between 1 and 60 words. */
 export type EvidenceQuote = string;
 
+/** Role of the account behind a contribution, set by opencred from the account and never by the contributor's agent. 'auditor' marks an external auditor (such as Etak Labs) whose contributions are spot-check re-runs. */
+export type ContributorRole = "contributor" | "auditor";
+
 /** Public profile handles and reference URLs for a tracked person or organisation. */
 export interface PublicLinks {
   /** X (Twitter) handle without leading '@'. */
@@ -495,6 +498,8 @@ export interface ContributionBase {
   method_version: MethodVersion;
   submitted_at: IsoDateTime;
   check_results: ContributionCheckResults;
+  /** Absent means 'contributor'. 'auditor' contributions are spot-check re-runs: they are compared with the originals and never enter the evidence pool, judging panels or scores. */
+  contributor_role?: ContributorRole;
 }
 
 export type SourceContribution = ContributionBase & {

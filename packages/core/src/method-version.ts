@@ -46,6 +46,7 @@ export const NON_METHOD_CORE_MODULES: readonly string[] = [
   "packages/core/src/method-version-node.ts",
   "packages/core/src/schemas.ts",
   "packages/core/src/validate.ts",
+  "packages/core/src/spot-checks.ts",
 ] as const;
 
 const RULE_MODULE_SET: ReadonlySet<string> = new Set(METHOD_RULE_MODULES);
