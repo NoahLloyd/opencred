@@ -183,7 +183,8 @@ export function AgentClusterIcons({ className = "" }: { className?: string }) {
   );
 }
 
-export type AgentBrand = "claude" | "codex" | "gemini";
+/** "other" is any model family the icons do not name, or none declared. */
+export type AgentBrand = "claude" | "codex" | "gemini" | "other";
 
 export function AgentMonoIcon({
   brand,
@@ -192,6 +193,20 @@ export function AgentMonoIcon({
   brand: AgentBrand;
   size?: number;
 }) {
+  if (brand === "other") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <circle cx="12" cy="12" r="7" stroke="#8A8A8A" strokeWidth="2.5" />
+      </svg>
+    );
+  }
   if (brand === "claude") {
     return (
       <svg

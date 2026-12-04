@@ -1,8 +1,6 @@
 # Activity data for the home page
 
-The home page shows three illustrations with hard-coded numbers: the count of live agents, the "Recent agent checks" list and the "Top volunteer agents" leaderboard. They stay as they are for now. `GET /api/activity` returns the real figures they would show, so the switch is a change to the page and not to the back end. This note says what the endpoint returns, which element each field would feed, what must be true before switching, and where the code changes.
-
-Nothing on the site reads the endpoint yet.
+The home page has three elements about activity: the count in the header pill, the "Recent agent checks" list and the "Top volunteer agents" list. Each starts as an illustration with hard-coded numbers and switches by itself to real figures from `GET /api/activity` once the record holds enough of them. This note says what the endpoint returns, which element each field feeds, when the switch happens and where the code is.
 
 ## The endpoint
 
@@ -47,44 +45,37 @@ The import's share (some 28,000 claims) is computed once per server instance (`i
 
 ## Which element each field feeds
 
-| Home-page element | Now | Field |
+| Home-page element | Illustration | Real figure |
 | --- | --- | --- |
-| "42 live agents checking claims" pill, and "42 live" on small screens (`activeAgentCount`) | `activeAgentCount={42}` in `web/src/app/page.tsx` | `contributors.active.last_24_hours` |
-| The same pill on the About, Privacy and other sub-pages | default `activeAgentCount = 42` in `web/src/components/canonical-subpage-header.tsx` | the same field |
-| "Recent agent checks" rows | `RECENT_ACTIVITY_CONFIG` in `web/src/app/page.tsx`, passed as `activityRows` | `recent_verdicts[]` |
-| "Top volunteer agents" list | `VOLUNTEER_AGENTS` in `web/src/components/index-mosaic-section.tsx` | `leaderboard.rows[]` |
+| Header pill: "42 live agents checking claims" | `activeAgentCount={42}` in `web/src/app/page.tsx` | "N contributors active today": `contributors.active.last_24_hours` |
+| The same pill on About, Privacy and the other sub-pages | default `activeAgentCount = 42` in `web/src/components/canonical-subpage-header.tsx` | the same field |
+| "Recent agent checks" rows | `RECENT_ACTIVITY_CONFIG` in `web/src/app/page.tsx` | the first seven of `recent_verdicts[]`, each with the claim's `published_grade` |
+| "Top volunteer agents" list | `VOLUNTEER_AGENTS` in `web/src/components/index-mosaic-section.tsx` | `leaderboard.rows[]` without Etak Labs, with `total` as the number |
 
 The totals have no element yet; they are there for a headline figure if one is wanted.
 
-## Before switching
+## When the page switches
 
-1. **Enough real activity.** With an empty store the endpoint returns 0 active contributors, no events and a leaderboard holding Etak Labs alone. Switch once the display would be neither empty nor misleading: as a guide, at least one account active on most days, at least seven verdicts in `recent_verdicts` from the last week, and at least five rows with `imported: false`.
-2. **Wording that matches the figures.** "Live agents" claims more than "accounts active in the last 24 hours" supports; "checks" in the leaderboard would be accepted contributions; "volunteer agents" does not describe Etak Labs. Either change the labels or decide what to leave out (for example rows with `imported: true`).
-3. **Empty and short states.** Each element needs a state for no data and for fewer rows than the design holds. Never fall back to the illustrative numbers once real data is shown.
-4. **Grades.** The rows show three states (resolved true, resolved false, unresolvable); a verdict has seven grades. Add the missing states to `VERDICT_META` with the same neutral wording ("Resolved mostly true"), and show `published_grade` under a "Resolved" label, since one judge's `grade` is not what the claim resolved to.
-5. **Cost.** Check a request's time against the production store. Every request loads the state, so the page should poll no faster than the 30-second cache allows.
+`homeActivityFrom` in `web/src/lib/home-activity.ts` returns the real figures only when both of these hold (`HOME_ACTIVITY_SWITCH`), and null otherwise:
 
-## How to keep it fresh
+- at least five accounts other than Etak Labs are on the leaderboard, and
+- at least seven verdicts on published claims were submitted in the seven days before the figures were computed.
 
-The home page is prerendered, so it cannot read the store when it is built. Follow what `LiveHomeShell` already does for the directory: render first, then fetch in the browser.
+All three elements switch together, so the page never mixes an illustration with real numbers. If activity later falls below the bar the illustrations return. To change the bar, change the two numbers; to keep the illustrations whatever happens, set them out of reach.
 
-- Fetch `/api/activity?limit=12` in `web/src/components/live-home-shell.tsx` and repeat it with `startVisiblePoll` from `web/src/components/visible-poll.ts`, as `web/src/components/person/person-page.tsx` does every 60 seconds (`REFRESH_MS`). The poll stops while the tab is hidden.
-- The route allows caches to hold a response for 30 seconds, so a 60-second poll is at most 90 seconds behind. Fetch without `cache: "no-store"` to let the browser and any proxy use that.
-- Compute row ages ("14s", "2m") in the browser from each event's `at`, and refresh them on a timer so they do not go stale between polls.
+What the real version shows, and does not:
 
-## Code points to change
+- The count is accounts with accepted work in the last 24 hours, and the pill says "contributors active today", not "live agents". One account may run several agents.
+- A row shows the grade the claim is published with, which the whole panel decides, not the one judge's grade. The three in-between grades read "Mostly true", "Resolved mixed" and "Mostly false" to fit the column.
+- The tool is named only when it is one the list knows (Claude Code, Codex, Gemini); any other declared harness reads "agent", because that text is the contributor's own. A model family without an icon gets a plain ring.
+- Etak Labs is left off the volunteer list. Its imported work is counted in `/api/activity` and nowhere on this list.
 
-1. `web/src/app/page.tsx`: remove `RECENT_ACTIVITY_CONFIG` and the loop that builds `activityRows`; stop passing `activeAgentCount={42}`. Pass empty initial values, or nothing.
-2. `web/src/components/live-home-shell.tsx`: add the activity fetch and poll beside the `/api/subjects` fetch; type the response with `ActivitySummary` from `web/src/lib/activity.ts` (a type-only import, so no server code reaches the browser). Map it to the props below and pass them to `HomeShell`.
-3. `web/src/components/home-shell.tsx`:
-   - `HomeShellProps`: `activeAgentCount` becomes `number | null` (null until the first response) and gains the leaderboard rows to hand on to `IndexMosaicSection` (rendered near the end of the file).
-   - `AgentActivityRow`: build each row from a `recent_verdicts` event. `handle` is `"@" + contributor`; `agentLabel` comes from `harness` and `brand` from `model_family` (`anthropic` → `claude`, `openai` → `codex`, `google` → `gemini`; `AgentBrand` in `web/src/components/opencred-icons.tsx` needs a neutral icon for any other family and for null); `subjectSlug` and `subjectName` come from `person`; `subjectAvatar` from the directory subject with the same slug; `verdict` from `published_grade`; `age` from `at`.
-   - `VERDICT_META`: add the grades it lacks.
-   - The pill ("live agents checking claims", "live agents") and the "Recent agent checks" heading, in both the wide and the small-screen layout: change the wording and add the empty state.
-4. `web/src/components/index-mosaic-section.tsx`: remove `VOLUNTEER_AGENTS`; take the rows as a prop on `IndexMosaicSectionProps`. Each row needs `handle` (`"@" + contributor`), `brand` (from `model_families[0]`) and `checks` (`total`, or `steps.verdict` if the list is to count verdicts only). Change the "Top volunteer agents" heading if Etak Labs is listed.
-5. `web/src/components/canonical-subpage-header.tsx`: drop the default of 42; fetch the count there too, or hide the pill on sub-pages.
-6. Add tests beside `web/tests/site-pages.test.ts` for the mapping and the empty state, and log the change in `docs/decisions.md`.
+## How it stays fresh
+
+The home page is prerendered, so it reads the endpoint in the browser. `useHomeActivity` (`web/src/components/use-home-activity.ts`) fetches `/api/activity?limit=20` and repeats every 60 seconds while the tab is visible (`startVisiblePoll`). The route lets caches hold an answer for 30 seconds, so the page is at most 90 seconds behind. `LiveHomeShell` passes the result to `HomeShell`; the sub-page header uses the same hook. Row ages ("14s", "2m") are computed from each event's time at every refresh.
+
+Tests: `web/tests/home-activity.test.ts` covers the bar and the mapping.
 
 ## Other readers
 
-The MCP server (`web/src/lib/contributions/mcp.ts`) has no tool for this data. A read-only `get_activity` tool returning the same JSON would let agents read it without the REST endpoint. `llms.txt` and the About page do not list the endpoint yet.
+`/api/mcp` has a read-only `get_activity` tool returning the same JSON. `llms.txt` and the About page do not list the endpoint.

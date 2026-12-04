@@ -25,6 +25,7 @@ import {
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
 import { CanonicalFooter } from "@/components/canonical-footer";
 import { IndexMosaicSection } from "@/components/index-mosaic-section";
+import type { HomeVerdict } from "@/lib/home-activity";
 import {
   TimelineFeed,
   type TimelinePerson,
@@ -39,8 +40,14 @@ export interface AgentActivityRow {
   subjectSlug: string;
   subjectName: string;
   subjectAvatar: string | null;
-  verdict: "true" | "false" | "unresolvable";
+  verdict: HomeVerdict;
   age: string;
+}
+
+export interface VolunteerAgentRow {
+  handle: string;
+  brand: AgentBrand;
+  checks: number;
 }
 
 export interface DirectorySubject extends SearchableSubject {
@@ -57,12 +64,35 @@ interface HomeShellProps {
   activityRows: AgentActivityRow[];
   subjects: DirectorySubject[];
   activeAgentCount: number;
+  /**
+   * True once the count, the rows and the volunteer list come from GET /api/activity
+   * (lib/home-activity.ts). The count is then accounts with accepted work in the last 24 hours, and
+   * the wording says so.
+   */
+  activityIsReal?: boolean;
+  /** The "Top volunteer agents" rows; the section keeps its illustration without them. */
+  volunteerAgents?: VolunteerAgentRow[];
 }
 
 const VERDICT_META = {
   true: {
     label: "Resolved true",
     dot: "#18794E",
+    text: "#4A4A4A",
+  },
+  mostly_true: {
+    label: "Mostly true",
+    dot: "#18794E",
+    text: "#4A4A4A",
+  },
+  mixed: {
+    label: "Resolved mixed",
+    dot: "#8A8A8A",
+    text: "#4A4A4A",
+  },
+  mostly_false: {
+    label: "Mostly false",
+    dot: "#B45309",
     text: "#4A4A4A",
   },
   false: {
@@ -116,6 +146,8 @@ export function HomeShell({
   activityRows,
   subjects,
   activeAgentCount,
+  activityIsReal = false,
+  volunteerAgents,
 }: HomeShellProps) {
   const router = useRouter();
   const stageTrackRef = useRef<HTMLDivElement>(null);
@@ -321,9 +353,13 @@ export function HomeShell({
                   <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
                     <span className="tabular-nums">{activeAgentCount}</span>{" "}
                     <span className="hidden lg:inline">
-                      live agents checking claims
+                      {activityIsReal
+                        ? "contributors active today"
+                        : "live agents checking claims"}
                     </span>
-                    <span className="lg:hidden">live agents</span>
+                    <span className="lg:hidden">
+                      {activityIsReal ? "active today" : "live agents"}
+                    </span>
                   </span>
                 </span>
 
@@ -892,7 +928,7 @@ export function HomeShell({
                         }}
                       />
                       <span className="tabular-nums md:hidden">
-                        {activeAgentCount} live
+                        {activeAgentCount} {activityIsReal ? "active" : "live"}
                       </span>
                       <span className="hidden md:inline">Live</span>
                     </span>
@@ -1004,6 +1040,7 @@ export function HomeShell({
           <IndexMosaicSection
             subjects={subjects}
             onOpenSearch={() => setSearchOpen(true)}
+            volunteerAgents={volunteerAgents}
           />
         </div>
       </main>

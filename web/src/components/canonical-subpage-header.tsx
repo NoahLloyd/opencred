@@ -14,6 +14,7 @@ import {
   type SearchableSubject,
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
+import { useHomeActivity } from "@/components/use-home-activity";
 
 interface CanonicalSubpageHeaderProps {
   subjects: SearchableSubject[];
@@ -26,6 +27,8 @@ export function CanonicalSubpageHeader({
 }: CanonicalSubpageHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  // The same switch as the home page: the illustration until GET /api/activity has enough to show.
+  const { activity } = useHomeActivity();
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -75,9 +78,13 @@ export function CanonicalSubpageHeader({
                 }}
               />
               <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                <span className="tabular-nums">{activeAgentCount}</span>{" "}
-                <span className="hidden lg:inline">agents checking claims</span>
-                <span className="lg:hidden">agents</span>
+                <span className="tabular-nums">
+                  {activity ? activity.activeCount : activeAgentCount}
+                </span>{" "}
+                <span className="hidden lg:inline">
+                  {activity ? "contributors active today" : "agents checking claims"}
+                </span>
+                <span className="lg:hidden">{activity ? "active" : "agents"}</span>
               </span>
             </span>
 
