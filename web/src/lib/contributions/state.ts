@@ -3,8 +3,10 @@ import {
   criteriaReviewerSlotFor,
   criteriaSlotDecisions,
   decidePublication,
+  documentExtractionProgress,
   isCriteriaAcceptedAt,
   isSpotCheckAuditor,
+  verifiedExtractionQuotes,
   type Claim,
   type ClaimProvenance,
   type ClaimStep,
@@ -22,8 +24,10 @@ import {
 } from "@opencred/core";
 import type { QuoteCheckTarget } from "@opencred/verifier";
 import { accountKeyOf, type ContributorIdentity } from "./auth";
+import { RecordCache, type CachedPrefix } from "./record-cache";
+import { isPlainObject, readJsonRecords, recordWithId, type RecordShape } from "./records";
 import { IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL, type SeedRecords } from "./seed";
-import type { RecordStore } from "./store";
+import { isCacheableStore, processShared, type CacheableRecordStore, type RecordStore } from "./store";
 
 /** A contribution as stored: the core record, how its contributor was identified, and which archived text each quote was checked against. */
 export interface StoredContribution {
@@ -188,28 +192,101 @@ export function isCriteriaTurnedBack(criteria: Criteria, at: string): boolean {
   return criteria.reviews.some((review) => review.decision !== "accept") && !isCriteriaAcceptedAt(criteria, at);
 }
 
-async function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
-  const keys = (await store.list(prefix)).filter((key) => key.endsWith(".json"));
-  const bodies = await Promise.all(keys.map((key) => store.read(key)));
-  return bodies.filter((body): body is string => body !== null).map((body) => JSON.parse(body) as T);
-}
-
 function byId<T extends { id: string }>(records: Iterable<T>): Map<string, T> {
   return new Map([...records].map((record) => [record.id, record]));
 }
 
-export async function loadState(store: RecordStore, seed: SeedRecords): Promise<ApiState> {
-  const [persons, documents, claims, evidence, contributions] = await Promise.all([
-    readAll<Person>(store, "persons/"),
-    readAll<Document>(store, "documents/"),
-    readAll<Claim>(store, "claims/"),
-    readAll<EvidenceItem>(store, "evidence/"),
-    readAll<StoredContribution>(store, "contributions/"),
-  ]);
-  contributions.sort((a, b) => {
-    const time = Date.parse(a.contribution.submitted_at) - Date.parse(b.contribution.submitted_at);
-    return time !== 0 ? time : a.contribution.id < b.contribution.id ? -1 : 1;
-  });
+/** The stored records the state is assembled from, each list in key order. */
+export interface StoredRecords {
+  persons: readonly Person[];
+  documents: readonly Document[];
+  claims: readonly Claim[];
+  evidence: readonly EvidenceItem[];
+  contributions: readonly StoredContribution[];
+}
+
+/** A stored contribution with the fields the state reads: enough to sort it and to tell what it is. */
+const STORED_CONTRIBUTION: RecordShape<StoredContribution> = {
+  what: "stored contribution",
+  accepts: (value): value is StoredContribution => {
+    if (!isPlainObject(value) || !isPlainObject(value.contribution)) return false;
+    const c = value.contribution;
+    return (
+      typeof c.id === "string" &&
+      typeof c.kind === "string" &&
+      typeof c.contributor === "string" &&
+      typeof c.submitted_at === "string" &&
+      !Number.isNaN(Date.parse(c.submitted_at)) &&
+      isPlainObject(c.check_results) &&
+      isPlainObject(c.payload)
+    );
+  },
+};
+
+const PERSON = recordWithId<Person>("person record");
+const DOCUMENT = recordWithId<Document>("document record");
+const CLAIM = recordWithId<Claim>("claim record");
+const EVIDENCE = recordWithId<EvidenceItem>("evidence item record");
+
+/**
+ * The prefixes the state is read from. Documents are replaced as they are archived and extracted;
+ * people are created once today, and are watched for replacement all the same because there are
+ * few of them. Claims, evidence items and contributions are created once and never replaced.
+ */
+const STATE_PREFIXES: readonly CachedPrefix[] = [
+  { prefix: "persons/", shape: PERSON, replaceable: true },
+  { prefix: "documents/", shape: DOCUMENT, replaceable: true },
+  { prefix: "claims/", shape: CLAIM, replaceable: false },
+  { prefix: "evidence/", shape: EVIDENCE, replaceable: false },
+  { prefix: "contributions/", shape: STORED_CONTRIBUTION, replaceable: false },
+];
+
+/** Accepted extraction contributions as the completeness rule reads them, by document id, oldest first. */
+export function extractionEntriesByDocument(contributions: readonly StoredContribution[]): Map<string, DocumentExtractionEntry[]> {
+  const byDocument = new Map<string, DocumentExtractionEntry[]>();
+  for (const stored of contributions) {
+    const c = stored.contribution;
+    if (!entersRecord(stored) || c.kind !== "extraction") continue;
+    const list = byDocument.get(c.payload.document_id) ?? [];
+    list.push({ contributor: c.contributor, intake_kind: c.payload.intake_kind, verified_quotes: verifiedExtractionQuotes(c) });
+    byDocument.set(c.payload.document_id, list);
+  }
+  return byDocument;
+}
+
+/**
+ * A document's extractions: Etak Labs' imported one first, when the document came with imported
+ * claims, then the contributed ones.
+ */
+export function documentExtractions(imported: ImportedWork, contributed: ReadonlyMap<string, DocumentExtractionEntry[]>, documentId: string): DocumentExtractionEntry[] {
+  const fromImport = imported.extractions.get(documentId);
+  const own = contributed.get(documentId) ?? [];
+  return fromImport ? [fromImport, ...own] : own;
+}
+
+/**
+ * A stored document with extraction_complete set from the completeness rule as it stands today
+ * (documentExtractionProgress in @opencred/core) and the extractions on record, whatever flag the
+ * stored record carries. That flag was written when the document was last saved, under the rule of
+ * that day: under an earlier rule one empty full extraction completed a document, and a flag set
+ * then would otherwise keep the document off the extraction list, and its single-submission claims
+ * in the scores, for good. Seed documents that the store does not hold are left as imported.
+ */
+function withCurrentCompleteness(document: Document, imported: ImportedWork, contributed: ReadonlyMap<string, DocumentExtractionEntry[]>): Document {
+  const complete = documentExtractionProgress({ id: document.id, extraction_complete: false }, documentExtractions(imported, contributed, document.id)).complete;
+  return (document.extraction_complete ?? false) === complete ? document : { ...document, extraction_complete: complete };
+}
+
+/**
+ * The API state from the seed and the stored records. Nothing is read here, and neither the seed
+ * nor the stored records are changed: a record that differs from what was stored is a copy.
+ */
+export function assembleState(seed: SeedRecords, records: StoredRecords): ApiState {
+  // Oldest first, by submission time and then id. The time is parsed once per contribution, not once per comparison.
+  const contributions = records.contributions
+    .map((stored) => ({ stored, time: Date.parse(stored.contribution.submitted_at) }))
+    .sort((a, b) => a.time - b.time || (a.stored.contribution.id < b.stored.contribution.id ? -1 : 1))
+    .map(({ stored }) => stored);
 
   // Seed records are shared between requests and never changed: a review of one replaces the map entry with a copy.
   const criteria = byId(seed.criteria);
@@ -264,17 +341,102 @@ export async function loadState(store: RecordStore, seed: SeedRecords): Promise<
     else workByClaim.set(contribution.payload.claim_id, [stored]);
   }
 
+  const imported = importedWork(seed);
+  const contributedExtractions = extractionEntriesByDocument(contributions);
+  const documents = byId([...seed.documents, ...records.documents.map((document) => withCurrentCompleteness(document, imported, contributedExtractions))]);
   return {
-    persons: byId([...seed.persons, ...persons]),
-    documents: byId([...seed.documents, ...documents]),
-    claims: byId([...seed.claims, ...claims]),
+    persons: byId([...seed.persons, ...records.persons]),
+    documents,
+    claims: byId([...seed.claims, ...records.claims]),
     criteria,
     criteriaAuthors,
-    evidence: byId(evidence),
+    evidence: byId(records.evidence),
     contributions,
     criteriaByClaim,
     workByClaim,
-    imported: importedWork(seed),
+    imported,
+  };
+}
+
+/** Every stored record the state reads, straight from the store: each file is read and parsed. */
+export async function readStoredRecords(store: RecordStore): Promise<StoredRecords> {
+  const [persons, documents, claims, evidence, contributions] = await Promise.all([
+    readJsonRecords(store, "persons/", PERSON),
+    readJsonRecords(store, "documents/", DOCUMENT),
+    readJsonRecords(store, "claims/", CLAIM),
+    readJsonRecords(store, "evidence/", EVIDENCE),
+    readJsonRecords(store, "contributions/", STORED_CONTRIBUTION),
+  ]);
+  return { persons, documents, claims, evidence, contributions };
+}
+
+/** The cached records of one store and the state last assembled from them. */
+interface StateCache {
+  records: RecordCache;
+  seed: SeedRecords | null;
+  version: string;
+  state: ApiState | null;
+}
+
+/** Most stores cached at once. Production has one; tests open a new directory each. */
+const MAX_CACHED_STORES = 8;
+
+/** State caches by store id, least recently used first, shared by every copy of this module in the process. */
+const stateCaches = processShared("state.caches", () => new Map<string, StateCache>());
+
+function stateCacheFor(store: CacheableRecordStore): StateCache {
+  let cache = stateCaches.get(store.id);
+  if (cache) stateCaches.delete(store.id);
+  else cache = { records: new RecordCache(store, STATE_PREFIXES), seed: null, version: "", state: null };
+  stateCaches.set(store.id, cache);
+  if (stateCaches.size > MAX_CACHED_STORES) {
+    const [oldest, dropped] = stateCaches.entries().next().value as [string, StateCache];
+    stateCaches.delete(oldest);
+    dropped.records.close();
+  }
+  return cache;
+}
+
+/**
+ * The API state: the seed records with everything the store holds. For a store that can say what
+ * changed (the file system store), the parsed records and the assembled state are kept in memory
+ * for the life of the process: each call asks the store what changed (RecordCache), reads only
+ * those records, and assembles the state again only when something did. Any other store is read
+ * in full on every call.
+ *
+ * The state returned is shared between requests. Read it; to change it (as materialize does while
+ * it writes a contribution's records), work on forkState's copy.
+ */
+export async function loadState(store: RecordStore, seed: SeedRecords): Promise<ApiState> {
+  if (!isCacheableStore(store)) return assembleState(seed, await readStoredRecords(store));
+  const cache = stateCacheFor(store);
+  await cache.records.sync(store);
+  const version = cache.records.version();
+  if (cache.state === null || cache.seed !== seed || cache.version !== version) {
+    cache.state = assembleState(seed, {
+      persons: cache.records.records<Person>("persons/"),
+      documents: cache.records.records<Document>("documents/"),
+      claims: cache.records.records<Claim>("claims/"),
+      evidence: cache.records.records<EvidenceItem>("evidence/"),
+      contributions: cache.records.records<StoredContribution>("contributions/"),
+    });
+    cache.seed = seed;
+    cache.version = version;
+  }
+  return cache.state;
+}
+
+/**
+ * A copy of the state whose record maps can be added to without touching the shared state: for a
+ * request that writes records and wants to see them in its own state straight away.
+ */
+export function forkState(state: ApiState): ApiState {
+  return {
+    ...state,
+    persons: new Map(state.persons),
+    documents: new Map(state.documents),
+    claims: new Map(state.claims),
+    evidence: new Map(state.evidence),
   };
 }
 

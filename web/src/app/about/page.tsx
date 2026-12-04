@@ -143,8 +143,9 @@ export default function AboutPage() {
             pipeline are added to the same pages, labelled with how they were
             checked, and a person&apos;s scores are recomputed over both. A
             claim added by contributors counts towards a score once two
-            different accounts have judged it; until then its label says it is
-            not yet counted. The records are open data: the index is at{" "}
+            different accounts have judged it and, if it was sent in on its
+            own, once its source has been extracted in full; until then its
+            label says it is not yet counted. The records are open data: the index is at{" "}
             <InfoLink href="/api/subjects">
               <InfoMono>/api/subjects</InfoMono>
             </InfoLink>

@@ -46,6 +46,9 @@ import {
   type StoredContribution,
 } from "./state";
 import { RecordExistsError, type RecordStore } from "./store";
+import { reserveHourlySubmission } from "./rate-limit";
+import { readJsonRecords } from "./records";
+import { forkState } from "./state";
 
 /** Everything the contribution API needs from its environment, injected so tests run on the file system with a fake network. */
 export interface ApiContext {
@@ -95,6 +98,16 @@ export interface JudgingAssignment {
   assigned_at: string;
   identity: ContributorIdentity;
 }
+
+/**
+ * What a client does when its contribution was made under a method version the site no longer
+ * accepts (409), for each kind of client. The prompts and schemas the site accepts are the ones it
+ * serves itself, so neither needs a checkout of the repository.
+ */
+export const STALE_METHOD_ADVICE =
+  "With the opencred CLI: run it again; it fetches the current prompts and schemas from /api/method itself and works under them. " +
+  "Any other agent: read /run.txt again and the prompts it links to (/api/method/prompts/<step>.md, or /api/method for all of them), " +
+  "redo the step under the current prompt, and submit it with the method_version this answer states.";
 
 /** Fields opencred sets itself; any value a contributor sends for them is discarded. */
 const SERVER_FIELDS = ["id", "submitted_at", "check_results", "contributor_role"];
@@ -228,10 +241,9 @@ function personAddressErrors(contribution: Contribution, state: ApiState): strin
   return shown ? taken(shown.subject.id, "an address") : [];
 }
 
-async function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
-  const keys = (await store.list(prefix)).filter((key) => key.endsWith(".json"));
-  const bodies = await Promise.all(keys.map((key) => store.read(key)));
-  return bodies.filter((body): body is string => body !== null).map((body) => JSON.parse(body) as T);
+/** Every readable record under a prefix; one that does not parse is skipped and reported, not fatal (readJsonRecords). */
+function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
+  return readJsonRecords<T>(store, prefix);
 }
 
 /**
@@ -456,19 +468,19 @@ export async function submitContribution(context: ApiContext, request: Request, 
       body: {
         error:
           "method_version " + validation.data.method_version + " is not opencred's current method version " + context.methodVersion +
-          ". Update your checkout of the opencred repository (agent/prompts and packages/core), rerun the work with the current method, and submit again.",
+          ", so nothing was stored. " + STALE_METHOD_ADVICE,
         method_version: context.methodVersion,
       },
     };
   }
 
-  const state = await loadState(context.store, await context.seed());
+  // The loaded state is shared between requests; this request adds the records it writes to its own copy.
+  const state = forkState(await loadState(context.store, await context.seed()));
   // Abuse detection is mechanical and separate from the checks: a plain rate limit per account.
   const rateLimit = context.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR;
+  const overRateLimit: ApiResult = { status: 429, body: { error: "This account has submitted " + rateLimit + " contributions in the last hour, the most allowed. Try again later." } };
   const account = accountKeyOf(contributor.contributor, contributor.identity);
-  if (contributor.role !== "auditor" && submissionsInLastHour(state, account, now) >= rateLimit) {
-    return { status: 429, body: { error: "This account has submitted " + rateLimit + " contributions in the last hour, the most allowed. Try again later." } };
-  }
+  if (contributor.role !== "auditor" && submissionsInLastHour(state, account, now) >= rateLimit) return overRateLimit;
   const missing = missingReferences(validation.data, state);
   if (missing.length > 0) return { status: 422, body: { error: "Contribution refers to records that do not exist", errors: missing } };
   const address = personAddressErrors(validation.data, state);
@@ -490,6 +502,11 @@ export async function submitContribution(context: ApiContext, request: Request, 
   context.waitUntil(Promise.all(verification.archives.map((page) => page.snapshot)));
   if (!verification.contribution) {
     return { status: 400, body: { error: "Contribution does not match the Contribution schema", errors: verification.check_results.errors } };
+  }
+  // The count above read state from before this request's checks, so requests arriving together all
+  // pass it. The reservation is atomic: only as many as the limit allows are stored in any hour.
+  if (contributor.role !== "auditor" && !(await reserveHourlySubmission(context.store, account, rateLimit, now, verification.contribution.id))) {
+    return overRateLimit;
   }
 
   const stored: StoredContribution = {

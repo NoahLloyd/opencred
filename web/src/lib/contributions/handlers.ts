@@ -1,23 +1,61 @@
 import { timingSafeEqual } from "node:crypto";
 import { corsHeaders, jsonResponse } from "./http";
-import { handleMcpPost, mcpParseError } from "./mcp";
+import { handleMcpPost, mcpInvalidRequest, mcpParseError } from "./mcp";
 import { processPendingWork } from "./cron";
 import { whoAmI } from "./github-sign-in";
 import { getClaimEvidence, getMaintainerFlags, listContributions, listOpenWork, listSpotChecks, submitContribution, type ApiContext, type ApiResult } from "./service";
 import { StorageNotConfiguredError } from "./store";
 
-/** Largest request body the API reads: contributions carry URLs and short quotes, never page text. */
-export const MAX_BODY_BYTES = 1_000_000;
+/**
+ * Largest request body the API reads, on every route that takes one: 1 MiB. Contributions carry
+ * URLs and short quotes, never page text, and the verifier refuses a contribution over 1,000,000
+ * characters of JSON (MAX_CONTRIBUTION_CHARS), which fits with room for an MCP envelope around it.
+ */
+export const MAX_BODY_BYTES = 1_048_576;
 
 const READ_CORS = corsHeaders("GET, OPTIONS");
 const WRITE_CORS = corsHeaders("GET, POST, OPTIONS");
 const MCP_CORS = corsHeaders("POST, OPTIONS");
 
+const TOO_LARGE = "Body is larger than " + MAX_BODY_BYTES + " bytes, the most this API reads";
+
+/**
+ * The request body as text, read no further than the limit. A request that declares a longer body
+ * (Content-Length) is refused without reading any of it; one that declares none, or declares less
+ * than it sends, is read chunk by chunk and refused, with the rest left unread, once it passes the
+ * limit. Nothing larger than the limit is ever held in memory or parsed.
+ */
+export async function readBodyText(request: Request, maxBytes = MAX_BODY_BYTES): Promise<{ ok: true; text: string } | { ok: false }> {
+  const declared = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false };
+  if (!request.body) return { ok: true, text: "" };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { ok: false };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
 async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; status: number; error: string }> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return { ok: false, status: 413, error: "Body is larger than " + MAX_BODY_BYTES + " bytes" };
+  const body = await readBodyText(request);
+  if (!body.ok) return { ok: false, status: 413, error: TOO_LARGE };
   try {
-    return { ok: true, value: JSON.parse(text) };
+    return { ok: true, value: JSON.parse(body.text) };
   } catch {
     return { ok: false, status: 400, error: "Body is not valid JSON" };
   }
@@ -78,7 +116,7 @@ export async function handleClaimEvidenceGet(context: ApiContext, claimId: strin
 
 export async function handleMcpRequest(request: Request, context: ApiContext): Promise<Response> {
   const body = await readJson(request);
-  if (!body.ok) return jsonResponse(body.status === 400 ? mcpParseError() : { error: body.error }, body.status, MCP_CORS);
+  if (!body.ok) return jsonResponse(body.status === 400 ? mcpParseError() : mcpInvalidRequest(body.error), body.status, MCP_CORS);
   const result = await handleMcpPost(context, request, body.value);
   if (result.body === null) return new Response(null, { status: result.status, headers: MCP_CORS });
   return jsonResponse(result.body, result.status, MCP_CORS);

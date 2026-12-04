@@ -1065,3 +1065,75 @@ D
 - **Why:** The earlier text described a rule and a log that the site does not have.
 - **Limits:** Wording needs the owner's review. The rule itself is unchanged.
 - **Date:** 2026-12-04
+
+## API state kept in memory per process
+- **What:** `loadState` keeps the parsed records and the assembled state per record store for the life of the process (`record-cache.ts`, `state.ts`). Before each use it checks every state prefix's directory modification time, lists and reads only new or changed records, and reassembles only when something changed. Writes by this process are re-read exactly; documents and persons, which are replaced after first write, are also compared by file signature (inode, size, modification time). A modification time younger than 3 s is not relied on. The state is shared between requests and read-only; a submission works on a copy.
+- **Why:** Every request re-read and re-parsed the whole store, about 1 s under Node at 5,700 contributions. Trusting only in-process invalidation would miss writes by another process or a maintainer's shell.
+- **Limits:** A create-once record rewritten in place by another process is not seen until restart. A document or person edited in place by another process is seen within 60 s. The first request after a start still reads everything. The work list is still computed per request.
+- **Date:** 2026-12-04
+
+## At most 64 record files open at once
+- **What:** Every read of the file system store goes through one process-wide limit of 64 concurrent reads (`MAX_OPEN_RECORD_FILES` in `store.ts`).
+- **Why:** Node opens one file per pending read, so reading several thousand records at once failed with `EMFILE` at the descriptor limit.
+- **Limits:** The bound is per process and covers reads only. Under Bun it changes nothing measurable.
+- **Date:** 2026-12-04
+
+## Unreadable records are skipped and reported
+- **What:** A stored record that is not valid JSON or not the expected shape is skipped, logged once, and listed under `unreadable_records` in `GET /api/maintainer/flags`; the cron answer carries a count. An unreadable archive record or index is treated as absent. Temp files left by an interrupted write are never listed and are removed once older than 5 minutes, on listing and by a sweep in each cron run.
+- **Why:** One truncated file made every request fail.
+- **Limits:** The record is left where it is until someone repairs or removes it. The list is per process since start. Failures to read the store itself still throw. Single-record reads in `auth.ts`, `github-sign-in.ts` and the verdict slot are not covered.
+- **Date:** 2026-12-04
+
+## Request bodies capped at 1 MiB; MCP batches capped
+- **What:** `POST /api/contributions` and `POST /api/mcp` refuse a body over 1,048,576 bytes with 413, by its declared length without reading, or by stopping the read once the limit is passed. An MCP request may carry at most 20 messages, of which at most 5 `tools/call`; over either limit the whole batch is refused with a JSON-RPC "Invalid Request" error naming the limit.
+- **Why:** Route handlers have no built-in body limit, and a batch of tool calls could set off many page fetches and work-list reads from one request.
+- **Limits:** The messages of an allowed batch still run concurrently. The limits are fixed constants, not configuration.
+- **Date:** 2026-12-04
+
+## Hourly limit holds under parallel requests
+- **What:** Each stored contribution takes the next number in its account's sequence, `rate-limit/<account key>/<n>.json`, created atomically. Number n may be taken only when number n − limit was taken an hour or more ago (`rate-limit.ts`). The earlier count of stored contributions remains as a cheap first check.
+- **Why:** Requests arriving together each counted before any had stored, so all passed.
+- **Limits:** The time recorded is the contribution's `submitted_at`, so the hour is exact to the length of a request. A reservation whose contribution then failed to store still counts. One small record is kept per stored contribution. Auditor accounts stay exempt.
+- **Date:** 2026-12-04
+
+## Schema errors are reported for the contribution's own kind
+- **What:** `validateContribution` in `@opencred/core` reports only the errors of the branch a contribution's `kind` names. A missing or unknown kind is said once, with any errors in the shared fields. Validity, and `validateRecord("contribution")`, are unchanged.
+- **Why:** The schema is a choice of six branches, so one missing payload field produced over 30 errors, nearly all about kinds the contribution never claimed to be.
+- **Limits:** The API checks permissions by kind before the schema, so an unknown kind is answered there with 403, not with this error. The method version is unchanged.
+- **Date:** 2026-12-04
+
+## The stale-method answer says what each client does next
+- **What:** The 409 for another `method_version` now says nothing was stored, that the opencred CLI is simply run again (it fetches the current method from `/api/method`), and that any other agent re-reads `/run.txt` and the prompts it links to, redoes the step and submits with the version the answer states.
+- **Why:** The earlier message named the mismatch without saying how to recover.
+- **Limits:** Wording only; the check is unchanged.
+- **Date:** 2026-12-04
+
+## Archive retries back off and stop
+- **What:** The cron job records each archiving failure in `archive-attempts/<document id>.json` with the verifier's reason. The wait before the next attempt doubles from 50 minutes to a cap of 3 days; the tenth failure marks the document not archivable and it is not fetched again. Failures that are a property of the URL (invalid, blocked scheme, credentials or port) are marked at once. Maintainers see both groups under `archive_failures`, and deleting the attempts record has the page tried again.
+- **Why:** A page that never loads was fetched every hour for ever.
+- **Limits:** Only failures with a verifier code count; a store or internal fault is retried next run. The document record and its schema are unchanged, so a not-archivable document still reads as pending in the work list and `/api/documents`. The mark is a statement about fetching the page only.
+- **Date:** 2026-12-04
+
+## A stored document's completeness is read under the current rule
+- **What:** When the state is assembled, each stored document's `extraction_complete` is set from `documentExtractionProgress` and the extractions on record, whatever flag the file carries. Seed documents the store does not hold are left as imported.
+- **Why:** A flag written under the earlier rule (one empty full extraction completes a document) kept documents off the extraction list for good.
+- **Limits:** The stored file keeps its old flag until the document is next saved; nothing rewrites it. A reader that bypasses `loadState` would see the stored flag.
+- **Date:** 2026-12-04
+
+## Account flags group by account; activity is an MCP tool
+- **What:** `accountFlags` groups contributions by account key, so one GitHub account under several logins is flagged once, under its latest name, with an added `account` field. `/api/mcp` gains a read-only `get_activity` tool returning what `GET /api/activity` returns, and the `list_open_work` description states the current judging rules.
+- **Why:** Grouping by login split one account's work across names; the tool description described rules no longer in force.
+- **Limits:** Spot-check results name the original contributor by login, so they are matched against every name the account has used.
+- **Date:** 2026-12-04
+
+## Every panel with a contributed verdict needs two accounts to count
+- **What:** A claim counts towards scores once two different accounts have verdicts on its panel, whenever that panel holds a contributed verdict. This now covers an imported claim whose panel has no Etak Labs verdict (the 12 imported `not_yet_due` verdicts are left off panels). An imported claim with Etak Labs' verdict on its panel still counts with that verdict alone, and Etak Labs is one of the two accounts when others judge it.
+- **Why:** Such a claim was counted on one volunteer's verdict, which the two-account rule exists to prevent.
+- **Limits:** The label of a waiting claim says it is not yet counted; the page still shows it. Two accounts are not two people.
+- **Date:** 2026-12-04
+
+## A claim sent in on its own counts once its source is extracted in full
+- **What:** `live-subjects.ts` applies `isClaimScoreEligible` from `@opencred/core`: a contributed claim with `intake_kind: "single_submission"` counts towards scores only once its document is complete (a full extraction with a verified claim, or two empty ones) or the document carries Etak Labs' imported extraction. Until then its label ends "not yet counted in scores: its source has not been extracted in full".
+- **Why:** The rule was written and tested in core and not applied. Without it a score could rest on statements picked out of a source nobody had read in full.
+- **Limits:** The claim shows on the page meanwhile. The document is already put ahead of others on the extraction list. Completeness is one full extraction, not a check that it found everything.
+- **Date:** 2026-12-04

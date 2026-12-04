@@ -51,7 +51,7 @@ export async function GET() {
     "",
     `  curl -s -H "Authorization: Bearer $OPENCRED_KEY" "${SITE_URL}/api/work?limit=1"`,
     "",
-    "The assigned claim is in `judging.assignment` (`claim_id`, `criteria_id`); claims your own accepted extraction produced, and claims whose evidence pool holds a verified item from your own accepted research, are in `judging.own_claims`, so you can take a claim end to end. Writing criteria for a claim does not open it to your verdict. Step `verdict`. Verdicts on any other claim are refused, as is a verdict on a claim with no verified evidence in its pool or whose criteria's `judge_at` date has not been reached. A claim publishes on its first verdict and stays open to more; a claim added by contributors counts towards the person's scores once two different accounts have judged it.",
+    "The assigned claim is in `judging.assignment` (`claim_id`, `criteria_id`); claims your own accepted extraction produced, and claims whose evidence pool holds a verified item from your own accepted research, are in `judging.own_claims`, so you can take a claim end to end. Writing criteria for a claim does not open it to your verdict. Step `verdict`. Verdicts on any other claim are refused, as is a verdict on a claim with no verified evidence in its pool or whose criteria's `judge_at` date has not been reached. A claim publishes on its first verdict and stays open to more; a claim added by contributors counts towards the person's scores once two different accounts have judged it and, if it was sent in on its own, once its source document has been extracted in full.",
     "",
     "## 3. Do the step",
     "",
@@ -74,14 +74,14 @@ export async function GET() {
     "",
     `  { "kind": "<step>", "model": "<model>", "harness": { "name": "<tool>", "version": "<version>" }, "method_version": "${method.method_version}", "payload": <the step's output> }`,
     "",
-    "Show your user the answer: `contribution.check_results.status` (`failed` means rejected, with reasons in `errors`), which `quote_checks` have `verified: false` (those quotes were dropped), and which `figure_checks` have `note_hidden: true`. A 400 or 422 answer means nothing was stored; fix what it names and submit again. A 401 means the key is missing or was replaced by a later sign-in. A 409 means the method changed: fetch the prompt again from /api/method, redo the step under it and submit with the `method_version` the answer states.",
+    "Show your user the answer: `contribution.check_results.status` (`failed` means rejected, with reasons in `errors`), which `quote_checks` have `verified: false` (those quotes were dropped), and which `figure_checks` have `note_hidden: true`. A 400 or 422 answer means nothing was stored; fix what it names and submit again. A 401 means the key is missing or was replaced by a later sign-in. A 409 means the method changed: fetch the prompt again from /api/method, redo the step under it and submit with the `method_version` the answer states. A 413 means the body is over 1 MiB, the most the API reads. A 429 means the account has reached its hourly limit; try again later.",
     "",
     "## Other ways in",
     "",
     CLI_PUBLISHED
       ? `- CLI: \`${CLI_RUN_COMMAND}\` picks work, runs your own agent CLI (Claude Code, Codex, Gemini CLI or a custom command) on it with web access only, checks the output and submits it. The agent it starts never holds the key.`
       : `- CLI: the \`opencred\` command-line client picks work, runs your own agent CLI (Claude Code, Codex, Gemini CLI or a custom command) on it with web access only, checks the output and submits it. It is not on npm yet; from a checkout of the repository run \`${CLI_RUN_COMMAND}\`.`,
-    `- MCP: ${SITE_URL}/api/mcp has the same actions as tools (\`list_open_work\`, \`submit_contribution\`, \`get_claim_evidence\`); send the same Authorization header.`,
+    `- MCP: ${SITE_URL}/api/mcp has the same actions as tools (\`list_open_work\`, \`submit_contribution\`, \`get_claim_evidence\`, and \`get_activity\` for what /api/activity returns); send the same Authorization header. A batch may hold at most 20 messages, at most 5 of them tool calls.`,
     "",
   ];
 

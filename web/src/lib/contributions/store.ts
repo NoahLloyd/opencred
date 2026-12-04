@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { link, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { link, mkdir, open, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { get, list, put } from "@vercel/blob";
 
 /**
@@ -17,6 +17,32 @@ export interface RecordStore {
   write(key: string, body: string): Promise<void>;
   /** Every key under a prefix ending in "/", sorted. */
   list(prefix: string): Promise<string[]>;
+  /** Optional housekeeping, run by the cron job: removes what interrupted writes left behind. */
+  sweep?(): Promise<{ temp_files_removed: number }>;
+  /** Optional. Stores with the same id hold the same records, so what this process knows about one holds for the other. */
+  readonly id?: string;
+}
+
+/**
+ * What a store offers so its records can be kept in memory between requests (record-cache.ts):
+ * cheap ways to tell that the records under a prefix, or one record, may have changed.
+ */
+export interface CacheableRecordStore extends RecordStore {
+  readonly id: string;
+  /**
+   * A value that changes whenever a record directly under the prefix is added, removed or replaced,
+   * with the time of the latest such change in milliseconds; null when the prefix holds nothing.
+   */
+  stamp(prefix: string): Promise<{ value: string; at_ms: number } | null>;
+  /** A value that differs whenever the record was replaced or rewritten; null when the key does not exist. */
+  signature(key: string): Promise<string | null>;
+  /** The record's text with the signature of exactly that text; null when the key does not exist. */
+  readWithSignature(key: string): Promise<{ body: string; signature: string } | null>;
+}
+
+export function isCacheableStore(store: RecordStore): store is CacheableRecordStore {
+  const candidate = store as Partial<CacheableRecordStore>;
+  return typeof candidate.id === "string" && typeof candidate.stamp === "function" && typeof candidate.signature === "function" && typeof candidate.readWithSignature === "function";
 }
 
 export class RecordExistsError extends Error {
@@ -43,9 +69,107 @@ function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Records as files under a root directory; for local development and tests. */
-export class FileSystemRecordStore implements RecordStore {
-  constructor(readonly root: string) {}
+/** Most record files this process reads at once, however many reads are asked for together. */
+export const MAX_OPEN_RECORD_FILES = 64;
+
+/** A temp file a write left behind is removed once it is this old; a write in progress is far younger. */
+export const STALE_TEMP_FILE_MS = 5 * 60_000;
+
+/** The temp files this store writes: the record's name, twelve hex digits and ".tmp". */
+const TEMP_FILE_PATTERN = /\.[0-9a-f]{12}\.tmp$/;
+
+/**
+ * A value shared by every copy of a module in this process. Next.js can bundle a module into more
+ * than one server chunk, each with its own module state; a value kept here is the same in all of them.
+ */
+export function processShared<T>(name: string, create: () => T): T {
+  const registry = globalThis as unknown as Record<symbol, T | undefined>;
+  const key = Symbol.for("opencred." + name);
+  return (registry[key] ??= create());
+}
+
+/** Runs tasks with at most `width` in progress; the rest wait their turn in order. */
+class Slots {
+  private free: number;
+  private readonly waiting: (() => void)[] = [];
+
+  constructor(width: number) {
+    this.free = width;
+  }
+
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    if (this.free > 0) this.free -= 1;
+    else await new Promise<void>((proceed) => this.waiting.push(proceed));
+    try {
+      return await task();
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.free += 1;
+    }
+  }
+}
+
+/**
+ * One set of slots for every file system store in the process, so reading a whole store (thousands
+ * of records asked for at once) never holds more than MAX_OPEN_RECORD_FILES files open. Node opens
+ * a file per pending read and fails with EMFILE at the process's descriptor limit otherwise.
+ */
+const readSlots = processShared("store.read-slots", () => new Slots(MAX_OPEN_RECORD_FILES));
+
+/** Keys written through this process's file system stores, by root and watched prefix, until taken. */
+const watchedWrites = processShared("store.watched-writes", () => new Map<string, Map<string, Set<string>>>());
+
+/**
+ * Starts recording which keys under a prefix this process writes to the file system store at `root`
+ * (through any FileSystemRecordStore on that directory). take() returns the keys written since the
+ * last call, so a cache can re-read exactly those records. Writes by another process are not seen
+ * here; FileSystemRecordStore.stamp and signature are what reveal those.
+ */
+export function watchRecordWrites(root: string, prefix: string): { take(): string[]; stop(): void } {
+  const id = resolve(root);
+  let prefixes = watchedWrites.get(id);
+  if (!prefixes) watchedWrites.set(id, (prefixes = new Map()));
+  const keys = prefixes.get(prefix) ?? new Set<string>();
+  prefixes.set(prefix, keys);
+  return {
+    take() {
+      const taken = [...keys];
+      keys.clear();
+      return taken;
+    },
+    stop() {
+      const current = watchedWrites.get(id);
+      if (current?.get(prefix) === keys) current.delete(prefix);
+      if (current?.size === 0) watchedWrites.delete(id);
+    },
+  };
+}
+
+function noteWrite(root: string, key: string): void {
+  const prefixes = watchedWrites.get(root);
+  if (!prefixes) return;
+  for (const [prefix, keys] of prefixes) {
+    if (key.startsWith(prefix)) keys.add(key);
+  }
+}
+
+function isMissing(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+/**
+ * Records as files under a root directory: a Railway volume in production, a local directory in
+ * development and tests. A record is written to a temp file beside it and then linked (create) or
+ * renamed (write) into place, so a reader never sees half a record from a write in progress.
+ */
+export class FileSystemRecordStore implements CacheableRecordStore {
+  /** The root as an absolute path: stores with the same id hold the same records. */
+  readonly id: string;
+
+  constructor(readonly root: string) {
+    this.id = resolve(root);
+  }
 
   private path(key: string): string {
     assertKey(key);
@@ -60,10 +184,65 @@ export class FileSystemRecordStore implements RecordStore {
   }
 
   async read(key: string): Promise<string | null> {
+    const path = this.path(key);
     try {
-      return await readFile(this.path(key), "utf8");
+      return await readSlots.run(() => readFile(path, "utf8"));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The record's text with the signature of the file it was read from (see signature), or null when
+   * the key does not exist. Both come from one open file, so the signature is of exactly that text.
+   */
+  async readWithSignature(key: string): Promise<{ body: string; signature: string } | null> {
+    const path = this.path(key);
+    try {
+      return await readSlots.run(async () => {
+        const handle = await open(path, "r");
+        try {
+          const stats = await handle.stat({ bigint: true });
+          return { body: await handle.readFile("utf8"), signature: [stats.ino, stats.size, stats.mtimeNs].join(":") };
+        } finally {
+          await handle.close();
+        }
+      });
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * A value that differs whenever the record's file was replaced or rewritten: its inode, size and
+   * modification time. Null when the key does not exist.
+   */
+  async signature(key: string): Promise<string | null> {
+    const path = this.path(key);
+    try {
+      const stats = await readSlots.run(() => stat(path, { bigint: true }));
+      return [stats.ino, stats.size, stats.mtimeNs].join(":");
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The modification time of the prefix's directory, which changes whenever a record directly under
+   * it is added, removed or replaced by rename, by this process or any other. Null when the
+   * directory does not exist. It says nothing about records in subdirectories, or about a file
+   * rewritten in place.
+   */
+  async stamp(prefix: string): Promise<{ value: string; at_ms: number } | null> {
+    assertPrefix(prefix);
+    try {
+      const stats = await stat(this.path(prefix.slice(0, -1)), { bigint: true });
+      return { value: String(stats.mtimeNs), at_ms: Number(stats.mtimeMs) };
+    } catch (error) {
+      if (isMissing(error)) return null;
       throw error;
     }
   }
@@ -79,32 +258,69 @@ export class FileSystemRecordStore implements RecordStore {
     } finally {
       await unlink(temp);
     }
+    noteWrite(this.id, key);
   }
 
   async write(key: string, body: string): Promise<void> {
     const path = this.path(key);
     await rename(await this.writeTemp(path, body), path);
+    noteWrite(this.id, key);
+  }
+
+  /**
+   * Calls onFile with the key of every record file under a directory, and onTemp with the path of
+   * every temp file this store wrote there. `keyPrefix` is the directory's own key followed by "/",
+   * or "" for the root.
+   */
+  private async walk(dir: string, keyPrefix: string, onFile: (key: string) => void, onTemp: (path: string) => void): Promise<void> {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      if (isMissing(error)) return;
+      throw error;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) await this.walk(join(dir, entry.name), keyPrefix + entry.name + "/", onFile, onTemp);
+      else if (!entry.isFile()) continue;
+      else if (TEMP_FILE_PATTERN.test(entry.name)) onTemp(join(dir, entry.name));
+      else if (!entry.name.endsWith(".tmp")) onFile(keyPrefix + entry.name);
+    }
+  }
+
+  /**
+   * Removes temp files older than STALE_TEMP_FILE_MS: what a write leaves behind when the process
+   * stops between writing the temp file and putting it in place. Returns how many were removed.
+   */
+  private async removeStaleTemps(paths: readonly string[]): Promise<number> {
+    let removed = 0;
+    for (const path of paths) {
+      try {
+        if (Date.now() - (await stat(path)).mtimeMs < STALE_TEMP_FILE_MS) continue;
+        await unlink(path);
+        removed += 1;
+      } catch (error) {
+        // Gone already (its write finished, or another sweep removed it), or not removable: either way it is never read.
+        if (!isMissing(error)) console.error("[opencred] could not remove stale temp file " + path + ": " + (error as Error).message);
+      }
+    }
+    return removed;
   }
 
   async list(prefix: string): Promise<string[]> {
     assertPrefix(prefix);
     const keys: string[] = [];
-    const walk = async (dir: string): Promise<void> => {
-      let entries;
-      try {
-        entries = await readdir(dir, { withFileTypes: true });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-        throw error;
-      }
-      for (const entry of entries) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) await walk(path);
-        else if (entry.isFile() && !entry.name.endsWith(".tmp")) keys.push(relative(this.root, path).split(sep).join("/"));
-      }
-    };
-    await walk(this.path(prefix.slice(0, -1)));
+    const temps: string[] = [];
+    await this.walk(this.path(prefix.slice(0, -1)), prefix, (key) => keys.push(key), (path) => temps.push(path));
+    if (temps.length > 0) await this.removeStaleTemps(temps);
     return keys.sort(compareStrings);
+  }
+
+  /** Removes every stale temp file in the store (see removeStaleTemps); the cron job calls this once a run. */
+  async sweep(): Promise<{ temp_files_removed: number }> {
+    const temps: string[] = [];
+    await this.walk(this.root, "", () => {}, (path) => temps.push(path));
+    return { temp_files_removed: await this.removeStaleTemps(temps) };
   }
 }
 

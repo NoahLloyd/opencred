@@ -223,8 +223,65 @@ export function validateVerdict(value: unknown): ValidationResult<Verdict> {
   return validateRecord("verdict", value);
 }
 
+/** The schema definition of each contribution kind: one branch of the Contribution schema's oneOf. */
+const CONTRIBUTION_DEFINITIONS: Record<(typeof CONTRIBUTION_KINDS)[number], string> = {
+  source: "SourceContribution",
+  extraction: "ExtractionContribution",
+  criteria: "CriteriaContribution",
+  criteria_review: "CriteriaReviewContribution",
+  research: "ResearchContribution",
+  verdict: "VerdictContribution",
+};
+
+function contributionDefinitionValidator(definition: string): ValidateFunction {
+  const validate = ajv.getSchema(`${RECORD_SCHEMAS.contribution.$id}#/$defs/${definition}`);
+  if (!validate) throw new Error(`Schema validator not registered for ${definition}`);
+  return validate;
+}
+
+function withoutRepeats(errors: ValidationErrorDetail[]): ValidationErrorDetail[] {
+  const seen = new Set<string>();
+  return errors.filter((error) => {
+    const key = JSON.stringify([error.path, error.keyword, error.message, error.params]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * The errors worth reporting for a contribution the schema refuses. The Contribution schema is a
+ * choice between one branch per kind, so validating against the whole schema reports every branch's
+ * complaints, nearly all of them about kinds the contribution never claimed to be. When `kind` names
+ * a known kind, only that kind's branch is reported. When it is missing or unknown, that is said
+ * once, with whatever is wrong in the fields every kind shares.
+ */
+function contributionErrors(value: unknown, whole: ValidationErrorDetail[]): ValidationErrorDetail[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return [{ path: "/", keyword: "type", message: "must be object", params: { type: "object" } }];
+  }
+  const kind = (value as { kind?: unknown }).kind;
+  if (typeof kind === "string" && Object.hasOwn(CONTRIBUTION_DEFINITIONS, kind)) {
+    const validate = contributionDefinitionValidator(CONTRIBUTION_DEFINITIONS[kind as keyof typeof CONTRIBUTION_DEFINITIONS]);
+    // The branch cannot pass when the whole schema fails; should it ever, the whole schema's errors stand.
+    return validate(value) ? whole : withoutRepeats(formatAjvErrors(validate.errors));
+  }
+  const kindError: ValidationErrorDetail =
+    kind === undefined
+      ? { path: "/", keyword: "required", message: "must have required property 'kind'", params: { missingProperty: "kind" } }
+      : { path: "/kind", keyword: "enum", message: "must be equal to one of the allowed values: " + CONTRIBUTION_KINDS.join(", "), params: { allowedValues: [...CONTRIBUTION_KINDS] } };
+  const base = contributionDefinitionValidator("ContributionBase");
+  return withoutRepeats([kindError, ...(base(value) ? [] : formatAjvErrors(base.errors))]);
+}
+
+/**
+ * Validates a contribution against the Contribution schema. Whether it is valid is exactly what
+ * validateRecord("contribution", value) says; only the errors of an invalid one differ, being those
+ * of the contribution's own kind rather than of every kind (contributionErrors).
+ */
 export function validateContribution(value: unknown): ValidationResult<Contribution> {
-  return validateRecord("contribution", value);
+  const result = validateRecord("contribution", value);
+  return result.valid ? result : { valid: false, errors: contributionErrors(value, result.errors) };
 }
 
 export function validateVerdictChange(value: unknown): ValidationResult<VerdictChange> {
