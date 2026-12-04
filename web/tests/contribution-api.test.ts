@@ -25,7 +25,7 @@ import {
   handleWorkGet,
 } from "../src/lib/contributions/handlers";
 import { accountFlags, maintainerKeysFromEnvironment, runSpotChecks } from "../src/lib/contributions/oversight";
-import { getLiveSlimSubjects, getLiveSubjects, IMPORTED_RATIONALE_NOT_SHOWN, resolveLiveSubjectParam } from "../src/lib/live-subjects";
+import { getLiveSlimSubjects, getLiveSubjects, IMPORTED_RATIONALE_NOT_SHOWN, NOT_YET_COUNTED_NOTE, resolveLiveSubjectParam } from "../src/lib/live-subjects";
 import { getAllSubjects, getSlimSubjects, type Subject } from "../src/lib/subjects";
 import { IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL, loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
 import { loadState, type StoredContribution } from "../src/lib/contributions/state";
@@ -411,7 +411,7 @@ describe("criteria, research, judging and verdict visibility", () => {
     expect(unassigned.body.contribution.check_results.errors.join(" ")).toContain("was not assigned");
 
     // Before any verdict the claim leads the list of claims needing verdicts.
-    expect((await work(context)).claims_needing_verdicts.items).toEqual([{ claim_id: claimId, criteria_id: criteriaId, verdicts: 0, model_families: [], published: false }]);
+    expect((await work(context)).claims_needing_verdicts.items).toEqual([{ claim_id: claimId, criteria_id: criteriaId, verdicts: 0, contributors: 0, model_families: [], published: false }]);
     expect((await work(context, "frank")).judging.own_claims.map((c: any) => c.claim_id)).toEqual([claimId]);
     expect((await work(context, "henry")).judging.own_claims).toEqual([]);
 
@@ -457,7 +457,7 @@ describe("criteria, research, judging and verdict visibility", () => {
     const later = await work(context, "judy");
     expect(later.judging).toMatchObject({ claims_awaiting_judges: 0, assignment: { contributor: "judy", claim_id: claimId } });
     expect(later.claims_needing_verdicts.items).toEqual([
-      { claim_id: claimId, criteria_id: criteriaId, verdicts: 3, model_families: ["anthropic", "google", "openai"], published: true },
+      { claim_id: claimId, criteria_id: criteriaId, verdicts: 3, contributors: 3, model_families: ["anthropic", "google", "openai"], published: true },
     ]);
   });
 
@@ -789,7 +789,8 @@ describe("spot checks, dispute flags and abuse detection", () => {
     expect(flags.spot_checks.comparisons).toHaveLength(1);
     expect(flags.account_flags).toEqual([]);
 
-    // The published claim reaches the person's page data, labelled with how it was checked, and the scores are recomputed.
+    // The published claim reaches the person's page data, labelled with how it was checked. One account did every
+    // step and gave its only verdict, so it is shown and not yet counted in the person's scores.
     const sources = { store: context.store, seed: context.seed, now: () => context.clock.now() };
     const subject = (await resolveLiveSubjectParam(SEED.persons[0]!.slug, sources))!.subject;
     expect(subject.claims).toHaveLength(1);
@@ -799,11 +800,18 @@ describe("spot checks, dispute flags and abuse detection", () => {
       type: "promise",
       source_url: KEYNOTE,
       rationale: "Per the filing.",
-      checked: { verdicts: 1, model_families: ["anthropic"], one_contributor_did_every_step: true, source: "contributions", text: "1 verdict from 1 contributor, 1 model family (anthropic), model name as declared by the contributor, one contributor did every step" },
+      checked: {
+        verdicts: 1,
+        model_families: ["anthropic"],
+        one_contributor_did_every_step: true,
+        source: "contributions",
+        text: "1 verdict from 1 contributor, 1 model family (anthropic), model name as declared by the contributor, one contributor did every step" + NOT_YET_COUNTED_NOTE,
+        counted_in_scores: false,
+      },
     });
     expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
-    expect(subject).toMatchObject({ insufficient_record: true, n_resolved: 1, n_total_claims: 1 });
-    expect(subject.score_ranges.overall.inputs).toMatchObject({ n_resolved: 1, verdicts_per_claim: { min: 1, median: 1, max: 1 }, model_families: { distinct: ["anthropic"] } });
+    expect(subject).toMatchObject({ insufficient_record: true, n_resolved: 0, n_total_claims: 1 });
+    expect(subject.score_ranges.overall.inputs).toMatchObject({ n_resolved: 0, verdicts_per_claim: null, model_families: { distinct: [] } });
     expect((await getLiveSubjects(sources)).length).toBe(getAllSubjects().length + 1);
     expect(JSON.stringify(subject)).not.toContain("disput");
 
@@ -1055,7 +1063,7 @@ describe("Etak Labs' imported work", () => {
     const evidenceId: string = research.body.records.evidence[0];
     open = await work(context);
     expect(open.claims_needing_research.items.map((c: any) => c.claim_id)).toEqual(["c_notdue"]);
-    expect(open.claims_needing_verdicts.items).toEqual([{ claim_id: "c_judged", criteria_id: "cr_judged", verdicts: 1, model_families: [], published: true }]);
+    expect(open.claims_needing_verdicts.items).toEqual([{ claim_id: "c_judged", criteria_id: "cr_judged", verdicts: 1, contributors: 1, model_families: [], published: true }]);
     expect(open.judging.claims_awaiting_judges).toBe(0);
 
     expect((await work(context, "henry")).judging.assignment).toMatchObject({ contributor: "henry", claim_id: "c_judged", criteria_id: "cr_judged" });

@@ -51,6 +51,11 @@ export interface ClaimChecked {
   source: "contributions" | "etak_import";
   /** The label in words. */
   text: string;
+  /**
+   * False on a claim added by contributors that is shown and not yet counted towards the person's
+   * scores, because fewer than two different accounts have judged it; absent on every claim that counts.
+   */
+  counted_in_scores?: false;
 }
 
 export interface Claim {
