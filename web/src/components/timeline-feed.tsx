@@ -19,40 +19,49 @@ export interface TimelineSubScore {
   score: number;
 }
 
-export interface TimelinePerson {
+export interface TimelinePersonBase {
   slug: string;
   name: string;
   avatar: string | null;
   score: number;
   nResolved: number;
+  subScores: TimelineSubScore[];
+}
+
+export interface XTimelinePost extends TimelinePersonBase {
   xHandle: string;
-  bskyHandle: string;
+  date: string;
+  body: string;
+  replies: string;
+  reposts: string;
+  likes: string;
+  views: string;
+}
+
+export interface LinkedInTimelinePost extends TimelinePersonBase {
   linkedinHeadline: string;
   linkedinDegree: string;
-  subScores: TimelineSubScore[];
-  xPost: {
-    date: string;
-    body: string;
-    replies: string;
-    reposts: string;
-    likes: string;
-    views: string;
-  };
-  linkedinPost: {
-    age: string;
-    body: string;
-  };
-  blueskyPost: {
-    date: string;
-    body: string;
-    replies: string;
-    reposts: string;
-    likes: string;
-  };
+  date: string;
+  body: string;
+}
+
+export interface BlueskyTimelinePost extends TimelinePersonBase {
+  bskyHandle: string;
+  date: string;
+  body: string;
+  replies: string;
+  reposts: string;
+  likes: string;
+}
+
+export interface TimelineFeeds {
+  x: XTimelinePost[];
+  linkedin: LinkedInTimelinePost[];
+  bluesky: BlueskyTimelinePost[];
 }
 
 interface TimelineFeedProps {
-  people: TimelinePerson[];
+  feeds: TimelineFeeds;
   activeSlug: string | null;
   onActivateSlug: (slug: string) => void;
   onDeactivateSlug: (slug: string) => void;
@@ -76,7 +85,7 @@ function InlineScoreTrigger({
   onDeactivate,
   onNavigate,
 }: {
-  person: TimelinePerson;
+  person: TimelinePersonBase;
   expanded: boolean;
   placement: "above" | "below";
   marginLeft: number;
@@ -251,7 +260,7 @@ function PostAvatar({
 }
 
 export function TimelineFeed({
-  people,
+  feeds,
   activeSlug,
   onActivateSlug,
   onDeactivateSlug,
@@ -280,23 +289,9 @@ export function TimelineFeed({
     });
   }, [platform]);
 
-  const bySlug = new Map(people.map((p) => [p.slug, p]));
-
-  // Fixed, stable card order per platform (all 4 visible, never scrolls or reorders)
-  const orderedForX = people;
-  const orderedForBluesky = [
-    bySlug.get("warren-buffett"),
-    bySlug.get("dario-amodei"),
-    bySlug.get("elon-musk"),
-    bySlug.get("nassim-taleb"),
-  ].filter((p): p is TimelinePerson => Boolean(p));
-
-  const orderedForLinkedIn = [
-    bySlug.get("warren-buffett"),
-    bySlug.get("elon-musk"),
-    bySlug.get("dario-amodei"),
-    bySlug.get("nassim-taleb"),
-  ].filter((p): p is TimelinePerson => Boolean(p));
+  const orderedForX = feeds.x;
+  const orderedForLinkedIn = feeds.linkedin;
+  const orderedForBluesky = feeds.bluesky;
 
   return (
     <div className="flex w-full flex-col items-start gap-[12px] min-[1088px]:w-[584px]">
@@ -403,21 +398,22 @@ export function TimelineFeed({
               </div>
 
               {/* X Posts */}
-              <div className="flex flex-1 flex-col">
+              <div className="flex flex-1 flex-col justify-between">
                 {orderedForX.map((person, idx) => {
                   const selected = person.slug === activeSlug;
                   return (
                     <div
                       key={person.slug}
-                      className={`flex gap-[12px] border-b border-[#EFEFEF] px-[18px] py-[13px] transition-colors duration-150 ${
+                      className={`flex flex-1 flex-col justify-center border-b border-[#EFEFEF] px-[18px] py-[12px] transition-colors duration-150 last:border-b-0 ${
                         selected ? "bg-[#FAFAFA]/55" : ""
                       }`}
                     >
-                      <PostAvatar
-                        src={person.avatar}
-                        name={person.name}
-                        size={38}
-                      />
+                      <div className="flex items-start gap-[12px]">
+                        <PostAvatar
+                          src={person.avatar}
+                          name={person.name}
+                          size={38}
+                        />
                       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
                         <div className="flex h-[22px] items-center">
                           <span className="truncate text-[14.5px] font-semibold leading-[20px] text-[#1C1C1C]">
@@ -437,12 +433,12 @@ export function TimelineFeed({
                             onNavigate={() => router.push(`/${person.slug}`)}
                           />
                           <span className="truncate text-[14px] leading-[20px] text-[#737373]">
-                            @{person.xHandle} · {person.xPost.date}
+                            @{person.xHandle} · {person.date}
                           </span>
                         </div>
 
                         <p className="text-[14.5px] leading-[21px] text-[#1C1C1C]">
-                          {person.xPost.body}
+                          {person.body}
                         </p>
 
                         <div className="flex items-center justify-between pt-[8px] pr-[24px] text-[12.5px] leading-[16px] text-[#8A8A8A]">
@@ -455,7 +451,7 @@ export function TimelineFeed({
                                 strokeLinejoin="round"
                               />
                             </svg>
-                            <span className="tabular-nums">{person.xPost.replies}</span>
+                            <span className="tabular-nums">{person.replies}</span>
                           </span>
                           <span className="inline-flex items-center gap-[6px]">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -467,7 +463,7 @@ export function TimelineFeed({
                                 strokeLinejoin="round"
                               />
                             </svg>
-                            <span className="tabular-nums">{person.xPost.reposts}</span>
+                            <span className="tabular-nums">{person.reposts}</span>
                           </span>
                           <span className="inline-flex items-center gap-[6px]">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -478,7 +474,7 @@ export function TimelineFeed({
                                 strokeLinejoin="round"
                               />
                             </svg>
-                            <span className="tabular-nums">{person.xPost.likes}</span>
+                            <span className="tabular-nums">{person.likes}</span>
                           </span>
                           <span className="inline-flex items-center gap-[6px]">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -489,7 +485,7 @@ export function TimelineFeed({
                                 strokeLinecap="round"
                               />
                             </svg>
-                            <span className="tabular-nums">{person.xPost.views}</span>
+                            <span className="tabular-nums">{person.views}</span>
                           </span>
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                             <path
@@ -501,18 +497,11 @@ export function TimelineFeed({
                           </svg>
                         </div>
                       </div>
+                      </div>
                     </div>
                   );
                 })}
               </div>
-
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[44px]"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, rgba(255,255,255,0) 0%, #FFFFFF 100%)",
-                }}
-              />
             </div>
           )}
 
@@ -521,13 +510,13 @@ export function TimelineFeed({
               key="linkedin"
               className="opencred-feed-enter relative flex h-full w-full flex-col overflow-hidden"
             >
-              <div className="flex flex-1 flex-col gap-[5px] overflow-hidden p-[7px]">
+              <div className="flex flex-1 flex-col justify-between gap-[6px] overflow-hidden p-[7px]">
                 {orderedForLinkedIn.map((person, idx) => {
                   const selected = person.slug === activeSlug;
                   return (
                     <div
                       key={person.slug}
-                      className={`flex shrink-0 flex-col rounded-[10px] border bg-white px-[14px] pt-[8px] pb-[2px] transition-colors duration-150 ${
+                      className={`flex flex-1 flex-col justify-between rounded-[10px] border bg-white px-[14px] pt-[7px] pb-[2px] transition-colors duration-150 ${
                         selected ? "border-[#D6D3CD]" : "border-[#E5E3DF]"
                       }`}
                     >
@@ -535,10 +524,10 @@ export function TimelineFeed({
                         <PostAvatar
                           src={person.avatar}
                           name={person.name}
-                          size={38}
+                          size={36}
                         />
                         <div className="flex min-w-0 flex-1 flex-col">
-                          <div className="flex h-[20px] items-center">
+                          <div className="flex h-[19px] items-center">
                             <span className="truncate text-[13.5px] font-semibold leading-[18px] text-[#1C1C1C]">
                               {person.name}
                             </span>
@@ -556,11 +545,11 @@ export function TimelineFeed({
                               • {person.linkedinDegree}
                             </span>
                           </div>
-                          <div className="truncate text-[11.5px] leading-[15px] text-[#6B6B6B]">
+                          <div className="truncate text-[11.5px] leading-[14px] text-[#6B6B6B]">
                             {person.linkedinHeadline}
                           </div>
-                          <div className="flex h-[14px] items-center gap-[4px] text-[11px] leading-[14px] text-[#8A8A8A]">
-                            <span>{person.linkedinPost.age} •</span>
+                          <div className="flex h-[13px] items-center gap-[4px] text-[11px] leading-[13px] text-[#8A8A8A]">
+                            <span>{person.date} •</span>
                             <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
                               <circle
                                 cx="8"
@@ -579,12 +568,12 @@ export function TimelineFeed({
                         </div>
                       </div>
 
-                      <p className="pt-[6px] text-[13px] leading-[18px] text-[#1C1C1C]">
-                        {person.linkedinPost.body}
+                      <p className="pt-[4px] text-[13px] leading-[17px] text-[#1C1C1C]">
+                        {person.body}
                       </p>
 
-                      <div className="flex items-center justify-between pt-[4px] text-[11.5px] font-medium leading-[16px] text-[#6B6B6B]">
-                        <span className="flex h-[28px] flex-1 items-center justify-center gap-[5px]">
+                      <div className="flex items-center justify-between pt-[2px] text-[11.5px] font-medium leading-[16px] text-[#6B6B6B]">
+                        <span className="flex h-[25px] flex-1 items-center justify-center gap-[5px]">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                             <path
                               d="M7 10v10H4V10h3zm0 0l4-7c1.5 0 2.5 1 2.2 2.6L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"
@@ -595,7 +584,7 @@ export function TimelineFeed({
                           </svg>
                           <span>Like</span>
                         </span>
-                        <span className="flex h-[28px] flex-1 items-center justify-center gap-[5px]">
+                        <span className="flex h-[25px] flex-1 items-center justify-center gap-[5px]">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                             <path
                               d="M4 5h16v11H9l-5 4V5z"
@@ -606,7 +595,7 @@ export function TimelineFeed({
                           </svg>
                           <span>Comment</span>
                         </span>
-                        <span className="flex h-[28px] flex-1 items-center justify-center gap-[5px]">
+                        <span className="flex h-[25px] flex-1 items-center justify-center gap-[5px]">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                             <path
                               d="M7 4L3.5 7.5 7 11M3.5 7.5H16a4 4 0 0 1 4 4V13M17 20l3.5-3.5L17 13M20.5 16.5H8a4 4 0 0 1-4-4V11"
@@ -618,7 +607,7 @@ export function TimelineFeed({
                           </svg>
                           <span>Repost</span>
                         </span>
-                        <span className="flex h-[28px] flex-1 items-center justify-center gap-[5px]">
+                        <span className="flex h-[25px] flex-1 items-center justify-center gap-[5px]">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                             <path
                               d="M21 3L3 10.5l7 2.5 2.5 7L21 3zM10 13l5-5"
@@ -635,14 +624,6 @@ export function TimelineFeed({
                   );
                 })}
               </div>
-
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[16px]"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, rgba(244,242,238,0) 0%, #F4F2EE 100%)",
-                }}
-              />
             </div>
           )}
 
@@ -667,24 +648,25 @@ export function TimelineFeed({
               </div>
 
               {/* Bluesky Posts */}
-              <div className="flex flex-1 flex-col">
+              <div className="flex flex-1 flex-col justify-between">
                 {orderedForBluesky.map((person, idx) => {
                   const selected = person.slug === activeSlug;
                   return (
                     <div
                       key={person.slug}
-                      className={`flex gap-[10px] border-b border-[#E8EDF2] px-[16px] py-[12px] transition-colors duration-150 ${
+                      className={`flex flex-1 flex-col justify-center border-b border-[#E8EDF2] px-[16px] py-[9px] transition-colors duration-150 last:border-b-0 ${
                         selected ? "bg-[#FAFAFA]/55" : ""
                       }`}
                     >
-                      <PostAvatar
-                        src={person.avatar}
-                        name={person.name}
-                        size={38}
-                      />
+                      <div className="flex items-start gap-[10px]">
+                        <PostAvatar
+                          src={person.avatar}
+                          name={person.name}
+                          size={36}
+                        />
                       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                        <div className="flex h-[22px] items-center">
-                          <span className="truncate text-[14px] font-semibold leading-[20px] text-[#1C1C1C]">
+                        <div className="flex h-[20px] items-center">
+                          <span className="truncate text-[14px] font-semibold leading-[19px] text-[#1C1C1C]">
                             {person.name}
                           </span>
                           <InlineScoreTrigger
@@ -697,16 +679,16 @@ export function TimelineFeed({
                             onDeactivate={() => onDeactivateSlug(person.slug)}
                             onNavigate={() => router.push(`/${person.slug}`)}
                           />
-                          <span className="truncate text-[13px] leading-[20px] text-[#6B6B6B]">
-                            @{person.bskyHandle} · {person.blueskyPost.date}
+                          <span className="truncate text-[13px] leading-[19px] text-[#6B6B6B]">
+                            @{person.bskyHandle} · {person.date}
                           </span>
                         </div>
 
-                        <p className="text-[14.5px] leading-[20px] text-[#1C1C1C]">
-                          {person.blueskyPost.body}
+                        <p className="text-[14px] leading-[19px] text-[#1C1C1C]">
+                          {person.body}
                         </p>
 
-                        <div className="flex items-center justify-between pt-[8px] pr-[40px] text-[12.5px] leading-[16px] text-[#6B6B6B]">
+                        <div className="flex items-center justify-between pt-[5px] pr-[40px] text-[12.5px] leading-[16px] text-[#6B6B6B]">
                           <span className="inline-flex items-center gap-[5px]">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                               <path
@@ -717,7 +699,7 @@ export function TimelineFeed({
                               />
                             </svg>
                             <span className="tabular-nums">
-                              {person.blueskyPost.replies}
+                              {person.replies}
                             </span>
                           </span>
                           <span className="inline-flex items-center gap-[5px]">
@@ -731,7 +713,7 @@ export function TimelineFeed({
                               />
                             </svg>
                             <span className="tabular-nums">
-                              {person.blueskyPost.reposts}
+                              {person.reposts}
                             </span>
                           </span>
                           <span className="inline-flex items-center gap-[5px]">
@@ -744,7 +726,7 @@ export function TimelineFeed({
                               />
                             </svg>
                             <span className="tabular-nums">
-                              {person.blueskyPost.likes}
+                              {person.likes}
                             </span>
                           </span>
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -754,18 +736,11 @@ export function TimelineFeed({
                           </svg>
                         </div>
                       </div>
+                      </div>
                     </div>
                   );
                 })}
               </div>
-
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[28px]"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, rgba(255,255,255,0) 0%, #FFFFFF 100%)",
-                }}
-              />
             </div>
           )}
         </div>
