@@ -95,7 +95,7 @@ describe("home page live activity", () => {
     expect(activity.rows).toHaveLength(1);
     expect(activity.rows[0]).toMatchObject({
       contributor: "NoahLloyd",
-      handle: "@NoahLloyd’s",
+      handle: "@NoahLloyd",
       agentLabel: "Claude Code",
       claimId: "c_5306896a7982",
       verdict: "evidence",
@@ -120,7 +120,7 @@ describe("home page live activity", () => {
     expect(activity.volunteers[3]!.brand).toBe("other");
     expect(activity.rows).toHaveLength(HOME_ACTIVITY_ROWS);
     expect(activity.rows[0]).toMatchObject({
-      handle: "@octo’s",
+      handle: "@octo",
       agentLabel: "Claude Code",
       brand: "claude",
       subjectSlug: "ada-example",
