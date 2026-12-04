@@ -51,7 +51,7 @@ export async function GET() {
     "",
     `  curl -s -H "Authorization: Bearer $OPENCRED_KEY" "${SITE_URL}/api/work?limit=1"`,
     "",
-    "The assigned claim is in `judging.assignment` (`claim_id`, `criteria_id`); claims your own accepted extraction produced, and claims whose evidence pool holds a verified item from your own accepted research, are in `judging.own_claims`, so you can take a claim end to end. Writing criteria for a claim does not open it to your verdict. Step `verdict`. Verdicts on any other claim are refused, as is a verdict on a claim with no verified evidence in its pool or whose criteria's `judge_at` date has not been reached. A claim publishes on its first verdict and stays open to more; a claim added by contributors counts towards the person's scores once two different accounts have judged it.",
+    "The assigned claim is in `judging.assignment` (`claim_id`, `criteria_id`); claims your own accepted extraction produced, and claims whose evidence pool holds a verified item from your own accepted research, are in `judging.own_claims`, so you can take a claim end to end. Writing criteria for a claim does not open it to your verdict. Step `verdict`. Verdicts on any other claim are refused, as is a verdict on a claim with no verified evidence in its pool or whose criteria's `judge_at` date has not been reached. A claim publishes on its first verdict and stays open to more; a claim added by contributors counts towards the person's scores once two different accounts have judged it and, if it was sent in on its own, once its source document has been extracted in full.",
     "",
     "## 3. Do the step",
     "",

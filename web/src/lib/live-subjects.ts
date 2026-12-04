@@ -1,6 +1,7 @@
 import {
   claimProvenance,
   decidePublication,
+  isClaimScoreEligible,
   isGradedVerdict,
   isScoredClaimType,
   publicationLabel,
@@ -75,6 +76,9 @@ export const SCORE_MIN_ACCOUNTS_ON_CONTRIBUTED_CLAIM = 2;
 
 /** Added to the "how it was checked" label of a contributed claim that is shown and not yet counted towards its person's scores. */
 export const NOT_YET_COUNTED_NOTE = "; not yet counted in scores: needs a verdict from a second account";
+
+/** Added to the label of a claim sent in on its own whose document has not been extracted in full, once enough accounts have judged it. */
+export const NOT_YET_COUNTED_SINGLE_NOTE = "; not yet counted in scores: its source has not been extracted in full";
 
 /** Added to a claim's "how it was checked" label when Etak Labs' imported verdict is one of the verdicts counted. */
 export const IMPORTED_VERDICT_NOTE = ", including 1 verdict imported from Etak Labs' pipeline";
@@ -169,13 +173,23 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
       model_families: label.model_families,
       spot_checks_passed: passedSpotChecks.get(claimId) ?? 0,
     };
-    // An imported claim counts on Etak Labs' extraction, as it does before any contributed verdict.
-    // A contributed claim counts once opencred has verified its quote and two different accounts have
-    // judged it: a claim one account took from start to finish is shown, and waits for a second account.
+    // A panel that holds a contributed verdict counts once two different accounts have judged it: a
+    // claim one account alone has judged is shown, and waits for a second account. Etak Labs is one
+    // such account, so an imported claim that carries its verdict counts as soon as a contributed
+    // verdict joins; an imported claim with no Etak verdict on its panel waits like a contributed one.
     // label.contributors counts accounts by their stable key (judgementsFor).
-    const counted = imported || label.contributors >= SCORE_MIN_ACCOUNTS_ON_CONTRIBUTED_CLAIM;
-    if (imported) entry.panels.set(claimId, score);
-    else if (counted && claim.quote_check.verified && isScoredClaimType(claim.claim_type)) entry.checked.push(score);
+    const enoughAccounts = label.contributors >= SCORE_MIN_ACCOUNTS_ON_CONTRIBUTED_CLAIM;
+    // Single-claim rule: a claim sent in on its own counts only once its document has been extracted in
+    // full, so a person's score is not built from hand-picked statements. An imported document carries
+    // Etak Labs' full extraction.
+    const fullyExtracted = imported || isClaimScoreEligible(claim, state.documents) || state.imported.extractions.has(claim.document_id);
+    const counted = enoughAccounts && fullyExtracted;
+    const notCountedNote = enoughAccounts ? NOT_YET_COUNTED_SINGLE_NOTE : NOT_YET_COUNTED_NOTE;
+    // An imported claim counts on Etak Labs' extraction, as it does before any contributed verdict;
+    // a contributed claim also needs opencred to have verified its quote.
+    if (imported) {
+      if (counted) entry.panels.set(claimId, score);
+    } else if (counted && claim.quote_check.verified && isScoredClaimType(claim.claim_type)) entry.checked.push(score);
 
     const shown = staticClaims.get(claimId);
     if (!isGradedVerdict(decision.grade)) {
@@ -220,7 +234,7 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
         label.text +
         (importedVerdict ? IMPORTED_VERDICT_NOTE : "") +
         (provenance.one_contributor_did_every_step ? ", one contributor did every step" : "") +
-        (counted ? "" : NOT_YET_COUNTED_NOTE),
+        (counted ? "" : notCountedNote),
       ...(counted ? {} : { counted_in_scores: false as const }),
     };
     const publishedAt = verdicts.map((c) => c.submitted_at).sort().at(-1) ?? null;

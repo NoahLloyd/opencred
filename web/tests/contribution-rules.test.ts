@@ -13,7 +13,7 @@ import type { SeedRecords } from "../src/lib/contributions/seed";
 import type { ApiContext } from "../src/lib/contributions/service";
 import { accountOf, judgeKey, loadState, type StoredContribution } from "../src/lib/contributions/state";
 import { FileSystemRecordStore } from "../src/lib/contributions/store";
-import { NOT_YET_COUNTED_NOTE, resolveLiveSubjectParam } from "../src/lib/live-subjects";
+import { NOT_YET_COUNTED_NOTE, NOT_YET_COUNTED_SINGLE_NOTE, resolveLiveSubjectParam } from "../src/lib/live-subjects";
 import { getAllSubjects } from "../src/lib/subjects";
 
 /**
@@ -193,14 +193,14 @@ const errorsOf = (result: { body: any }): string => (result.body.contribution.ch
 const statusOf = (result: { body: any }): string => result.body.contribution.check_results.status;
 
 /** A full extraction of the keynote with the given quotes; returns the result, whose body.records.claims are the claims it produced. */
-function extract(context: ApiContext, contributor: string, quotes: string[]) {
+function extract(context: ApiContext, contributor: string, quotes: string[], intakeKind: "document_extraction" | "single_submission" = "document_extraction") {
   return submit(context, {
     contributor,
     kind: "extraction",
     payload: {
       person_id: "s_ada",
       document_id: "d_keynote",
-      intake_kind: "document_extraction",
+      intake_kind: intakeKind,
       claims: quotes.map((quote) => ({
         quote,
         said_on: { date: "2024-03-01", precision: "day" },
@@ -356,6 +356,50 @@ describe("score rule: a contributed claim counts once two accounts have judged i
     expect(joined.checked!.text).not.toContain("not yet counted");
     expect(subject.n_resolved).toBe(1);
     expect(subject.score_ranges.overall.inputs).toMatchObject({ n_resolved: 1, verdicts_per_claim: { min: 2, median: 2, max: 2 } });
+  });
+  it("does not count a claim sent in on its own until its source has been extracted in full", async () => {
+    const context = makeContext();
+    const claimId: string = (await extract(context, "alice", [PROMISE], "single_submission")).body.records.claims[0];
+    const criteriaId = await acceptedCriteria(context, claimId);
+    const evidenceId: string = (await research(context, "frank", claimId, criteriaId)).body.records.evidence[0];
+    expect(statusOf(await verdict(context, "frank", claimId, criteriaId, "true", [evidenceId]))).toBe("passed");
+    await judgeByAssignment(context, "henry", claimId, criteriaId, "true", [evidenceId], "gpt-5.4");
+
+    // Two accounts have judged it, and it is still a statement somebody picked out of an unread source.
+    let subject = await ada(context);
+    let claim = subject.claims.find((item) => item.id === claimId)!;
+    expect(claim.checked).toMatchObject({ verdicts: 2, counted_in_scores: false });
+    expect(claim.checked!.text.endsWith(NOT_YET_COUNTED_SINGLE_NOTE)).toBe(true);
+    expect(subject.n_resolved).toBe(0);
+
+    // A full extraction of the source completes it, and the claim counts.
+    expect(statusOf(await extract(context, "carol", [PROMISE, MARKETS]))).toBe("passed");
+    subject = await ada(context);
+    claim = subject.claims.find((item) => item.id === claimId)!;
+    expect(claim.checked).not.toHaveProperty("counted_in_scores");
+    expect(subject.n_resolved).toBe(1);
+  });
+
+  it("does not count an imported claim that has no Etak Labs verdict on its panel until two accounts have judged it", async () => {
+    // The imported verdict is not_yet_due, which is left off the panel: the claim has imported criteria and no verdict that counts.
+    const context = makeContext({ ...IMPORTED, verdicts: [{ ...IMPORTED_VERDICT, grade: "not_yet_due" }] });
+    const pooled = await research(context, "frank", "c_judged", "cr_judged");
+    const evidenceId = pooled.body.records.evidence[0];
+    expect(statusOf(await verdict(context, "frank", "c_judged", "cr_judged", "false", [evidenceId]))).toBe("passed");
+    let subject = await ada(context);
+    let claim = subject.claims.find((item) => item.id === "c_judged")!;
+    expect(claim.outcome).toBe("false");
+    expect(claim.checked).toMatchObject({ verdicts: 1, counted_in_scores: false });
+    expect(claim.checked!.text.endsWith(NOT_YET_COUNTED_NOTE)).toBe(true);
+    expect(subject.n_resolved).toBe(0);
+
+    // A second account's verdict makes it count.
+    expect((await work(context, "grace")).judging.assignment).toMatchObject({ claim_id: "c_judged" });
+    expect(statusOf(await verdict(context, "grace", "c_judged", "cr_judged", "false", [evidenceId]))).toBe("passed");
+    subject = await ada(context);
+    claim = subject.claims.find((item) => item.id === "c_judged")!;
+    expect(claim.checked).not.toHaveProperty("counted_in_scores");
+    expect(subject.n_resolved).toBe(1);
   });
 });
 
