@@ -18,7 +18,7 @@ import {
   OpencredLogoMark,
   type AgentBrand,
 } from "@/components/opencred-icons";
-import { handleInitials } from "@/components/header-account-control";
+import { ContributorAvatar } from "@/components/contributors/contributor-avatar";
 import { useWebSession } from "@/components/use-web-session";
 import { startVisiblePoll } from "@/components/visible-poll";
 
@@ -362,9 +362,7 @@ export function ContributorProfileView({ initialProfile }: ContributorProfileVie
       {/* Profile header (Final 1 / Final 2) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <span className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-[#1C1C1C] text-[15px] font-semibold tracking-[-0.01em] text-white">
-            {handleInitials(profile.handle)}
-          </span>
+          <ContributorAvatar handle={profile.handle} size={46} tone="dark" />
           <div className="min-w-0">
             <h1 className="truncate text-[17px] font-semibold leading-[22px] tracking-[-0.02em] text-[#1C1C1C]">
               @{profile.handle}

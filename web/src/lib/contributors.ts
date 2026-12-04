@@ -4,9 +4,7 @@ import {
   isGradedVerdict,
   modelFamilyOf,
   publicationLabel,
-  type Claim,
   type Contribution,
-  type Criteria,
   type Person,
   type VerdictGrade,
 } from "@opencred/core";
@@ -36,11 +34,44 @@ import { findAccountByLogin } from "./contributions/web-session";
 import { CANONICAL_URL } from "./site";
 import { formatOutcomeLabel, getAllSubjects, type ClaimOutcome } from "./subjects";
 
-export type LeaderboardWindow = "all" | "month" | "week";
-export type ContributorFilterGroup = "verdict" | "research" | "criteria" | "extraction" | "source";
-export type StatusTone = "good" | "low" | "neutral";
+import {
+  brandOfModelFamily,
+  formatRelativeAge,
+  formatShortAge,
+  normalizeLeaderboardWindow,
+  type ClaimPageData,
+  type ClaimPageEvidence,
+  type ContributorFilterGroup,
+  type ContributorHeatmapDay,
+  type ContributorLeaderboardData,
+  type ContributorLeaderboardRow,
+  type ContributorLedgerItem,
+  type ContributorPersonSummary,
+  type ContributorProfileData,
+  type LeaderboardWindow,
+  type StatusTone,
+} from "./contributor-types";
+
+export {
+  brandOfModelFamily,
+  formatRelativeAge,
+  formatShortAge,
+  normalizeLeaderboardWindow,
+  type ClaimPageData,
+  type ClaimPageEvidence,
+  type ContributorFilterGroup,
+  type ContributorHeatmapDay,
+  type ContributorLeaderboardData,
+  type ContributorLeaderboardRow,
+  type ContributorLedgerItem,
+  type ContributorPersonSummary,
+  type ContributorProfileData,
+  type LeaderboardWindow,
+  type StatusTone,
+};
 
 const WINDOW_MS: Record<Exclude<LeaderboardWindow, "all">, number> = {
+  day: 24 * 60 * 60 * 1000,
   week: 7 * 24 * 60 * 60 * 1000,
   month: 30 * 24 * 60 * 60 * 1000,
 };
@@ -51,48 +82,6 @@ const HEATMAP_DAYS = HEATMAP_WEEKS * 7;
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-export function normalizeLeaderboardWindow(raw: string | null | undefined): LeaderboardWindow {
-  if (raw === "week" || raw === "month") return raw;
-  return "all";
-}
-
-export function brandOfModelFamily(family: string | null | undefined): AgentBrand {
-  if (!family) return "other";
-  const lower = family.toLowerCase();
-  if (lower === "claude" || lower === "anthropic") return "claude";
-  if (lower === "openai" || lower === "codex" || lower === "gpt") return "codex";
-  if (lower === "gemini" || lower === "google") return "gemini";
-  return "other";
-}
-
-export function formatRelativeAge(iso: string | null, now: Date): string {
-  if (!iso) return "";
-  const ms = Math.max(0, now.getTime() - Date.parse(iso));
-  const mins = Math.floor(ms / 60_000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months}mo ago`;
-  return `${Math.floor(months / 12)}y ago`;
-}
-
-export function formatShortAge(iso: string, now: Date): string {
-  const ms = Math.max(0, now.getTime() - Date.parse(iso));
-  const mins = Math.floor(ms / 60_000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d`;
-  const months = Math.floor(days / 30);
-  return `${months}mo`;
 }
 
 const staticAvatarById = new Map<string, string | null>();
@@ -174,34 +163,12 @@ function emptySteps(): Record<ActivityStep, number> {
   return { source: 0, extraction: 0, criteria: 0, criteria_review: 0, research: 0, verdict: 0 };
 }
 
-export interface ContributorLeaderboardRow {
-  rank: number;
-  handle: string;
-  verified: number;
-  verdicts: number;
-  steps: Record<ActivityStep, number>;
-  model_families: string[];
-  model_brands: AgentBrand[];
-  people_count: number;
-  last_active_at: string | null;
-  profile_url: string;
-}
-
-export interface ContributorLeaderboardData {
-  generated_at: string;
-  window: LeaderboardWindow;
-  total_verified: number;
-  total_accounts: number;
-  max_verified: number;
-  rows: ContributorLeaderboardRow[];
-}
-
 export function listContributorsLeaderboard(
   state: ApiState,
   at: Date,
   options: { window?: LeaderboardWindow } = {},
 ): ContributorLeaderboardData {
-  const window = options.window ?? "all";
+  const window = options.window ?? "day";
   const atIso = at.toISOString();
   const atMs = at.getTime();
   const cutoffMs = window === "all" ? null : atMs - WINDOW_MS[window];
@@ -211,9 +178,12 @@ export function listContributorsLeaderboard(
   interface Bucket {
     handle: string;
     verified: number;
+    allTimeVerified: number;
     steps: Record<ActivityStep, number>;
     families: Set<string>;
+    allTimeFamilies: Set<string>;
     brandCounts: Map<AgentBrand, number>;
+    allTimeBrandCounts: Map<AgentBrand, number>;
     people: Set<string>;
     lastActiveAt: string | null;
   }
@@ -225,42 +195,71 @@ export function listContributorsLeaderboard(
     const c = byAccountName[index]!;
     if (c.contributor.toLowerCase() === IMPORTED_CONTRIBUTOR) return;
     if (!isNamedContribution(c, panels)) return;
-    const submittedMs = Date.parse(c.submitted_at);
-    if (cutoffMs !== null && (submittedMs < cutoffMs || submittedMs > atMs)) return;
 
     const key = accountOf(stored);
     const bucket = buckets.get(key) ?? {
       handle: c.contributor,
       verified: 0,
+      allTimeVerified: 0,
       steps: emptySteps(),
       families: new Set<string>(),
+      allTimeFamilies: new Set<string>(),
       brandCounts: new Map<AgentBrand, number>(),
+      allTimeBrandCounts: new Map<AgentBrand, number>(),
       people: new Set<string>(),
       lastActiveAt: null,
     };
     bucket.handle = c.contributor;
-    bucket.verified += 1;
-    bucket.steps[c.kind] += 1;
+    bucket.allTimeVerified += 1;
+    bucket.lastActiveAt = c.submitted_at;
+
     const family = modelFamilyOf(c.model);
     if (family) {
-      bucket.families.add(family);
+      bucket.allTimeFamilies.add(family);
       const brand = brandOfModelFamily(family);
-      bucket.brandCounts.set(brand, (bucket.brandCounts.get(brand) ?? 0) + 1);
+      bucket.allTimeBrandCounts.set(brand, (bucket.allTimeBrandCounts.get(brand) ?? 0) + 1);
     }
-    const person = personForContribution(state, c);
-    if (person) bucket.people.add(person.id);
-    bucket.lastActiveAt = c.submitted_at;
+
+    const submittedMs = Date.parse(c.submitted_at);
+    const inWindow = cutoffMs === null || (submittedMs >= cutoffMs && submittedMs <= atMs);
+    if (inWindow) {
+      bucket.verified += 1;
+      bucket.steps[c.kind] += 1;
+      if (family) {
+        bucket.families.add(family);
+        const brand = brandOfModelFamily(family);
+        bucket.brandCounts.set(brand, (bucket.brandCounts.get(brand) ?? 0) + 1);
+      }
+      const person = personForContribution(state, c);
+      if (person) bucket.people.add(person.id);
+    }
+
     buckets.set(key, bucket);
   });
 
-  const sorted = [...buckets.values()].sort(
-    (a, b) => b.verified - a.verified || compareStrings(a.handle.toLowerCase(), b.handle.toLowerCase()),
+  // On the daily leaderboard, keep past contributors below today's active contributors at 0 today.
+  const included = [...buckets.values()].filter(
+    (bucket) => window === "day" || bucket.verified > 0,
   );
 
+  included.sort((a, b) => {
+    if (b.verified !== a.verified) return b.verified - a.verified;
+    if (window === "day" && a.verified === 0 && b.verified === 0) {
+      const timeDiff = Date.parse(b.lastActiveAt ?? "") - Date.parse(a.lastActiveAt ?? "");
+      if (timeDiff !== 0) return timeDiff;
+      if (b.allTimeVerified !== a.allTimeVerified) return b.allTimeVerified - a.allTimeVerified;
+    }
+    return compareStrings(a.handle.toLowerCase(), b.handle.toLowerCase());
+  });
+
   let totalVerified = 0;
-  const rows: ContributorLeaderboardRow[] = sorted.map((bucket, idx) => {
+  let activeAccounts = 0;
+  const rows: ContributorLeaderboardRow[] = included.map((bucket, idx) => {
     totalVerified += bucket.verified;
-    const modelBrands = [...bucket.brandCounts.entries()]
+    if (bucket.verified > 0) activeAccounts += 1;
+    const activeBrandSource = bucket.brandCounts.size > 0 ? bucket.brandCounts : bucket.allTimeBrandCounts;
+    const activeFamiliesSource = bucket.families.size > 0 ? bucket.families : bucket.allTimeFamilies;
+    const modelBrands = [...activeBrandSource.entries()]
       .sort((a, b) => b[1] - a[1] || compareStrings(a[0], b[0]))
       .map(([brand]) => brand);
     return {
@@ -269,7 +268,7 @@ export function listContributorsLeaderboard(
       verified: bucket.verified,
       verdicts: bucket.steps.verdict,
       steps: bucket.steps,
-      model_families: [...bucket.families].sort(compareStrings),
+      model_families: [...activeFamiliesSource].sort(compareStrings),
       model_brands: modelBrands,
       people_count: bucket.people.size,
       last_active_at: bucket.lastActiveAt,
@@ -282,69 +281,10 @@ export function listContributorsLeaderboard(
     window,
     total_verified: totalVerified,
     total_accounts: rows.length,
+    active_accounts: activeAccounts,
     max_verified: rows[0]?.verified ?? 0,
     rows,
   };
-}
-
-export interface ContributorPersonSummary {
-  id: string;
-  slug: string;
-  name: string;
-  avatar: string | null;
-}
-
-export interface ContributorHeatmapDay {
-  date: string;
-  count: number;
-  level: 0 | 1 | 2 | 3 | 4;
-}
-
-export interface ContributorLedgerItem {
-  id: string;
-  kind: ActivityStep;
-  filter_group: ContributorFilterGroup;
-  at: string;
-  person: ContributorPersonSummary | null;
-  claim_id: string | null;
-  claim_url: string | null;
-  person_url: string | null;
-  quote: string;
-  status_label: string;
-  status_tone: StatusTone;
-  summary: string | null;
-  model: string;
-  model_brand: AgentBrand;
-  harness: string;
-  quote_verified: boolean | null;
-}
-
-export interface ContributorProfileData {
-  generated_at: string;
-  handle: string;
-  github_url: string;
-  profile_url: string;
-  rank: number | null;
-  total_ranked: number;
-  ahead: { rank: number; handle: string; total: number; needed: number } | null;
-  verified: number;
-  quote_match: { verified: number; total: number; rate: number | null };
-  people: ContributorPersonSummary[];
-  model_breakdown: { brand: AgentBrand; label: string; count: number }[];
-  heatmap: {
-    weeks: number;
-    days: ContributorHeatmapDay[];
-    active_days: number;
-  };
-  counts: {
-    all: number;
-    verdict: number;
-    research: number;
-    criteria: number;
-    extraction: number;
-    source: number;
-  };
-  contributions: ContributorLedgerItem[];
 }
 
 function gradeBadge(grade: VerdictGrade): { label: string; tone: StatusTone } {
@@ -630,76 +570,6 @@ export async function getContributorProfile(
     heatmap: buildHeatmap(dayCounts, at),
     counts,
     contributions: ledger,
-  };
-}
-
-export interface ClaimPageEvidence {
-  id: string;
-  title: string;
-  url: string;
-  publisher: string | null;
-  published_at: string | null;
-  quote: string;
-  note: string | null;
-  independence: string;
-  quote_verified: boolean;
-  contributor_handle: string | null;
-  contributor_is_volunteer: boolean;
-  submitted_at: string | null;
-}
-
-export interface ClaimPageData {
-  generated_at: string;
-  claim: {
-    id: string;
-    quote: string;
-    context: string;
-    proposition: string;
-    claim_type: Claim["claim_type"];
-    said_on: string | null;
-    due_date: string | null;
-    topic: string;
-    quote_verified: boolean;
-  };
-  person: {
-    id: string;
-    slug: string;
-    name: string;
-    role: string | null;
-    avatar: string | null;
-  } | null;
-  document: {
-    id: string;
-    title: string;
-    url: string;
-    publisher: string | null;
-    published_at: string | null;
-    archive_url: string | null;
-  } | null;
-  published: boolean;
-  published_grade: VerdictGrade | null;
-  published_grade_label: string | null;
-  published_grade_tone: StatusTone;
-  published_rationale: string | null;
-  published_checked_label: string | null;
-  criteria: {
-    id: string;
-    accepted: boolean;
-    judge_at: string | null;
-    summary: string | null;
-    evidence_needed: string[];
-    grade_standards: Criteria["grade_standards"];
-    submitted_at: string;
-    author_handle: string;
-    author_is_volunteer: boolean;
-    reviews: { reviewer: string; decision: string; notes: string; submitted_at: string }[];
-  } | null;
-  evidence: ClaimPageEvidence[];
-  pipeline: {
-    extraction: { done: boolean; contributor: string; is_volunteer: boolean };
-    criteria: { done: boolean; accepted: boolean; contributor: string | null; is_volunteer: boolean };
-    evidence: { done: boolean; count: number; contributors: { handle: string; is_volunteer: boolean }[] };
-    verdict: { done: boolean; published: boolean; count: number; grade: VerdictGrade | null; label: string | null };
   };
 }
 

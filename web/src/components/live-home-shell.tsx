@@ -1,34 +1,51 @@
 "use client";
 
 import { type ComponentProps, useEffect, useState } from "react";
-import { HomeShell } from "@/components/home-shell";
+import { HomeShell, type VolunteerAgentRow } from "@/components/home-shell";
 import { useHomeActivity } from "@/components/use-home-activity";
+import type { ContributorLeaderboardData } from "@/lib/contributor-types";
 import { sortDirectory, toDirectorySubject } from "@/lib/directory";
 import { ageLabel } from "@/lib/home-activity";
 import type { SlimSubject } from "@/lib/subjects";
 
 /**
- * The home page with a directory that follows the subjects API. It renders the imported records
- * first, then replaces the directory with the API's list, which adds people who exist only in the
- * contribution store and scores recomputed from published contributions. The agent count, the
- * recent checks and the volunteer list stay as the illustrations passed in until the record holds
- * enough real activity (lib/home-activity.ts); from then on they come from GET /api/activity.
+ * The home page wired directly to live endpoints:
+ * - GET /api/subjects for live people and recomputed scores
+ * - GET /api/activity for 1-hour active agents and recent agent checks
+ * - GET /api/contributors?window=day for "Top contributors today" (including past contributors at 0 today)
  */
 export function LiveHomeShell(props: ComponentProps<typeof HomeShell>) {
-  const [live, setLive] = useState<ComponentProps<typeof HomeShell>["subjects"] | null>(null);
+  const [liveSubjects, setLiveSubjects] = useState<ComponentProps<typeof HomeShell>["subjects"] | null>(null);
+  const [dailyContributors, setDailyContributors] = useState<VolunteerAgentRow[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch("/api/subjects", { cache: "no-store" });
-        if (!response.ok) return;
-        const body = (await response.json()) as { subjects?: SlimSubject[] };
-        if (!cancelled && Array.isArray(body.subjects) && body.subjects.length > 0) {
-          setLive(sortDirectory(body.subjects.map(toDirectorySubject)));
+        const [subjectsRes, contributorsRes] = await Promise.all([
+          fetch("/api/subjects", { cache: "no-store" }),
+          fetch("/api/contributors?window=day", { cache: "no-store" }),
+        ]);
+        if (!cancelled && subjectsRes.ok) {
+          const body = (await subjectsRes.json()) as { subjects?: SlimSubject[] };
+          if (Array.isArray(body.subjects) && body.subjects.length > 0) {
+            setLiveSubjects(sortDirectory(body.subjects.map(toDirectorySubject)));
+          }
+        }
+        if (!cancelled && contributorsRes.ok) {
+          const lb = (await contributorsRes.json()) as ContributorLeaderboardData;
+          if (Array.isArray(lb.rows)) {
+            setDailyContributors(
+              lb.rows.map((row) => ({
+                handle: "@" + row.handle,
+                brand: row.model_brands[0] ?? "other",
+                checks: row.verified,
+              })),
+            );
+          }
         }
       } catch {
-        // Keep the imported directory.
+        // Keep current view on transient fetch failures.
       }
     })();
     return () => {
@@ -37,18 +54,11 @@ export function LiveHomeShell(props: ComponentProps<typeof HomeShell>) {
   }, []);
 
   const { activity, now } = useHomeActivity();
-  const subjects = live ?? props.subjects;
-  if (!activity) return <HomeShell {...props} subjects={subjects} />;
-
+  const subjects = liveSubjects ?? props.subjects;
   const avatars = new Map(subjects.map((subject) => [subject.slug, subject.avatar]));
-  return (
-    <HomeShell
-      {...props}
-      subjects={subjects}
-      activityIsReal
-      activeAgentCount={activity.activeCount}
-      volunteerAgents={activity.volunteers}
-      activityRows={activity.rows.map((row) => ({
+
+  const rows = activity
+    ? activity.rows.map((row) => ({
         id: row.id,
         handle: row.handle,
         agentLabel: row.agentLabel,
@@ -56,9 +66,23 @@ export function LiveHomeShell(props: ComponentProps<typeof HomeShell>) {
         subjectSlug: row.subjectSlug,
         subjectName: row.subjectName,
         subjectAvatar: avatars.get(row.subjectSlug) ?? null,
+        claimId: row.claimId,
         verdict: row.verdict,
         age: ageLabel(row.at, now),
-      }))}
+      }))
+    : [];
+
+  const contributorsToday = dailyContributors ?? (activity ? activity.volunteers : null);
+
+  return (
+    <HomeShell
+      {...props}
+      subjects={subjects}
+      activityLoading={!activity}
+      activeAgentCount={activity ? activity.activeCount : null}
+      volunteerAgents={contributorsToday ?? undefined}
+      contributorsLoading={contributorsToday === null}
+      activityRows={rows}
     />
   );
 }

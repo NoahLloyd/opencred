@@ -43,6 +43,7 @@ export const LEADERBOARD_RANKED_BY =
 
 /** The windows contributors are counted as active in, in milliseconds. */
 const ACTIVE_WINDOWS = {
+  last_hour: 60 * 60 * 1000,
   last_24_hours: 24 * 60 * 60 * 1000,
   last_7_days: 7 * 24 * 60 * 60 * 1000,
   last_30_days: 30 * 24 * 60 * 60 * 1000,
@@ -322,7 +323,12 @@ export function activitySummary(state: ApiState, seed: SeedRecords, at: Date, op
     contribution.kind !== "verdict" || (panels.get(contribution.payload.claim_id)?.contributedVerdictIds.has(contribution.id) ?? false);
 
   const everyone = new Set<string>();
-  const active: Record<ActiveWindow, Set<string>> = { last_24_hours: new Set(), last_7_days: new Set(), last_30_days: new Set() };
+  const active: Record<ActiveWindow, Set<string>> = {
+    last_hour: new Set(),
+    last_24_hours: new Set(),
+    last_7_days: new Set(),
+    last_30_days: new Set(),
+  };
   const tallies = new Map<string, Tally>();
   let evidenceItems = 0;
   for (const contribution of accepted) {
@@ -456,7 +462,12 @@ export function activitySummary(state: ApiState, seed: SeedRecords, at: Date, op
   return {
     generated_at: atIso,
     contributors: {
-      active: { last_24_hours: active.last_24_hours.size, last_7_days: active.last_7_days.size, last_30_days: active.last_30_days.size },
+      active: {
+        last_hour: active.last_hour.size,
+        last_24_hours: active.last_24_hours.size,
+        last_7_days: active.last_7_days.size,
+        last_30_days: active.last_30_days.size,
+      },
       all_time: split(hasImportedWork ? 1 : 0, throughApi),
     },
     totals: {
