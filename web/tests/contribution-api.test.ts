@@ -462,6 +462,61 @@ describe("criteria, research, judging and verdict visibility", () => {
       { claim_id: claimId, criteria_id: criteriaId, verdicts: 3, model_families: ["anthropic", "google", "openai"], published: true },
     ]);
   });
+
+  it("stores one verdict when a judge submits the same verdict several times at once, and reads a stored duplicate without failing", async () => {
+    const context = makeContext();
+    const claimId: string = (await submit(context, extraction("alice", "document_extraction", [PROMISE]))).body.records.claims[0];
+    const criteria = await submit(context, {
+      contributor: "dave",
+      kind: "criteria",
+      payload: {
+        claim_id: claimId,
+        grade_standards: { true: "Two million or more.", mostly_true: "1.8 to 2 million.", mixed: "1.5 to 1.8 million.", mostly_false: "1 to 1.5 million.", false: "Under 1 million." },
+        judge_at: "2026-01-31",
+        evidence_needed: ["Company filing with 2025 unit shipments"],
+      },
+    });
+    const criteriaId = "cr_" + criteria.body.contribution.id.slice(3);
+    await submit(
+      context,
+      { contributor: "etak-labs", model: "claude-haiku-5-5", kind: "criteria_review", payload: { claim_id: claimId, criteria_id: criteriaId, decision: "accept", notes: "No rubric failure." } },
+      { authorization: "Bearer auditor-secret" },
+    );
+    const research = await submit(context, {
+      contributor: "frank",
+      kind: "research",
+      payload: {
+        claim_id: claimId,
+        criteria_id: criteriaId,
+        evidence: [{ url: REPORT, publisher: "Stats Example", published_at: null, quote: "The company shipped 2.1 million units in 2025", note: "Shipments in 2025 were 2.1 million units.", independence: "official_record" }],
+      },
+    });
+    const evidenceId = ((await (await handleClaimEvidenceGet(context, claimId)).json()) as any).evidence[0].id;
+    expect(research.body.contribution.check_results.status).toBe("passed");
+
+    const verdict = () =>
+      submit(context, {
+        contributor: "frank",
+        kind: "verdict",
+        payload: { claim_id: claimId, criteria_id: criteriaId, grade: "true", on_time: true, rationale: "The filing reports 2.1 million units.", evidence_used: [evidenceId], evidence_basis: "official_record" },
+      });
+    await keyFor(context, "frank");
+    const answers = await Promise.all([verdict(), verdict(), verdict(), verdict()]);
+    const passed = answers.filter((answer) => answer.status === 201 && answer.body.contribution.check_results.status === "passed");
+    expect(passed).toHaveLength(1);
+    for (const answer of answers.filter((a) => a !== passed[0])) {
+      expect(answer.status === 409 ? answer.body.error : answer.body.contribution.check_results.errors.join(" ")).toContain("already judged");
+    }
+
+    // A duplicate that did reach the store (written before the reservation existed) must not stop the record loading.
+    const original = passed[0]!.body;
+    const copy = { contribution: { ...original.contribution, id: original.contribution.id + "_copy" }, identity: original.identity, quote_targets: original.quote_targets };
+    await context.store.create("contributions/" + copy.contribution.id + ".json", JSON.stringify(copy));
+    const after = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
+    expect(after.publication).toMatchObject({ status: "published", grade: "true", label: { verdicts: 1, contributors: 1 } });
+    expect((await work(context)).claims_needing_verdicts.items[0]).toMatchObject({ claim_id: claimId, verdicts: 1 });
+    expect((await getLiveSubjects({ store: context.store, seed: context.seed, importedGrades: async () => new Map(), now: () => context.clock.now() })).length).toBeGreaterThan(0);
+  });
 });
 
 describe("GitHub sign-in", () => {
