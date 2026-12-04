@@ -7,6 +7,7 @@ import {
   evidenceIdFor,
   importedVerdictFor,
   importedWork,
+  contributionsByAccountName,
   judgementsFor,
   type ApiState,
 } from "./contributions/state";
@@ -303,7 +304,10 @@ export function activitySummary(state: ApiState, seed: SeedRecords, at: Date, op
   const atIso = at.toISOString();
   const atTime = at.getTime();
   const baseline = importedBaseline(seed);
-  const accepted = state.contributions.filter(entersRecord).map((stored) => stored.contribution);
+  // An account is one contributor whatever login it used: each contribution is read under the
+  // latest name its account contributed under (contributionsByAccountName).
+  const byAccountName = contributionsByAccountName(state);
+  const accepted = state.contributions.flatMap((stored, index) => (entersRecord(stored) ? [byAccountName[index]!] : []));
 
   // Only a criteria record or a verdict can change whether a claim is published, so these are the
   // only claims whose panels can differ from what the import alone gives.
