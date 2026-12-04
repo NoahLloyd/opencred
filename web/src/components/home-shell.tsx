@@ -30,7 +30,7 @@ import { HeaderAccountControl } from "@/components/header-account-control";
 import { IndexMosaicSection } from "@/components/index-mosaic-section";
 import {
   TimelineFeed,
-  type TimelinePerson,
+  type TimelineFeeds,
   type TimelinePlatform,
 } from "@/components/timeline-feed";
 
@@ -52,7 +52,7 @@ export interface DirectorySubject extends SearchableSubject {
 }
 
 interface HomeShellProps {
-  featuredPeople: TimelinePerson[];
+  featuredFeeds: TimelineFeeds;
   activityRows: AgentActivityRow[];
   subjects: DirectorySubject[];
   /** Distinct accounts with accepted work in the last hour, or null while loading. */
@@ -100,7 +100,7 @@ function lerpRgb(
 }
 
 export function HomeShell({
-  featuredPeople,
+  featuredFeeds,
   activityRows,
   subjects,
   activeAgentCount,
@@ -254,6 +254,12 @@ export function HomeShell({
 
   const inTimelineMode = morphProgress >= 0.5;
 
+  function handleSelectPlatform(next: TimelinePlatform) {
+    clearCloseTimer();
+    setActiveSlug(null);
+    setPlatform(next);
+  }
+
   function handleMorphPillClick(slug: string) {
     if (!inTimelineMode) {
       router.push(`/${slug}`);
@@ -265,6 +271,9 @@ export function HomeShell({
     }
     openPreview(slug);
   }
+
+  const heroPeople = featuredFeeds.x;
+  const morphPillPeople = inTimelineMode ? featuredFeeds[platform] : heroPeople;
 
   return (
     <div className="min-h-screen bg-white text-[#1C1C1C]">
@@ -439,7 +448,7 @@ export function HomeShell({
 
                 {/* 3. MORPHING PERSON PILLS: exact same 4 elements gliding from 2x2 -> 4x1 */}
                 <div className="absolute left-0 top-0 z-20">
-                  {featuredPeople.slice(0, 4).map((person, index) => {
+                  {morphPillPeople.slice(0, 4).map((person, index) => {
                     const col = index % 2;
                     const row = Math.floor(index / 2);
 
@@ -486,7 +495,7 @@ export function HomeShell({
 
                     return (
                       <button
-                        key={person.slug}
+                        key={index}
                         type="button"
                         data-timeline-popover-control=""
                         onClick={() => handleMorphPillClick(person.slug)}
@@ -645,12 +654,12 @@ export function HomeShell({
                   }}
                 >
                   <TimelineFeed
-                    people={featuredPeople}
+                    feeds={featuredFeeds}
                     activeSlug={inTimelineMode ? activeSlug : null}
                     onActivateSlug={openPreview}
                     onDeactivateSlug={scheduleClosePreview}
                     platform={platform}
-                    onSelectPlatform={setPlatform}
+                    onSelectPlatform={handleSelectPlatform}
                   />
                 </div>
               </div>
@@ -724,7 +733,7 @@ export function HomeShell({
                     Look someone up
                   </div>
                   <div className="grid grid-cols-1 gap-[8px] sm:w-[420px] sm:grid-cols-2">
-                    {featuredPeople.slice(0, 4).map((person) => {
+                    {heroPeople.slice(0, 4).map((person) => {
                       const rounded = Math.round(person.score);
                       return (
                         <Link
@@ -778,12 +787,12 @@ export function HomeShell({
 
               <div className="max-w-[584px]">
                 <TimelineFeed
-                  people={featuredPeople}
+                  feeds={featuredFeeds}
                   activeSlug={activeSlug}
                   onActivateSlug={openPreview}
                   onDeactivateSlug={scheduleClosePreview}
                   platform={platform}
-                  onSelectPlatform={setPlatform}
+                  onSelectPlatform={handleSelectPlatform}
                 />
               </div>
 
