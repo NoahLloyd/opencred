@@ -148,10 +148,16 @@ describe('storage', () => {
       expect(privacy).toContain(key);
       expect(storeNotes).toContain(key);
     }
-    // And neither page names a key the code does not write.
+    // The website's own cookies, read from the code that sets them. The privacy policy lists every one.
+    const siteCookies = ['web/src/lib/contributions/github-sign-in.ts', 'web/src/lib/contributions/web-session.ts'].flatMap(
+      (file) => readFileSync(join(REPO_DIR, file), 'utf8').match(/(?<=")opencred_[a-z_]+(?=")/g) ?? [],
+    );
+    expect(siteCookies).toContain('opencred_session');
+    for (const cookie of siteCookies) expect(privacy).toContain(cookie);
+    // And neither page names a key or cookie the code does not write.
     for (const text of [privacy, storeNotes]) {
       const named = new Set(text.match(/\bopencred_[a-z_]+\b/g) ?? []);
-      named.delete('opencred_signin_state'); // the website's sign-in cookie, not an extension key
+      for (const cookie of siteCookies) named.delete(cookie);
       expect([...named].filter((key) => !ALL_STORAGE_KEYS.includes(key))).toEqual([]);
     }
   });

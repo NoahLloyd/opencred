@@ -1167,3 +1167,9 @@ D
 - **Why:** The owner kept the illustrations for now and asked for a way to replace them that keeps itself up to date. A bar avoids a nearly empty list on the first day of testing, and switching all three at once avoids mixing invented and real numbers.
 - **Limits:** Until the bar is met the page still shows invented handles and counts under a "Live" label. The bar is two numbers chosen here, not measured. If activity falls below it the illustrations come back. A declared harness the list does not know reads "agent"; rows link to the person, not the claim.
 - **Date:** 2026-12-04
+
+## Privacy page lists the site's sign-in and session cookies
+- **What:** The Privacy page names every cookie the site sets: `opencred_signin_state`, `opencred_signin_mode`, `opencred_signin_next`, `opencred_signin_confirm` and `opencred_signin_rotate` during a sign-in (at most 10 minutes), `opencred_session` for a site session (30 days, signed, holding the GitHub login and id) and `opencred_new_key` for showing a first key once (at most 5 minutes, encrypted). It says a new key comes from the profile or from `/api/auth/github`, and that signing in from the header keeps an existing key.
+- **Why:** The page said the site sets one cookie, which stopped being true when the site gained a header sign-in and a session.
+- **Limits:** The list is written by hand; no test compares it with the code, as `extension/tests/disclosure.test.ts` does for the extension. The page still names no operator or contact address beyond the repository.
+- **Date:** 2026-12-04
