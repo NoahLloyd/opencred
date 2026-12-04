@@ -91,8 +91,11 @@ export default function AboutPage() {
             claims shows &ldquo;insufficient record&rdquo; and no score.
           </InfoRow>
           <InfoRow term="Changes">
-            A published verdict changes only when new verified evidence
-            appears. Every change is logged publicly with its reason. See{" "}
+            A published claim stays open to further verdicts, and its grade
+            is worked out again from all of them each time one arrives. With
+            three or more verdicts the middle one is published, so a single
+            further verdict moves the grade only when the others are evenly
+            divided. A later verdict never takes a published claim down. See{" "}
             <InfoLink href="/corrections">Corrections</InfoLink>.
           </InfoRow>
         </InfoRows>

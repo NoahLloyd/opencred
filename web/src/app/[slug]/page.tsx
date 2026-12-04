@@ -7,6 +7,7 @@ import {
   formatScore,
   getAllSubjects,
   isReservedSlug,
+  isSubjectParamShape,
   normalizeConfidence,
   resolveSubjectParam,
   type Subject,
@@ -22,6 +23,10 @@ import { pageMetadata } from "../page-metadata";
  * redirect, and a person who exists only in the contribution store answers 200 with their record.
  * Without this, Next.js sends the route's empty fallback shell first, which fixes the status at 200
  * before the page can say the record does not exist.
+ *
+ * The stored output includes the 404s: Next.js keeps one entry per distinct address requested, in
+ * memory (bounded by cacheMaxMemorySize) and on disk under .next/server/route-cache (not bounded),
+ * until the next deploy replaces the build.
  */
 export const ensureStatic = "navigation";
 
@@ -35,21 +40,34 @@ type Resolved = { subject: Subject; isAlias: boolean };
 
 /**
  * A person who exists only in the contribution store (added by contributors, not in the Etak
- * import), or null when the store has no such person. The answer is kept for about a minute, so a
- * person added by a contributor gets a page, and an address that was unknown stops answering 404,
- * within that time. SubjectView then keeps the record itself current from the subjects API. A store
- * that cannot be read throws, so the address answers with the error page, not with "not found".
+ * import), or null when the store has no such person. `name` is a cleaned address
+ * (cleanSubjectParam), so addresses that differ only in case or a leading @ share one lookup. The
+ * answer is kept for about a minute, so a person added by a contributor gets a page, and an address
+ * that was unknown stops answering 404, within that time. SubjectView then keeps the record itself
+ * current from the subjects API. A store that cannot be read throws, so the address answers with the
+ * error page, not with "not found".
  */
-async function storePerson(slug: string): Promise<Resolved | null> {
+async function storePerson(name: string): Promise<Subject | null> {
   "use cache";
   cacheLife("minutes");
-  return resolveLiveSubjectParam(slug);
+  return (await resolveLiveSubjectParam(name))?.subject ?? null;
 }
 
-/** The person an address names, from the import first and then the store. Reserved and malformed addresses name nobody. */
+/**
+ * The person an address names, from the import first and then the store. Reserved and malformed
+ * addresses name nobody. Only an address shaped like a slug or handle (isSubjectParamShape) is
+ * looked up in the store: each lookup reads the store and keeps its answer for a minute, so
+ * addresses that cannot name anyone must not cost one. Any address other than the person's own
+ * slug is an alias and redirects to it.
+ */
 async function resolvePerson(slug: string): Promise<Resolved | null> {
-  if (cleanSubjectParam(slug) === null || isReservedSlug(slug)) return null;
-  return resolveSubjectParam(slug) ?? (await storePerson(slug));
+  const name = cleanSubjectParam(slug);
+  if (name === null || isReservedSlug(slug)) return null;
+  const imported = resolveSubjectParam(slug);
+  if (imported) return imported;
+  if (!isSubjectParamShape(name)) return null;
+  const subject = await storePerson(name);
+  return subject && { subject, isAlias: slug !== subject.slug };
 }
 
 function subjectMetadata(subject: Subject): Metadata {

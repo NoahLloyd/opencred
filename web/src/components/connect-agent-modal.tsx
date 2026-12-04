@@ -764,15 +764,17 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
         {/* Quiet footer utility bar */}
         <div className="flex items-center justify-between gap-3 border-t border-[#F0F0F0] bg-[#FAFAFA] px-6 py-3 text-[12px] leading-[16px] text-[#6B6B6B]">
           <div className="flex items-center gap-3">
-            <Link
+            {/* These serve text and data, not pages, so nothing is fetched before the click: a plain link, and prefetch off where the lint rule asks for Link. */}
+            <a
               href="/run.txt"
               className="font-mono transition-colors hover:text-[#141414]"
             >
               /run.txt
-            </Link>
+            </a>
             <span className="h-[10px] w-px bg-[#E5E5E5]" aria-hidden="true" />
             <Link
               href="/api/mcp"
+              prefetch={false}
               className="font-mono transition-colors hover:text-[#141414]"
             >
               /api/mcp

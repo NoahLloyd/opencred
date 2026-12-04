@@ -13,6 +13,7 @@ import {
   getAllSubjects,
   getSlimSubjects,
   isReservedSlug,
+  isSubjectParamShape,
   resolveSubjectParam,
 } from "../src/lib/subjects";
 
@@ -83,6 +84,29 @@ describe("reserved slugs", () => {
   });
 });
 
+describe("address shape", () => {
+  /** A cleaned address as the person page checks it, or false when it cannot be cleaned. */
+  const shaped = (address: string) => {
+    const cleaned = cleanSubjectParam(address);
+    return cleaned !== null && isSubjectParamShape(cleaned);
+  };
+
+  it("passes every imported person's slug and handles, so the store is still read for names like theirs", () => {
+    const refused = getAllSubjects().flatMap((subject) =>
+      [subject.slug, subject.x_handle, subject.linkedin_slug, subject.bluesky_handle].filter((name): name is string => Boolean(name) && !shaped(name!)),
+    );
+    expect(refused).toEqual([]);
+  });
+
+  it("passes slugs, X handles, Bluesky handles, LinkedIn organisations and letters in other scripts", () => {
+    for (const address of ["jane-doe", "Jane-Doe", "@_jane_doe", "jane.bsky.social", "company%2Fexample", "jos%C3%A9-garc%C3%ADa", "a".repeat(128)]) expect(shaped(address)).toBe(true);
+  });
+
+  it("refuses addresses that cannot name a person, so they answer not found without a store read", () => {
+    for (const address of ["weird%20slug!", "-jane", ".env", "%2Fetc%2Fpasswd", "wp-login.php?x=1", "jane doe", "%3Cscript%3E", "a".repeat(254), "%E0"]) expect(shaped(address)).toBe(false);
+  });
+});
+
 describe("site pages", () => {
   it("has a page file for every page the footers list", () => {
     for (const page of SITE_PAGES) expect(existsSync(join(APP, page.href, "page.tsx"))).toBe(true);
@@ -97,8 +121,8 @@ describe("site pages", () => {
   });
 
   it("sets a canonical link and og:url on every page it owns", () => {
-    // privacy/page.tsx is the exception this test cannot fix: it sets its own metadata without them.
-    const pages = ["page.tsx", "about/page.tsx", "corrections/page.tsx", "terms/page.tsx", "measurement/page.tsx", "[slug]/page.tsx"];
+    const pages = ["page.tsx", ...SITE_PAGES.map((page) => `${page.href.slice(1)}/page.tsx`), "[slug]/page.tsx"];
+    expect(pages).toContain("privacy/page.tsx");
     for (const page of pages) expect(readFileSync(join(APP, page), "utf8")).toContain("pageMetadata(");
   });
 });
@@ -139,6 +163,21 @@ describe("links in headers, footers and pages", () => {
       return source === null || !source.includes(`id="${hash}"`);
     });
     expect(broken.map(([file, path, hash]) => `${file}: ${path}#${hash}`)).toEqual([]);
+  });
+
+  it("hold for the extension's fixed links to the site too", () => {
+    const extension = join(WEB, "..", "extension");
+    const routes = new Set(topLevelRoutes());
+    const links = [...sourceFiles(join(extension, "src")), ...sourceFiles(join(extension, "entrypoints"))].flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/["'`]https:\/\/opencred\.ai(\/[a-z][^"'`#$]*)?(?:#([^"'`$]*))?["'`]/g)].map((match) => [file, match[1] ?? "/", match[2] ?? null] as const),
+    );
+    expect(links.some(([, path, hash]) => path === "/about" && hash === "contribute")).toBe(true);
+    const broken = links.filter(([, path, hash]) => {
+      const first = path.split("/")[1] ?? "";
+      if (path !== "/" && !routes.has(first)) return true;
+      return hash !== null && !(pageSource(path) ?? "").includes(`id="${hash}"`);
+    });
+    expect(broken.map(([file, path, hash]) => `${file}: ${path}${hash === null ? "" : "#" + hash}`)).toEqual([]);
   });
 
   it("keep the Add to Chrome address in one constant", () => {
