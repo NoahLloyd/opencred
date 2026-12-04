@@ -815,3 +815,27 @@ D
 - **Why:** Aliases and query strings otherwise look like separate pages to crawlers.
 - **Limits:** `/privacy` does not use it yet.
 - **Date:** 2026-12-04
+
+## Etak Labs' imported work counts as a contributor's
+- **What:** Imported claims, criteria and verdicts are the contribution of `etak-labs`. Imported documents are extracted, imported criteria are accepted, and the imported verdict is the first verdict on its claim's panel under the same publication rule. Once a contributed verdict joins, the panel's grade is what the person's page shows and what their scores count.
+- **Why:** One rule for every verdict; volunteers can add to the 3,812 claims Etak judged instead of those claims being closed.
+- **Limits:** Etak's evidence is not in opencred's pool, so provenance lists no research step for it. Imported records are never spot-checked. Etak's model is not recorded and counts for no model family. Later judges can see Etak's verdict.
+- **Date:** 2026-12-04
+
+## An imported not_yet_due is not a verdict on the panel
+- **What:** The 12 imported `not_yet_due` verdicts are left off their claims' panels; those claims publish on their first contributed verdict.
+- **Why:** The publication rule holds a claim on any `not_yet_due`, and an imported verdict is never re-run, so the claims could never publish.
+- **Limits:** Untouched, they display and score as today.
+- **Date:** 2026-12-04
+
+## Criteria are accepted on one review from another account
+- **What:** Criteria are accepted at the first accept from any account other than their author's, and stay accepted. The Etak Labs reviewer slot is optional; a revise or reject from it at or before the first accept turns the criteria back. Turned-back criteria return their claim to the criteria queue for a new version.
+- **Why:** Claims no longer wait for one account, and a revise no longer leaves a claim stuck in the review queue.
+- **Limits:** One accepting reviewer is enough, and a contributor's revise or reject does not block a later accept. Supersedes "Automated criteria review by Etak Labs, as the first reviewer slot".
+- **Date:** 2026-12-04
+
+## Open work breaks ties at random
+- **What:** Each `/api/work` list keeps its priority order and puts items of equal priority in a random order on every request. Claims nobody has judged come before claims that hold a verdict.
+- **Why:** Contributors asking at the same moment were all handed the same first 20 items.
+- **Limits:** Two contributors can still draw the same item by chance; nothing is reserved except judging assignments.
+- **Date:** 2026-12-04
