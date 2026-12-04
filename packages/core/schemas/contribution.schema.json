@@ -14,13 +14,16 @@
       "description": "A candidate public source URL paired with a verbatim quote showing the person speaks in it.",
       "properties": {
         "url": {
-          "$ref": "./common.schema.json#/$defs/HttpUrl"
+          "$ref": "./common.schema.json#/$defs/HttpUrl",
+          "type": "string",
+          "maxLength": 2000
         },
         "title": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 500
         },
         "published_at": {
           "oneOf": [
@@ -41,7 +44,9 @@
         "sample_quote": {
           "type": "string",
           "minLength": 1,
-          "description": "Verbatim quote from the page verified by opencred to confirm the person speaks in this source."
+          "maxLength": 1000,
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){2,}\\s*$|[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}]",
+          "description": "Verbatim quote from the page verified by opencred to confirm the person speaks in this source. At least three words (a quote in a script written without spaces is counted by the quote check) and at most 1,000 characters."
         }
       }
     },
@@ -63,6 +68,7 @@
         "sources": {
           "type": "array",
           "minItems": 1,
+          "maxItems": 20,
           "items": {
             "$ref": "#/$defs/SourceSubmissionItem"
           }
@@ -86,7 +92,10 @@
       "properties": {
         "quote": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){2,}\\s*$|[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}]",
+          "description": "Verbatim quote of the claim. At least three words (a quote in a script written without spaces is counted by the quote check) and at most 1,000 characters; the prompt asks for 60 words or fewer."
         },
         "said_on": {
           "oneOf": [
@@ -103,7 +112,8 @@
         },
         "proposition": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 1000
         },
         "due_date": {
           "oneOf": [
@@ -129,17 +139,20 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 300
         },
         "topic": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "not_checkable_reason": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 500
         }
       }
     },
@@ -161,13 +174,16 @@
           "$ref": "./common.schema.json#/$defs/RecordId"
         },
         "document_url": {
-          "$ref": "./common.schema.json#/$defs/HttpUrl"
+          "$ref": "./common.schema.json#/$defs/HttpUrl",
+          "type": "string",
+          "maxLength": 2000
         },
         "intake_kind": {
           "$ref": "./common.schema.json#/$defs/IntakeKind"
         },
         "claims": {
           "type": "array",
+          "maxItems": 400,
           "items": {
             "$ref": "#/$defs/ExtractedClaimInput"
           }
@@ -189,7 +205,12 @@
           "$ref": "./common.schema.json#/$defs/RecordId"
         },
         "grade_standards": {
-          "$ref": "./criteria.schema.json#/$defs/CriteriaGradeStandards"
+          "$ref": "./criteria.schema.json#/$defs/CriteriaGradeStandards",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2000
+          }
         },
         "judge_at": {
           "$ref": "./common.schema.json#/$defs/IsoDate"
@@ -197,9 +218,11 @@
         "evidence_needed": {
           "type": "array",
           "minItems": 1,
+          "maxItems": 20,
           "items": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 500
           }
         },
         "supersedes_criteria_id": {
@@ -235,7 +258,8 @@
           "$ref": "./common.schema.json#/$defs/CriteriaReviewDecision"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 4000
         }
       }
     },
@@ -250,20 +274,24 @@
         "note",
         "independence"
       ],
-      "description": "Contributor-submitted evidence entry carrying URL, verbatim quote (<=60 words), and note; opencred runs quote and figure checks.",
+      "description": "Contributor-submitted evidence entry carrying URL, verbatim quote (3 to 60 words, at most 1,000 characters), and note; opencred runs quote and figure checks.",
       "properties": {
         "url": {
-          "$ref": "./common.schema.json#/$defs/HttpUrl"
+          "$ref": "./common.schema.json#/$defs/HttpUrl",
+          "type": "string",
+          "maxLength": 2000
         },
         "title": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 500
         },
         "publisher": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 200
         },
         "published_at": {
           "oneOf": [
@@ -276,11 +304,15 @@
           ]
         },
         "quote": {
-          "$ref": "./common.schema.json#/$defs/EvidenceQuote"
+          "$ref": "./common.schema.json#/$defs/EvidenceQuote",
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){2,}\\s*$|[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}]"
         },
         "note": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 1000
         },
         "independence": {
           "$ref": "./common.schema.json#/$defs/EvidenceIndependence"
@@ -305,6 +337,7 @@
         },
         "evidence": {
           "type": "array",
+          "maxItems": 20,
           "items": {
             "$ref": "#/$defs/EvidenceItemInput"
           }
@@ -342,10 +375,12 @@
         },
         "rationale": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 4000
         },
         "evidence_used": {
           "type": "array",
+          "maxItems": 100,
           "items": {
             "$ref": "./common.schema.json#/$defs/RecordId"
           }
@@ -433,12 +468,14 @@
         "contributor": {
           "type": "string",
           "minLength": 1,
+          "maxLength": 200,
           "description": "Contributor account identifier or handle."
         },
         "model": {
           "type": "string",
           "minLength": 1,
-          "description": "Model identifier that produced the contribution (e.g. 'claude-opus-4-6', 'gpt-5.4')."
+          "maxLength": 200,
+          "description": "Model identifier that produced the contribution (e.g. 'claude-opus-4-6', 'gpt-5.4'), as declared by the contributor; opencred does not check it."
         },
         "harness": {
           "$ref": "./common.schema.json#/$defs/HarnessInfo"

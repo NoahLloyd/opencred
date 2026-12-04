@@ -39,7 +39,7 @@ The task follows this prompt as a JSON object:
 
 - `claim_id` and `criteria_id`: from the task.
 - `decision`: `accept` when the criteria pass every check, or fail only in ways that cannot change a verdict. `revise` when they can be fixed with specific changes; a fixed version is written as new criteria. `reject` when the criteria test a different claim from the one the quote makes, or the claim itself should not be checked as extracted (wrong speaker, a quote that does not support the proposition, a claim that is not checkable).
-- `notes`: neutral, specific notes. For `revise`, list each change as the exact new wording or rule, with the check it fixes. For `reject`, say what is wrong with the claim or the criteria. For `accept`, one line is enough.
+- `notes`: neutral, specific notes. For `revise`, list each change as the exact new wording or rule, with the check it fixes. For `reject`, say what is wrong with the claim or the criteria. For `accept`, one line is enough. At most 4,000 characters.
 
 ## Output
 

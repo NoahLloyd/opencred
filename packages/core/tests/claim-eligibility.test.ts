@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  EMPTY_FULL_EXTRACTIONS_REQUIRED,
   FULL_EXTRACTIONS_REQUIRED,
   documentExtractionProgress,
   isClaimScoreEligible,
@@ -13,13 +14,14 @@ const VERIFIED: QuoteCheckResult = { verified: true, checker_version: "qc-1.0.0"
 const QUOTES = ["We will ship two million units in 2025.", "We will open 14 new markets.", "Revenue doubled last year.", "Our margin is 40 per cent."];
 
 describe("documentExtractionProgress", () => {
-  it("is complete after one full extraction; single claims do not count", () => {
+  it("is complete after one full extraction with a verified claim; single claims do not count", () => {
     expect(FULL_EXTRACTIONS_REQUIRED).toBe(1);
     const doc = { id: "d_1", extraction_complete: false };
     const none = documentExtractionProgress(doc, [{ contributor: "alice", intake_kind: "single_submission", verified_quotes: [QUOTES[0]!] }]);
     expect(none).toEqual({
       document_id: "d_1",
       full_extractors: [],
+      empty_full_extractors: [],
       extractions_needed: 1,
       complete: false,
       extractions_disagree: false,
@@ -30,7 +32,49 @@ describe("documentExtractionProgress", () => {
       { contributor: "alice", intake_kind: "single_submission", verified_quotes: [QUOTES[0]!] },
       { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
     ]);
-    expect(one).toMatchObject({ full_extractors: ["bob"], extractions_needed: 0, complete: true, extractions_disagree: false, comparisons: [] });
+    expect(one).toMatchObject({ full_extractors: ["bob"], empty_full_extractors: [], extractions_needed: 0, complete: true, extractions_disagree: false, comparisons: [] });
+    const oneClaim = documentExtractionProgress(doc, [{ contributor: "bob", intake_kind: "document_extraction", verified_quotes: [QUOTES[0]!] }]);
+    expect(oneClaim.complete).toBe(true);
+  });
+
+  it("is not complete after one full extraction that found no checkable claims", () => {
+    expect(EMPTY_FULL_EXTRACTIONS_REQUIRED).toBe(2);
+    const doc = { id: "d_5", extraction_complete: false };
+    const empty = documentExtractionProgress(doc, [{ contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] }]);
+    expect(empty).toMatchObject({ full_extractors: ["mallory"], empty_full_extractors: ["mallory"], extractions_needed: 1, complete: false });
+
+    // The same account sending its empty extraction again, or under another model, changes nothing.
+    const repeated = documentExtractionProgress(doc, [
+      { contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] },
+      { contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] },
+      { contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] },
+    ]);
+    expect(repeated).toMatchObject({ empty_full_extractors: ["mallory"], extractions_needed: 1, complete: false });
+
+    // A single claim beside the empty extraction does not complete the document either.
+    const withSingle = documentExtractionProgress(doc, [
+      { contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] },
+      { contributor: "alice", intake_kind: "single_submission", verified_quotes: [QUOTES[0]!] },
+    ]);
+    expect(withSingle.complete).toBe(false);
+  });
+
+  it("is complete once two different contributors each extracted the document in full and found no checkable claims", () => {
+    const doc = { id: "d_6", extraction_complete: false };
+    const progress = documentExtractionProgress(doc, [
+      { contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] },
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: [] },
+    ]);
+    expect(progress).toMatchObject({ full_extractors: ["bob", "mallory"], empty_full_extractors: ["bob", "mallory"], extractions_needed: 0, complete: true });
+  });
+
+  it("is complete when a second extraction finds a verified claim after an empty one", () => {
+    const doc = { id: "d_7", extraction_complete: false };
+    const progress = documentExtractionProgress(doc, [
+      { contributor: "mallory", intake_kind: "document_extraction", verified_quotes: [] },
+      { contributor: "bob", intake_kind: "document_extraction", verified_quotes: QUOTES },
+    ]);
+    expect(progress).toMatchObject({ empty_full_extractors: ["mallory"], extractions_needed: 0, complete: true, extractions_disagree: true });
   });
 
   it("still compares further full extractions and reports disagreement without reopening the document", () => {

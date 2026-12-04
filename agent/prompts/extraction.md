@@ -32,6 +32,7 @@ The task follows this prompt as a JSON object:
 
 - For `document_extraction`: every factual claim, promise, prediction and guidance figure the person makes, in document order, covering the text evenly from start to end. Do not pick claims for being important, surprising, flattering, unflattering or easy to check. Another agent extracts the same document and the two lists are compared for completeness.
 - Split compound statements into one claim each, each with its own quote. List a claim once, even when the person repeats it.
+- At most 400 claims in one contribution.
 - Also list, as `not_checkable` with a one-line `not_checkable_reason`, statements shaped like a promise or prediction that name no checkable outcome ("we will focus on safety"), so readers can see they were read and why they are not scored.
 - Skip opinions, values, recommendations, definitions, questions, jokes and rhetorical exaggeration, boilerplate and navigation, and anything about anyone's private life, family, health, home or location.
 
@@ -46,15 +47,15 @@ The task follows this prompt as a JSON object:
 
 ## Each claim
 
-- `quote`: the shortest contiguous span that carries the whole claim with all its qualifiers, copied exactly. Keep it to 60 words or fewer.
-- `proposition`: one self-contained, neutral sentence someone could check without the document. Name who and what, give dates, numbers, places and units as stated, and keep every qualifier ("at least", "in the US", "level 5", "by 2030"). Add no facts that are not in the quote or its surroundings.
+- `quote`: the shortest contiguous span that carries the whole claim with all its qualifiers, copied exactly. Keep it to 60 words or fewer (it may never exceed 1,000 characters), and give at least three words: a quote of one or two words is never verified, and a quote must start and end at whole words and whole numbers.
+- `proposition`: one self-contained, neutral sentence someone could check without the document, of at most 1,000 characters. Name who and what, give dates, numbers, places and units as stated, and keep every qualifier ("at least", "in the US", "level 5", "by 2030"). Add no facts that are not in the quote or its surroundings.
 - `claim_type`: as above.
 - `said_on`: when the statement was made, as `{ "date": "...", "precision": "year" | "month" | "day" }`. Usually the document's date. When the document repeats something the person said earlier (a quotation of earlier words, a review of earlier predictions), use that earlier date if the document states it; null if it cannot be dated.
 - `due_date`: for promises and predictions, the stated deadline or horizon; for guidance, the last day of the guided period (a financial year, or a quarter as its last month). Read relative dates ("next year", "within six months") from `said_on`. Null when none is given.
 - `stated_probability`: only when the person states a probability or percentage chance: `{ "value": 0.7, "kind": "exact" }` for "70% likely", `at_least` or `at_most` for a bound ("more than 10% likely"), with the phrase in `raw_text`. For a confidence interval on a quantity ("$500M, 90% CI $300M to $800M"), write the proposition as the interval and give the interval's confidence; never attach it to the central estimate. Otherwise null.
-- `hedging`: the hedge words used ("probably", "I expect", "might"), or null when unhedged.
-- `topic`: two to four words.
-- `not_checkable_reason`: one line for `not_checkable` claims, otherwise null.
+- `hedging`: the hedge words used ("probably", "I expect", "might"), at most 300 characters, or null when unhedged.
+- `topic`: two to four words (at most 100 characters).
+- `not_checkable_reason`: one line (at most 500 characters) for `not_checkable` claims, otherwise null.
 
 ## Output
 

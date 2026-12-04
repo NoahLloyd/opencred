@@ -1,9 +1,4 @@
-import {
-  createStageMarkSvg,
-  formatScore,
-  normalizeConfidence,
-  type SurfaceTheme,
-} from '../lib/score';
+import { createStageMarkSvg, scoreDisplay, type SurfaceTheme } from '../lib/score';
 import type { Platform, Subject } from '../lib/types';
 import type { PopoverController } from './popover';
 
@@ -79,17 +74,32 @@ export function createInlineMark(
   `;
   shadow.appendChild(style);
 
-  const confidence = normalizeConfidence(subject.confidence);
+  // A mark is only mounted for a record that states a score (see shouldShowInlineMark); the
+  // label still says in words what the record says if that ever stops being true.
+  const display = scoreDisplay(subject);
   const button = document.createElement('button');
   button.type = 'button';
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute(
     'aria-label',
-    confidence === 'medium'
-      ? `${subject.name}, opencred score ${formatScore(subject.score)}, medium confidence`
-      : `${subject.name}, opencred score ${formatScore(subject.score)}`,
+    display.kind === 'score'
+      ? display.confidence === 'medium'
+        ? `${subject.name}, opencred score ${display.text}, medium confidence`
+        : `${subject.name}, opencred score ${display.text}`
+      : `${subject.name}, opencred: ${display.label}`,
   );
-  button.appendChild(createStageMarkSvg(subject.score, MARK_SIZE, surface, confidence));
+  button.setAttribute(
+    'aria-description',
+    'Enter opens the record. Down Arrow moves to the score breakdown.',
+  );
+  button.appendChild(
+    createStageMarkSvg(
+      subject.score,
+      MARK_SIZE,
+      surface,
+      display.kind === 'score' ? display.confidence : 'unstated',
+    ),
+  );
   shadow.appendChild(button);
 
   const stopBubble = (event: Event) => {
@@ -122,6 +132,9 @@ export function createInlineMark(
   });
   button.addEventListener('blur', () => {
     popover.onTriggerBlur(host);
+  });
+  button.addEventListener('keydown', (event) => {
+    popover.onTriggerKeyDown(host, event);
   });
 
   button.addEventListener('pointerdown', (event) => {

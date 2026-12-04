@@ -8,7 +8,7 @@ import {
   type SpotCheckSelectionOptions,
   type SpotCheckTask,
 } from "@opencred/core";
-import { bearerToken, sameSecret } from "./auth";
+import { bearerToken, parseNamedKeys, sameSecret } from "./auth";
 import { publicationFor, type ApiState, type StoredContribution } from "./state";
 import type { RecordStore } from "./store";
 
@@ -107,12 +107,7 @@ function disputeKey(claimId: string): string {
 
 /** Maintainer keys from OPENCRED_MAINTAINER_KEYS: comma-separated "name=key" pairs, like auditor keys. */
 export function maintainerKeysFromEnvironment(env: Record<string, string | undefined> = process.env): ReadonlyMap<string, string> {
-  const keys = new Map<string, string>();
-  for (const pair of (env.OPENCRED_MAINTAINER_KEYS ?? "").split(",")) {
-    const [name, key] = pair.split("=").map((part) => part.trim());
-    if (name && key) keys.set(name.toLowerCase(), key);
-  }
-  return keys;
+  return parseNamedKeys(env.OPENCRED_MAINTAINER_KEYS);
 }
 
 /** The maintainer a request's bearer key belongs to, or null. */

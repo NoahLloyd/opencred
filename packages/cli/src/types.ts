@@ -55,18 +55,34 @@ interface Section<T> {
 /** GET /api/work. */
 export interface WorkResponse {
   generated_at: string;
+  /** The method version the site accepts contributions under; any other is refused with 409. */
+  method_version?: string;
+  /** How the lists are ordered, in words. */
+  ordering?: string;
+  /** How criteria review works, in words. */
+  criteria_review?: { how: string };
+  /** The criteria reviewer slots in force, with the prompt each applies. */
+  criteria_reviewer_slots?: { id: string; label: string; prompt: string; required: boolean }[];
   people_with_coverage_gaps: Section<WorkPerson>;
   documents_needing_extraction: Section<WorkDocument>;
-  claims_needing_criteria: Section<{ claim_id: string; person_id: string; proposition: string }>;
+  claims_needing_criteria: Section<{
+    claim_id: string;
+    person_id: string;
+    proposition: string;
+    /** Set when a reviewer turned the claim's criteria back: the new version must supersede these. */
+    turned_back?: { criteria_id: string; reviews: Record<string, number> };
+  }>;
   criteria_needing_review: Section<{
     claim_id: string;
     criteria_id: string;
     submitted_at: string;
     reviews: Record<string, number>;
-    /** Required reviewer slots that have not reviewed these criteria yet. */
+    /** Required reviewer slots that have not reviewed these criteria yet. No slot is required today. */
     awaiting_reviewers?: string[];
+    /** Reviewer slots, required or not, that have not reviewed these criteria yet: what a slot's own account works through. */
+    open_reviewer_slots?: string[];
   }>;
-  claims_needing_research: Section<{ claim_id: string; criteria_id: string; evidence_items: number }>;
+  claims_needing_research: Section<{ claim_id: string; criteria_id: string; evidence_items: number; verdicts?: number }>;
   /** Claims that can take a verdict, least checked first (fewest verdicts, then fewest model families). */
   claims_needing_verdicts?: Section<JudgeableClaim>;
   judging: {
@@ -91,7 +107,7 @@ export interface ClaimPerson {
   id: string;
   slug: string;
   name: string;
-  kind: "person" | "organization";
+  kind: "person" | "organisation";
   role: string | null;
   description: string | null;
   aliases: string[];
@@ -235,10 +251,49 @@ export interface ContributionEnvelope {
   payload: Record<string, unknown>;
 }
 
-/** GET /api/subjects: the site's public index, used only to name people in tasks. */
-export interface SubjectsIndex {
-  count: number;
-  subjects: { id: string; slug: string; name: string; role?: string | null }[];
+/** A source document as the documents API publishes it. */
+export interface DocumentView {
+  id: string;
+  url: string;
+  title: string;
+  publisher: string | null;
+  published_at: DateWithPrecision | null;
+  source_kind: string | null;
+  forward_looking: boolean | null;
+  archive_status: string;
+  person_ids: string[];
+}
+
+/** GET /api/documents/[id]: the document and the tracked people who speak in it. */
+export interface DocumentContext {
+  document: DocumentView;
+  persons: ClaimPerson[];
+  /** Where opencred's archived text of the document is served, or null while it is not archived. */
+  text_url: string | null;
+}
+
+/** GET /api/documents?person_id=: a person's record and the documents on their source list. */
+export interface PersonDocuments {
+  person: ClaimPerson;
+  total: number;
+  documents: DocumentView[];
+}
+
+/** GET /api/documents/[id]/text: opencred's archived text, or the first part of a long one. */
+export interface DocumentText {
+  text: string;
+  /** Length of the whole archived text in characters. */
+  chars: number;
+  truncated: boolean;
+  sha256: string | null;
+}
+
+/** GET /api/method?files=1: the method the site accepts contributions under. */
+export interface MethodResponse {
+  method_version: string;
+  hash?: string;
+  /** Every file the method version is computed over, by repository-relative path. */
+  files?: { path: string; content: string }[];
 }
 
 /** GET /api/auth/whoami: the account behind a key. */

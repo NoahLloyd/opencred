@@ -1,12 +1,15 @@
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
 
+/** A confidence level as the record states it, or 'unstated' when the record does not state one. */
+export type ConfidenceState = ConfidenceLevel | 'unstated';
+
 export type Interval80 = [number, number];
 
 export type SubScoreKey = 'factual' | 'prediction' | 'promise' | 'guidance';
 
 export interface SubScoreDetail {
   score: number;
-  confidence?: ConfidenceLevel;
+  confidence?: string | null;
   n_resolved?: number;
   interval_80?: Interval80 | null;
 }
@@ -39,7 +42,8 @@ export interface ClaimCheckedInfo {
 
 export interface Claim {
   id: string;
-  type: 'prediction' | 'promise' | 'factual' | 'guidance' | string;
+  /** Absent on records that do not state a type; never assume one. */
+  type?: 'prediction' | 'promise' | 'factual' | 'guidance' | string | null;
   outcome: ClaimOutcome | string;
   proposition?: string;
   quote: string;
@@ -66,8 +70,11 @@ export interface Subject {
   linkedin_slug?: string | null;
   bluesky_handle?: string | null;
   score: number;
-  confidence?: ConfidenceLevel;
+  /** 'high', 'medium' or 'low' as the API states it. Anything else is treated as not stated. */
+  confidence?: string | null;
   interval_80?: Interval80 | null;
+  /** True when the person has fewer than five resolved claims, so no score is shown. */
+  insufficient_record?: boolean;
   n_resolved: number;
   n_total_claims?: number;
   etak_url?: string | null;

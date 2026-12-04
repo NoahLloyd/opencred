@@ -41,8 +41,8 @@ The task follows this prompt as a JSON object:
 - `claim_id` and `criteria_id`: from the task.
 - `grade`: one of `true`, `mostly_true`, `mixed`, `mostly_false`, `false`, `unresolvable`, `not_yet_due`.
 - `on_time`: for a promise, true if delivered on or before the deadline, false if delivered late or not delivered, null if there was no deadline or the evidence does not show timing. Null for every other claim type.
-- `rationale`: two to four neutral sentences citing evidence ids, saying what the evidence shows and which standard it meets. State no figure or fact that is not in a cited quote. Never comment on motives, honesty or character.
-- `evidence_used`: the ids of the evidence items your verdict rests on; empty when none bears on the claim.
+- `rationale`: two to four neutral sentences (at most 4,000 characters) citing evidence ids, saying what the evidence shows and which standard it meets. State no figure or fact that is not in a cited quote. Never comment on motives, honesty or character.
+- `evidence_used`: the ids of the evidence items your verdict rests on, at most 100; empty when none bears on the claim.
 - `evidence_basis`: what the verdict rests on. `independent`: at least one source independent of the person. `official_record`: only the person's official records or the published deliverable itself. `self_statement`: only the person's ordinary statements (the grade is then `unresolvable`). `none`: no evidence bears on the claim.
 
 ## Output

@@ -19,12 +19,16 @@
       "types": "./dist/current-method-version.d.ts",
       "import": "./dist/current-method-version.js"
     },
+    "./current-method-files": {
+      "types": "./dist/current-method-files.d.ts",
+      "import": "./dist/current-method-files.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "scripts": {
     "generate:types": "bun scripts/generate-types.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && tsc -p tsconfig.build.json && bun scripts/write-method-version.ts",
+    "build": "tsc --noEmit && tsc -p tsconfig.build.json && bun scripts/write-method-version.ts && bun scripts/write-method-files.ts",
     "test": "bun test"
   },
   "dependencies": {

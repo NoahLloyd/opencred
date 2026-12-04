@@ -1,11 +1,11 @@
-import { normalizeConfidence, pieWedgePath, scoreColor, type SurfaceTheme } from '../lib/score';
-import type { ConfidenceLevel } from '../lib/types';
+import { pieWedgePath, scoreColor, type SurfaceTheme } from '../lib/score';
+import type { ConfidenceState } from '../lib/types';
 
 interface StageMarkProps {
   score: number;
   size?: number;
   surface?: SurfaceTheme;
-  confidence?: ConfidenceLevel;
+  confidence?: ConfidenceState;
   colorOverride?: string;
 }
 
@@ -18,7 +18,7 @@ export function StageMark({
 }: StageMarkProps) {
   const color = colorOverride ?? scoreColor(score, surface);
   const share = Math.max(0, Math.min(1, score / 100));
-  const isMedium = normalizeConfidence(confidence) === 'medium';
+  const isMedium = confidence === 'medium';
 
   return (
     <svg

@@ -2,42 +2,49 @@ import { shouldShowInlineMark, type SurfaceTheme } from '../lib/score';
 import {
   extractBlueskyHandleFromHref,
   extractLinkedInKeyFromHref,
-  extractXHandleFromHref,
   LINKEDIN_ROOT_PATH_RE,
-  normalizeBlueskyHandle,
   type SubjectIndex,
 } from '../lib/subjects';
-import type { Platform, Subject } from '../lib/types';
+import type { Platform } from '../lib/types';
+import {
+  BLUESKY_ANCHOR_SELECTOR,
+  BLUESKY_PROFILE_CARD_SELECTOR,
+  BLUESKY_PROFILE_HEADER_SELECTOR,
+  getVisibleText,
+  resolveBlueskyAuthorAnchor,
+  resolveBlueskyProfileHeader,
+  resolveXContainer,
+  X_CONTAINER_SELECTOR,
+  X_HEADER_SELECTOR,
+  X_LEGACY_HEADER_SELECTOR,
+  X_LEGACY_HOVER_CARD_SELECTOR,
+  X_LEGACY_NAME_SELECTOR,
+} from './identity';
 import { createInlineMark, MARK_SIZE } from './mark';
 import type { PopoverController } from './popover';
 
 interface MountedEntry {
   slug: string;
   mark: HTMLSpanElement;
+  /** The author link the mark was mounted for, when the entry is keyed by its row or card. */
+  anchor?: Element;
 }
 
+// Marks are tracked only through weak references and the document itself. A mark whose post has
+// been removed from the page (infinite scroll) is then unreachable and can be collected; nothing
+// here keeps it, its listeners or its subject alive.
 let mountedState = new WeakMap<Element, MountedEntry>();
-const activeMarks = new Set<HTMLSpanElement>();
 const ownNodes = new WeakSet<Node>();
+const MARK_SELECTOR = 'span[data-opencred-mark="1"]';
 
-const X_CONTAINER_SELECTOR =
-  '[data-testid="User-Name"], [data-testid="UserName"], [data-testid="HoverCard"]';
 const LINKEDIN_ANCHOR_SELECTOR = 'a[href*="/in/"], a[href*="/company/"]';
 const LINKEDIN_H1_SELECTOR = 'main h1, h1.text-heading-xlarge, .pv-top-card h1, .org-top-card h1';
 const LINKEDIN_CARD_OR_HEADER_SELECTOR =
   'article, .feed-shared-update-v2, .update-components-actor, .update-components-actor__container, .feed-shared-actor, .pv-top-card, .org-top-card, [data-urn*="urn:li:activity"]';
 const LINKEDIN_POST_BODY_SELECTOR =
   'p, .update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text, .comments-comment-item__main-content, .comments-comment-entity__content';
-const BLUESKY_PROFILE_HEADER_SELECTOR = '[data-testid="profileHeaderDisplayName"]';
-const BLUESKY_PROFILE_HANDLE_SELECTOR = '[data-testid="profileHeaderHandle"]';
-const BLUESKY_ANCHOR_SELECTOR = 'a[href*="/profile/"]';
-const BLUESKY_POST_BODY_SELECTOR = '[data-testid="postText"]';
-const BLUESKY_NAV_SELECTOR = 'nav, [role="navigation"]';
-const BLUESKY_PROFILE_CARD_SELECTOR = '[data-testid^="profileCard-"]';
 const BLUESKY_ROW_STOP_SELECTOR =
   'article, main, [data-testid^="feedItem"], [data-testid^="postThreadItem"], [data-testid^="profileCard-"]';
-const BLUESKY_HANDLE_MENTION_RE =
-  /@([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)/gi;
 const BLUESKY_HANDLE_MENTION_TEST_RE =
   /@([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)/i;
 
@@ -71,26 +78,6 @@ export function detectPlatform(): Platform | null {
   return null;
 }
 
-function getVisibleText(root: Element): string {
-  const parts: string[] = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (!parent) return NodeFilter.FILTER_REJECT;
-      if (isOwnMarkNode(parent)) return NodeFilter.FILTER_REJECT;
-      if (parent.closest('.visually-hidden, .sr-only, [hidden]')) return NodeFilter.FILTER_REJECT;
-      return NodeFilter.FILTER_ACCEPT;
-    },
-  });
-  let current = walker.nextNode();
-  while (current) {
-    const text = current.textContent?.trim();
-    if (text) parts.push(text);
-    current = walker.nextNode();
-  }
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
-}
-
 function findDirectTextContainer(el: Element): Element | null {
   const ariaHiddenSpan = el.querySelector('span[aria-hidden="true"]');
   if (ariaHiddenSpan && getVisibleText(ariaHiddenSpan).length > 0) {
@@ -103,40 +90,51 @@ function findDirectTextContainer(el: Element): Element | null {
   return null;
 }
 
-const mountedSlugsByMark = new Map<HTMLSpanElement, string>();
-
 function clearMounted(container: Element): void {
   const prev = mountedState.get(container);
   if (prev) {
     prev.mark.remove();
-    activeMarks.delete(prev.mark);
-    mountedSlugsByMark.delete(prev.mark);
     mountedState.delete(container);
   }
 }
 
-function registerMounted(container: Element, slug: string, mark: HTMLSpanElement): void {
-  mountedState.set(container, { slug, mark });
-  activeMarks.add(mark);
-  mountedSlugsByMark.set(mark, slug);
+function registerMounted(
+  container: Element,
+  slug: string,
+  mark: HTMLSpanElement,
+  anchor?: Element,
+): void {
+  mountedState.set(container, { slug, mark, anchor });
   ownNodes.add(mark);
 }
 
+/**
+ * Removes whatever mark was mounted for this link, wherever it was keyed (the link, its row or its
+ * card). Used when a link the page has reused no longer names a subject or is no longer an author
+ * link, so a mark never outlives the evidence it was mounted on.
+ */
+function clearMountedForAnchor(anchor: Element, scopes: Array<Element | null | undefined>): void {
+  clearMounted(anchor);
+  for (const scope of scopes) {
+    if (scope && mountedState.get(scope)?.anchor === anchor) clearMounted(scope);
+  }
+}
+
+/** Adds the page's header elements to an incremental scan: the evidence for a header (the page
+ *  URL, the handle line beside it) can change without the header element itself changing. */
+function addHeaders(target: Set<Element>, selector: string, roots?: Iterable<Element>): void {
+  if (!roots) return;
+  document.querySelectorAll(selector).forEach((el) => target.add(el));
+}
+
+/** The slugs of the marks currently on the page, in document order. */
 export function getMountedSlugs(): string[] {
   const seen = new Set<string>();
-  const result: string[] = [];
-  for (const [mark, slug] of mountedSlugsByMark.entries()) {
-    if (!mark.isConnected) {
-      mountedSlugsByMark.delete(mark);
-      activeMarks.delete(mark);
-      continue;
-    }
-    if (!seen.has(slug)) {
-      seen.add(slug);
-      result.push(slug);
-    }
-  }
-  return result;
+  document.querySelectorAll<HTMLSpanElement>(MARK_SELECTOR).forEach((mark) => {
+    const slug = mark.getAttribute('data-opencred-slug');
+    if (slug) seen.add(slug);
+  });
+  return Array.from(seen);
 }
 
 function collectMatchingElements<T extends Element>(
@@ -161,58 +159,6 @@ function collectMatchingElements<T extends Element>(
     root.querySelectorAll<T>(selector).forEach((el) => results.add(el));
   }
   return results;
-}
-
-function resolveXSubject(
-  container: Element,
-  index: SubjectIndex,
-): { subject: Subject; anchor: HTMLAnchorElement | null } | null {
-  const anchors = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href]'));
-  const origin = window.location.origin.startsWith('http') ? window.location.origin : 'https://x.com';
-
-  let matchedSubject: Subject | null = null;
-  let displayAnchor: HTMLAnchorElement | null = null;
-
-  for (const anchor of anchors) {
-    const href = anchor.getAttribute('href');
-    if (!href) continue;
-    const handle = extractXHandleFromHref(href, origin);
-    if (!handle) continue;
-    const subject = index.byXHandle.get(handle);
-    if (!subject) continue;
-
-    matchedSubject = subject;
-    const text = getVisibleText(anchor);
-    if (text && !text.startsWith('@')) {
-      displayAnchor = anchor;
-      break;
-    }
-    if (!displayAnchor) {
-      displayAnchor = anchor;
-    }
-  }
-
-  if (matchedSubject) {
-    return { subject: matchedSubject, anchor: displayAnchor };
-  }
-
-  // Profile header [data-testid="UserName"] on X often renders plain spans without an anchor.
-  if (container.getAttribute('data-testid') === 'UserName') {
-    const pathHandle = extractXHandleFromHref(window.location.pathname, origin);
-    if (pathHandle) {
-      const subject = index.byXHandle.get(pathHandle);
-      if (subject) return { subject, anchor: null };
-    }
-    const text = getVisibleText(container);
-    const handleMatch = text.match(/@([A-Za-z0-9_]{1,15})/);
-    const matchedHandle = handleMatch?.[1];
-    if (matchedHandle) {
-      const subject = index.byXHandle.get(matchedHandle.toLowerCase());
-      if (subject) return { subject, anchor: null };
-    }
-  }
-
-  return null;
 }
 
 function isFlexRow(style: CSSStyleDeclaration): boolean {
@@ -529,25 +475,81 @@ function mountLinkedInMarkOutsideAnchor(
   return true;
 }
 
+/**
+ * The element holding a display name and nothing but its badges (verified tick, affiliation). On
+ * the logged-out site the badges are siblings of the name, so the mark goes at the end of this
+ * group instead of between the name and its badges.
+ */
+function findXNameGroup(nameEl: Element): Element | null {
+  const parent = nameEl.parentElement;
+  if (!parent || parent.children.length < 2) return null;
+  return getVisibleText(parent) === getVisibleText(nameEl) ? parent : null;
+}
+
+function mountXMark(
+  container: Element,
+  anchor: HTMLAnchorElement | null,
+  mark: HTMLSpanElement,
+): void {
+  const isLegacy = container.matches(
+    `${X_LEGACY_NAME_SELECTOR}, ${X_LEGACY_HEADER_SELECTOR}, ${X_LEGACY_HOVER_CARD_SELECTOR}`,
+  );
+
+  if (!isLegacy) {
+    // Logged-out site: the name is a link inside a post, or the page heading itself.
+    const group = findXNameGroup(anchor ?? container);
+    if (group) {
+      const lastChild = group.lastElementChild;
+      group.appendChild(mark);
+      applyXMarkSpacing(mark, lastChild);
+      return;
+    }
+    if (!anchor) {
+      const lastChild = container.lastElementChild;
+      container.appendChild(mark);
+      applyXMarkSpacing(mark, lastChild);
+      return;
+    }
+  }
+
+  if (anchor && anchor.parentElement && container.contains(anchor.parentElement)) {
+    // Walk up past React Native Web wrappers to see if the name lives in a horizontal flex-row
+    // (standard feed tweet) vs a stacked flex-column (HoverCard, tweet detail header, etc.).
+    const { target: mountTarget, inFlexRow } = findXInlineMountTarget(anchor, container);
+    if (inFlexRow) {
+      mountTarget.insertAdjacentElement('afterend', mark);
+      applyXMarkSpacing(mark, mountTarget);
+    } else {
+      // Stacked layout (HoverCard, focal tweet header, etc.): append cleanly inside the inner
+      // horizontal name+badges row so the ring NEVER drops onto a new vertical line.
+      const nameRow = findXProfileNameRow(anchor);
+      const lastChild = nameRow.lastElementChild;
+      nameRow.appendChild(mark);
+      applyXMarkSpacing(mark, lastChild);
+    }
+    return;
+  }
+
+  const nameRow = findXProfileNameRow(container);
+  const lastChild = nameRow.lastElementChild;
+  nameRow.appendChild(mark);
+  applyXMarkSpacing(mark, lastChild);
+}
+
 export function scanX(
   index: SubjectIndex,
   surface: SurfaceTheme,
   popover: PopoverController,
   roots?: Iterable<Element>,
 ): number {
+  const origin = window.location.origin.startsWith('http') ? window.location.origin : 'https://x.com';
   const containers = collectMatchingElements<Element>(X_CONTAINER_SELECTOR, roots);
+  addHeaders(containers, X_HEADER_SELECTOR, roots);
   let mountedCount = 0;
 
   for (const container of containers) {
-    // Avoid processing a User-Name nested inside a HoverCard twice; let User-Name handle itself.
-    if (
-      container.getAttribute('data-testid') === 'HoverCard' &&
-      container.querySelector('[data-testid="User-Name"], [data-testid="UserName"]')
-    ) {
-      continue;
-    }
-
-    const resolved = resolveXSubject(container, index);
+    // Who, if anyone, this element belongs to is decided in identity.ts; this only mounts.
+    const resolved = resolveXContainer(container, window.location.pathname, index, origin);
     const visibleResolved = resolved && shouldShowInlineMark(resolved.subject) ? resolved : null;
     const existing = mountedState.get(container);
     if (existing) {
@@ -565,29 +567,7 @@ export function scanX(
 
     const { subject, anchor } = visibleResolved;
     const mark = createInlineMark(subject, surface, popover, 'x');
-
-    if (anchor && anchor.parentElement && container.contains(anchor.parentElement)) {
-      // Walk up past React Native Web wrappers to see if the name lives in a horizontal flex-row
-      // (standard feed tweet) vs a stacked flex-column (HoverCard, tweet detail header, etc.).
-      const { target: mountTarget, inFlexRow } = findXInlineMountTarget(anchor, container);
-      if (inFlexRow) {
-        mountTarget.insertAdjacentElement('afterend', mark);
-        applyXMarkSpacing(mark, mountTarget);
-      } else {
-        // Stacked layout (HoverCard, focal tweet header, etc.): append cleanly inside the inner
-        // horizontal name+badges row so the ring NEVER drops onto a new vertical line.
-        const nameRow = findXProfileNameRow(anchor);
-        const lastChild = nameRow.lastElementChild;
-        nameRow.appendChild(mark);
-        applyXMarkSpacing(mark, lastChild);
-      }
-    } else {
-      const nameRow = findXProfileNameRow(container);
-      const lastChild = nameRow.lastElementChild;
-      nameRow.appendChild(mark);
-      applyXMarkSpacing(mark, lastChild);
-    }
-
+    mountXMark(container, anchor, mark);
     registerMounted(container, subject.slug, mark);
     mountedCount += 1;
   }
@@ -701,44 +681,6 @@ export function scanLinkedIn(
   return mountedCount;
 }
 
-function resolveBlueskyProfileHeaderSubject(
-  header: Element,
-  index: SubjectIndex,
-  origin: string,
-): Subject | null {
-  const pathHandle = extractBlueskyHandleFromHref(window.location.pathname, origin);
-  if (pathHandle) {
-    const subject = index.byBlueskyHandle.get(pathHandle);
-    if (subject) return subject;
-  }
-
-  // Fallback for /profile/did:... URLs: scan profileHeaderHandle or nearby header text for @<domain-handle>.
-  const headerContainer =
-    header.closest('[data-testid="profileView"]') ??
-    header.parentElement?.parentElement ??
-    header.parentElement;
-  if (!headerContainer) return null;
-
-  const handleEl = headerContainer.querySelector(BLUESKY_PROFILE_HANDLE_SELECTOR);
-  if (handleEl) {
-    const candidate = normalizeBlueskyHandle(getVisibleText(handleEl));
-    if (candidate) {
-      const subject = index.byBlueskyHandle.get(candidate);
-      if (subject) return subject;
-    }
-  }
-
-  const text = getVisibleText(headerContainer);
-  for (const match of text.matchAll(BLUESKY_HANDLE_MENTION_RE)) {
-    const candidate = match[1]?.toLowerCase();
-    if (!candidate) continue;
-    const subject = index.byBlueskyHandle.get(candidate);
-    if (subject) return subject;
-  }
-
-  return null;
-}
-
 function findBlueskyFlexRow(
   anchor: HTMLAnchorElement,
 ): { row: Element; rowChild: Element } | null {
@@ -772,33 +714,6 @@ function isBlueskyBadgeSibling(el: Element | null): boolean {
     },
   });
   return walker.nextNode() === null;
-}
-
-function hasDisplayNameAnchorForHandle(
-  container: Element,
-  handle: string,
-  origin: string,
-  excludeAnchor: HTMLAnchorElement,
-  directChildrenOnly = false,
-): boolean {
-  const candidates = directChildrenOnly
-    ? Array.from(container.children).filter(
-        (child): child is HTMLAnchorElement =>
-          child.tagName.toLowerCase() === 'a' && child.hasAttribute('href'),
-      )
-    : Array.from(container.querySelectorAll<HTMLAnchorElement>(BLUESKY_ANCHOR_SELECTOR));
-
-  for (const other of candidates) {
-    if (other === excludeAnchor) continue;
-    const otherHref = other.getAttribute('href');
-    if (!otherHref) continue;
-    if (extractBlueskyHandleFromHref(otherHref, origin) !== handle) continue;
-    const otherText = getVisibleText(other);
-    if (otherText.length > 0 && !otherText.startsWith('@')) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function rowHasOnlyHandle(row: Element, handle: string, origin: string): boolean {
@@ -877,8 +792,10 @@ export function scanBluesky(
 
   // 1. Profile header ([data-testid="profileHeaderDisplayName"]).
   const headers = collectMatchingElements<Element>(BLUESKY_PROFILE_HEADER_SELECTOR, roots);
+  addHeaders(headers, BLUESKY_PROFILE_HEADER_SELECTOR, roots);
   for (const header of headers) {
-    const resolved = resolveBlueskyProfileHeaderSubject(header, index, origin);
+    // Only the handle in the page URL names the account; the bio and header text are never read.
+    const resolved = resolveBlueskyProfileHeader(header, window.location.pathname, index, origin);
     const subject = resolved && shouldShowInlineMark(resolved) ? resolved : null;
 
     const existing = mountedState.get(header);
@@ -899,47 +816,28 @@ export function scanBluesky(
     mountedCount += 1;
   }
 
-  // 2. Feed posts, replies, quote posts, thread anchors, hover cards, and profile cards.
+  // 2. Author links of posts, replies and quote posts, and profile cards. A post is matched only
+  //    by its author link; mentions, bios and "Reposted by" lines never match.
   const anchors = collectMatchingElements<HTMLAnchorElement>(BLUESKY_ANCHOR_SELECTOR, roots);
   for (const anchor of anchors) {
-    if (anchor.closest(BLUESKY_POST_BODY_SELECTOR)) continue;
-    if (anchor.closest(BLUESKY_NAV_SELECTOR)) continue;
-    if (anchor.closest(BLUESKY_PROFILE_HEADER_SELECTOR)) continue;
-
-    const visibleText = getVisibleText(anchor);
-    if (visibleText.length === 0) continue;
-
-    const href = anchor.getAttribute('href');
-    if (!href) continue;
-
-    const handle = extractBlueskyHandleFromHref(href, origin);
-    if (!handle) continue;
-
-    const subject = index.byBlueskyHandle.get(handle);
-    if (!subject) continue;
-
+    // Who, if anyone, this link belongs to is decided in identity.ts; this only mounts.
+    const match = resolveBlueskyAuthorAnchor(anchor, index, origin);
     const flexRow = findBlueskyFlexRow(anchor);
     const profileCard = anchor.closest(BLUESKY_PROFILE_CARD_SELECTOR);
 
-    // PostMeta renders display name and @handle as sibling links in the same row;
-    // skip the @handle link when a display-name link for the same handle is present.
-    if (visibleText.startsWith('@')) {
-      if (
-        (flexRow && hasDisplayNameAnchorForHandle(flexRow.row, handle, origin, anchor)) ||
-        (profileCard && hasDisplayNameAnchorForHandle(profileCard, handle, origin, anchor)) ||
-        (anchor.parentElement &&
-          hasDisplayNameAnchorForHandle(anchor.parentElement, handle, origin, anchor, true))
-      ) {
-        continue;
-      }
+    if (!match) {
+      // Not a subject's author link (or no longer one): make sure no mark stays beside it.
+      clearMountedForAnchor(anchor, [flexRow?.row, profileCard]);
+      continue;
     }
+    const { subject, handle } = match;
 
     const scope =
       profileCard ??
       (flexRow && rowHasOnlyHandle(flexRow.row, handle, origin) ? flexRow.row : anchor);
 
     if (!shouldShowInlineMark(subject)) {
-      clearMounted(scope);
+      clearMountedForAnchor(anchor, [flexRow?.row, profileCard]);
       continue;
     }
 
@@ -989,7 +887,7 @@ export function scanBluesky(
       }
     }
 
-    registerMounted(scope, subject.slug, mark);
+    registerMounted(scope, subject.slug, mark, anchor);
     mountedCount += 1;
   }
 
@@ -997,8 +895,6 @@ export function scanBluesky(
 }
 
 export function removeAllMarks(): void {
-  activeMarks.forEach((mark) => mark.remove());
-  activeMarks.clear();
-  mountedSlugsByMark.clear();
+  document.querySelectorAll(MARK_SELECTOR).forEach((mark) => mark.remove());
   mountedState = new WeakMap<Element, MountedEntry>();
 }

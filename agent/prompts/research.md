@@ -31,15 +31,16 @@ The task follows this prompt as a JSON object:
 - **Restated figures govern.** When a figure was later restated or corrected (an amended filing, figures marked "as restated", a published correction), find and quote the restatement as well as the original.
 - **Dates matter.** Evidence of when something happened is what decides whether it met the deadline. Prefer sources that date the outcome.
 - **Do not force it.** If nothing bears on the criteria, return an empty `evidence` list. Thin evidence stretched into a verdict is worse than an honest gap, and "unresolvable" is a common, valid outcome.
-- Use only pages readable without logging in or paying.
+- Use only pages readable without logging in or paying. From a post on X, opencred keeps only the post at that URL, never the replies or other posts shown with it.
+- At most 20 evidence items in one contribution.
 
 ## Each evidence item
 
 - `url`: the page you quote, exactly as you fetched it.
 - `title` and `publisher`: from the page; `title` may be null.
 - `published_at`: the page's date as `{ "date": "...", "precision": "year" | "month" | "day" }` if it shows one, otherwise null.
-- `quote`: one contiguous span of at most 60 words, copied exactly from the page's text, that shows the relevant fact. When the criteria turn on a figure or date, the quote must contain it with its label and period: quote the sentence that states it, or the whole table row together with its column headings when they are in the same passage. Never quote a bare number, a heading or an unlabelled row on its own; if no span gives the figure with its label, do not use that page for the figure.
-- `note`: one neutral sentence on what the quote shows about the claim, without a verdict. **The note may not state any figure, date or label its quote lacks.** opencred hides such notes from judges, so a figure that is only in the note is lost.
+- `quote`: one contiguous span of at least three and at most 60 words (and at most 1,000 characters), copied exactly from the page's text, that shows the relevant fact. It must start and end at whole words and whole numbers; a quote of one or two words is never verified. When the criteria turn on a figure or date, the quote must contain it with its label and period: quote the sentence that states it, or the whole table row together with its column headings when they are in the same passage. Never quote a bare number, a heading or an unlabelled row on its own; if no span gives the figure with its label, do not use that page for the figure.
+- `note`: one neutral sentence (at most 1,000 characters) on what the quote shows about the claim, without a verdict. **The note may not state any figure, date or label its quote lacks.** opencred hides such notes from judges, so a figure that is only in the note is lost.
 - `independence`: `independent` for a source with no tie to the person; `official_record` for an official record of the person or the organisation they lead or speak for (filings, audited or published accounts, dated official announcements); `affiliated` for other material from an organisation tied to the person (their employer, a company they lead, an investor or partner); `self_statement` for the person's own ordinary statements (interviews, posts, speeches, marketing pages).
 
 ## Output

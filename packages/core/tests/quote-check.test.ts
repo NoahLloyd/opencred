@@ -3,8 +3,13 @@ import {
   checkFigures,
   checkQuote,
   CLAIM_CONTEXT_WORDS,
+  countQuoteWords,
   extractClaimContext,
   extractFigureMentions,
+  MAX_FUZZY_CELLS,
+  MAX_HYPHEN_SEARCH_STEPS,
+  MAX_MID_WORD_OCCURRENCES,
+  MIN_QUOTE_WORDS,
   normalizeCandidateQuote,
   normalizeQuoteCheckText,
   prepareQuoteCheckPage,
@@ -44,7 +49,7 @@ function quoteResult(quote: string, page: string) {
 
 describe("QUOTE_CHECKER_VERSION", () => {
   it("is stored on every quote and figure result", () => {
-    expect(QUOTE_CHECKER_VERSION.length).toBeGreaterThan(0);
+    expect(QUOTE_CHECKER_VERSION).toBe("qc-2.0.0");
     expect(quoteResult("We're not going", NEWS_PAGE).checker_version).toBe(QUOTE_CHECKER_VERSION);
     expect(quoteResult("We are not going", NEWS_PAGE).checker_version).toBe(QUOTE_CHECKER_VERSION);
     expect(quoteResult("", NEWS_PAGE).checker_version).toBe(QUOTE_CHECKER_VERSION);
@@ -171,8 +176,8 @@ describe("checkQuote: PDF text with hyphenation, ligatures and soft hyphens", ()
 
   it("never makes a hyphen optional away from a line break", () => {
     const page = "We use state-of-the-art methods.";
-    expect(quoteResult("state-of-the-art", page).verified).toBe(true);
-    expect(quoteResult("stateoftheart", page).verified).toBe(false);
+    expect(quoteResult("We use state-of-the-art methods", page).verified).toBe(true);
+    expect(quoteResult("We use stateoftheart methods", page).verified).toBe(false);
   });
 
   it("reports offsets into the normalised page text", () => {
@@ -260,16 +265,207 @@ describe("checkQuote: empty quotes", () => {
   });
 
   it("never verifies against an empty page", () => {
-    const result = quoteResult("We will", "");
+    const result = quoteResult("We will see", "");
     expect(result.verified).toBe(false);
     expect(result.fuzzy_similarity).toBe(0);
   });
 });
 
+describe("checkQuote: a quote needs at least three words", () => {
+  const page = "The minister said: we will not raise taxes. Asked again, she said no.";
+
+  it("never verifies a quote of one or two words, even when the page has it", () => {
+    expect(MIN_QUOTE_WORDS).toBe(3);
+    for (const quote of ["we", "will not", "\"raise taxes.\"", "no", "taxes", "... said no ...", "we - will"]) {
+      const result = quoteResult(quote, page);
+      expect([quote, result.verified]).toEqual([quote, false]);
+      expect(result.fuzzy_similarity).toBeNull();
+      expect(result.match_start).toBeNull();
+    }
+  });
+
+  it("verifies a quote of three words", () => {
+    expect(quoteResult("will not raise", page).verified).toBe(true);
+    expect(quoteResult("she said no", page).verified).toBe(true);
+  });
+
+  it("counts words as whitespace-separated runs with a letter or digit", () => {
+    expect(countQuoteWords("we will not")).toBe(3);
+    expect(countQuoteWords("we - will")).toBe(2);
+    expect(countQuoteWords("state-of-the-art")).toBe(1);
+    expect(countQuoteWords("5 % growth")).toBe(2);
+    expect(countQuoteWords("")).toBe(0);
+  });
+
+  it("counts every character of a script written without spaces as a word", () => {
+    expect(countQuoteWords("我们将")).toBe(3);
+    expect(countQuoteWords("我们")).toBe(2);
+    expect(countQuoteWords("東京 2030")).toBe(3);
+    const chinese = "他表示，我们将在2030年前实现碳达峰。";
+    expect(quoteResult("我们将在2030年前实现碳达峰", chinese).verified).toBe(true);
+    expect(quoteResult("碳达峰", chinese).verified).toBe(true);
+    expect(quoteResult("我们", chinese).verified).toBe(false);
+  });
+});
+
+describe("checkQuote: a match starts and ends on word boundaries", () => {
+  it("does not find a quote that starts inside a word", () => {
+    const page = "It is impossible by 2030 to reach the target, the minister said.";
+    expect(quoteResult("possible by 2030 to reach the target", page).verified).toBe(false);
+    expect(quoteResult("impossible by 2030 to reach the target", page).verified).toBe(true);
+    const denial = "The company said the product was unsafe for children under five.";
+    expect(quoteResult("safe for children", denial).verified).toBe(false);
+    expect(quoteResult("unsafe for children", denial).verified).toBe(true);
+  });
+
+  it("does not find a quote that ends inside a word or a number", () => {
+    const page = "We expect revenue of $50 billion and we cannot accept the offer.";
+    expect(quoteResult("We expect revenue of $5", page).verified).toBe(false);
+    expect(quoteResult("We expect revenue of $50", page).verified).toBe(true);
+    expect(quoteResult("and we can", page).verified).toBe(false);
+    expect(quoteResult("and we cannot", page).verified).toBe(true);
+    expect(quoteResult("revenue of $5bn", "We expect revenue of $5bn.").verified).toBe(true);
+    expect(quoteResult("revenue of $5", "We expect revenue of $5bn.").verified).toBe(false);
+  });
+
+  it("does not cut a number at its decimal point or thousands comma", () => {
+    const page = "Revenue rose to $5.2 billion and the plan creates 10,000 jobs by 2030.";
+    expect(quoteResult("Revenue rose to $5", page).verified).toBe(false);
+    expect(quoteResult("Revenue rose to $5.2", page).verified).toBe(true);
+    expect(quoteResult("2 billion and the plan", page).verified).toBe(false);
+    expect(quoteResult("000 jobs by 2030", page).verified).toBe(false);
+    expect(quoteResult("the plan creates 10", page).verified).toBe(false);
+    expect(quoteResult("the plan creates 10,000 jobs", page).verified).toBe(true);
+  });
+
+  it("still ends a quote at a full stop or comma that is not inside a number", () => {
+    const page = "Growth was 3 per cent in 2025. In 2026, we expect more.";
+    expect(quoteResult("3 per cent in 2025", page).verified).toBe(true);
+    expect(quoteResult("In 2026, we expect more", page).verified).toBe(true);
+    expect(quoteResult("per cent in 2025. In 2026", page).verified).toBe(true);
+  });
+
+  it("does not cut a word at its apostrophe", () => {
+    const page = "We can't promise that, but we won't rule it out. The plan's cost is unknown.";
+    expect(quoteResult("We can", page).verified).toBe(false);
+    expect(quoteResult("We can promise that", page).verified).toBe(false);
+    expect(quoteResult("but we won", page).verified).toBe(false);
+    expect(quoteResult("t rule it out", page).verified).toBe(false);
+    expect(quoteResult("We can't promise that", page).verified).toBe(true);
+    expect(quoteResult("but we won't rule it out", page).verified).toBe(true);
+  });
+
+  it("still strips quote marks that wrap a quote next to words", () => {
+    const page = "He said 'we will deliver' and left.";
+    expect(quoteResult("'we will deliver'", page).verified).toBe(true);
+    expect(quoteResult("He said 'we will deliver", page).verified).toBe(true);
+  });
+
+  it("does not stop or start at a line-break hyphen, where the word runs on", () => {
+    const page = "Revenue rose as the inter-\nnational expansion continued across 14 markets.";
+    expect(quoteResult("rose as the inter", page).verified).toBe(false);
+    expect(quoteResult("national expansion continued across", page).verified).toBe(false);
+    expect(quoteResult("rose as the international expansion", page).verified).toBe(true);
+    expect(quoteResult("rose as the inter-national expansion", page).verified).toBe(true);
+  });
+
+  it("finds a later occurrence on word boundaries after one inside a word", () => {
+    const page = "It was impossible by 2030 then. Now it is possible by 2030 again.";
+    const result = quoteResult("possible by 2030", page);
+    expect(result.verified).toBe(true);
+    expect(prepareQuoteCheckPage(page).text.slice(result.match_start!, result.match_end!)).toBe("possible by 2030");
+    expect(result.match_start).toBe(page.indexOf("possible by 2030 again"));
+  });
+
+  it("treats the start and end of the page, punctuation and symbols as boundaries", () => {
+    expect(quoteResult("we will see", "we will see").verified).toBe(true);
+    expect(quoteResult("we will see", "(we will see)").verified).toBe(true);
+    expect(quoteResult("growth of 5%", "We saw growth of 5%, as planned.").verified).toBe(true);
+    expect(quoteResult("$5 billion in sales", "It made $5 billion in sales.").verified).toBe(true);
+  });
+
+  it("never treats characters of a script written without spaces as running a word on", () => {
+    const page = "他表示，我们将在2030年前实现碳达峰。";
+    expect(quoteResult("实现碳达峰", page).verified).toBe(true);
+    expect(quoteResult("我们将在", page).verified).toBe(true);
+  });
+
+  it("gives up on a page built to repeat the quote inside longer words", () => {
+    const page = Array.from({ length: MAX_MID_WORD_OCCURRENCES + 5 }, () => "xa b cx").join(" ") + " a b c";
+    expect(quoteResult("a b c", page).verified).toBe(false);
+    const fewer = Array.from({ length: 50 }, () => "xa b cx").join(" ") + " a b c";
+    expect(quoteResult("a b c", fewer).verified).toBe(true);
+  });
+});
+
+describe("checkQuote: bounded cost", () => {
+  it("skips the diagnostic similarity when the page is too large, without changing verification", () => {
+    const quote = "this sentence is not on the page at all";
+    const filler = "lorem ipsum dolor sit amet ".repeat(Math.ceil(MAX_FUZZY_CELLS / quote.length / 27) + 1);
+    const result = quoteResult(quote, filler);
+    expect(result.verified).toBe(false);
+    expect(result.fuzzy_similarity).toBeNull();
+    expect(quoteResult("lorem ipsum dolor sit amet", filler).verified).toBe(true);
+  });
+
+  it("shares a budget across calls and stops scoring once it is used up", () => {
+    const page = "The quick brown fox jumps over the lazy dog near the river bank.";
+    const quote = "The quick brown cat jumps";
+    const cells = quote.length * page.length;
+    const budget = { fuzzy_cells: cells + 10 };
+    const first = checkQuote(quote, page, { budget });
+    expect(first.verified).toBe(false);
+    expect(first.fuzzy_similarity).toBeGreaterThan(0.8);
+    expect(budget.fuzzy_cells).toBe(10);
+    const second = checkQuote(quote, page, { budget });
+    expect(second.verified).toBe(false);
+    expect(second.fuzzy_similarity).toBeNull();
+    expect(budget.fuzzy_cells).toBe(10);
+    // A verified quote needs no similarity search and spends nothing.
+    const third = checkQuote("The quick brown fox", page, { budget });
+    expect(third.verified).toBe(true);
+    expect(third.fuzzy_similarity).toBe(1);
+    expect(budget.fuzzy_cells).toBe(10);
+  });
+});
+
+describe("checkQuote: bounded search across line-break hyphens", () => {
+  const page = prepareQuoteCheckPage("We said the inter-\nnational expansion continued across 14 markets.");
+  const quote = "the international expansion continued";
+
+  it("spends a shared step budget only on the search across line-break hyphens", () => {
+    const budget = { fuzzy_cells: 0, hyphen_steps: 1_000 };
+    expect(checkQuote(quote, page, { budget }).verified).toBe(true);
+    expect(budget.hyphen_steps).toBeLessThan(1_000);
+    expect(budget.hyphen_steps).toBeGreaterThan(900);
+    const before = budget.hyphen_steps;
+    expect(checkQuote("expansion continued across 14 markets", page, { budget }).verified).toBe(true);
+    expect(budget.hyphen_steps).toBe(before);
+  });
+
+  it("leaves a quote unverified when the budget runs out, and still finds quotes written exactly as on the page", () => {
+    const budget = { fuzzy_cells: 0, hyphen_steps: 3 };
+    expect(checkQuote(quote, page, { budget }).verified).toBe(false);
+    expect(budget.hyphen_steps).toBe(0);
+    expect(checkQuote(quote, page, { budget }).verified).toBe(false);
+    expect(checkQuote("expansion continued across 14 markets", page, { budget }).verified).toBe(true);
+    expect(checkQuote(quote, page).verified).toBe(true);
+  });
+
+  it("gives up on a page built to make every start a long partial match", () => {
+    const hostile = prepareQuoteCheckPage("a-\n".repeat(20_000));
+    const long = "aaaaaaaaaa ".repeat(90) + "b c d";
+    const budget = { fuzzy_cells: 0, hyphen_steps: 100_000 };
+    expect(checkQuote(long, hostile, { budget }).verified).toBe(false);
+    expect(budget.hyphen_steps).toBe(0);
+    expect(MAX_HYPHEN_SEARCH_STEPS).toBe(50_000_000);
+  });
+});
+
 describe("checkQuote: result shape", () => {
   it("adds checked_at only when given", () => {
-    expect(quoteResult("We will", "We will").checked_at).toBeUndefined();
-    expect(checkQuote("We will", "We will", { checkedAt: CHECKED_AT }).checked_at).toBe(CHECKED_AT);
+    expect(quoteResult("We will see", "We will see").checked_at).toBeUndefined();
+    expect(checkQuote("We will see", "We will see", { checkedAt: CHECKED_AT }).checked_at).toBe(CHECKED_AT);
   });
 
   it("accepts a prepared page and gives the same result", () => {
@@ -282,21 +478,25 @@ describe("extractClaimContext", () => {
   const page = Array.from({ length: 300 }, (_, i) => "w" + i).join(" ");
 
   it("cuts whole words on each side of the matched quote from the page text", () => {
-    expect(extractClaimContext(page, "w150 w151", { wordsBefore: 2, wordsAfter: 3 })).toBe("w148 w149 w150 w151 w152 w153 w154");
+    expect(extractClaimContext(page, "w150 w151 w152", { wordsBefore: 2, wordsAfter: 3 })).toBe("w148 w149 w150 w151 w152 w153 w154 w155");
   });
 
-  it("widens a quote that starts or ends inside a word to whole words", () => {
-    expect(extractClaimContext(page, "150 w15", { wordsBefore: 1, wordsAfter: 1 })).toBe("w149 w150 w151 w152");
+  it("widens a quote that starts or ends next to punctuation to whole space-separated words", () => {
+    expect(extractClaimContext("one two (three four five), six seven", "three four five", { wordsBefore: 1, wordsAfter: 1 })).toBe("two (three four five), six");
+  });
+
+  it("never gives context for a quote that starts or ends inside a word", () => {
+    expect(extractClaimContext(page, "150 w151 w15")).toBeNull();
   });
 
   it("stops at the start and end of the page", () => {
-    expect(extractClaimContext(page, "w1 w2", { wordsBefore: 5, wordsAfter: 0 })).toBe("w0 w1 w2");
-    expect(extractClaimContext(page, "w298", { wordsBefore: 0, wordsAfter: 5 })).toBe("w298 w299");
+    expect(extractClaimContext(page, "w1 w2 w3", { wordsBefore: 5, wordsAfter: 0 })).toBe("w0 w1 w2 w3");
+    expect(extractClaimContext(page, "w297 w298 w299", { wordsBefore: 0, wordsAfter: 5 })).toBe("w297 w298 w299");
   });
 
   it("defaults to CLAIM_CONTEXT_WORDS on each side", () => {
-    const context = extractClaimContext(page, "w150")!;
-    expect(context.split(" ")).toHaveLength(2 * CLAIM_CONTEXT_WORDS + 1);
+    const context = extractClaimContext(page, "w150 w151 w152")!;
+    expect(context.split(" ")).toHaveLength(2 * CLAIM_CONTEXT_WORDS + 3);
     expect(context.startsWith("w" + (150 - CLAIM_CONTEXT_WORDS) + " ")).toBe(true);
   });
 
@@ -306,7 +506,7 @@ describe("extractClaimContext", () => {
   });
 
   it("returns null when the quote does not verify", () => {
-    expect(extractClaimContext(page, "w150 w152")).toBeNull();
+    expect(extractClaimContext(page, "w150 w152 w153")).toBeNull();
     expect(extractClaimContext(page, "")).toBeNull();
   });
 });

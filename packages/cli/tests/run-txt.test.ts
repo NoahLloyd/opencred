@@ -23,13 +23,13 @@ describe("web run.txt, the paste-one-line path", () => {
 
   it("covers picking work, random judging, the step prompts and submitting", async () => {
     const text = await routeText("web/src/app/run.txt/route.ts");
-    for (const needle of ["/api/work?limit=", "/api/auth/github", "Authorization: Bearer $OPENCRED_KEY", "judging.assignment", "/agent/prompts/<step>.md", "/api/claims/<claim_id>", "/api/claims/<claim_id>/evidence", "/api/contributions", "quote_checks", "note_hidden", "never guess"]) {
+    for (const needle of ["/api/work?limit=", "/api/auth/github", "Authorization: Bearer $OPENCRED_KEY", "judging.assignment", "/api/method/prompts/<step>.md", "/api/method/schemas/<step>.schema.json", "/api/documents/<document_id>/text", "/api/claims/<claim_id>", "/api/claims/<claim_id>/evidence", "/api/contributions", "quote_checks", "note_hidden", "never guess", "`ordering`", "`turned_back.criteria_id`", "`supersedes_criteria_id`", "`open_reviewer_slots`", "`verdicts`"]) {
       expect(text).toContain(needle);
     }
     expect(text).toMatch(/judging.own_claims/);
   });
 
-  it("is linked from join.txt", async () => {
+  it("is all join.txt points at", async () => {
     expect(await routeText("web/src/app/join.txt/route.ts")).toContain("/run.txt");
   });
 });

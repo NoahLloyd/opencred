@@ -54,7 +54,7 @@ function setup(documents: Document[], fetchMs = 500, options: { skipHosts?: stri
     await new Promise((resolve) => setTimeout(resolve, 2));
     clock.time += fetchMs;
     inFlight.set(host, inFlight.get(host)! - 1);
-    const body = new TextEncoder().encode("<html><body><p>Page " + request.url.href + "</p></body></html>");
+    const body = new TextEncoder().encode("<html><body><p>Page text for " + request.url.href + "</p></body></html>");
     return { status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body };
   };
   const fetcher = new PageFetcher({ transport, resolveHost: async () => ["93.184.216.34"], rateLimiter: new HostRateLimiter({ intervalMs: 1000, clock }) });
@@ -67,7 +67,7 @@ function setup(documents: Document[], fetchMs = 500, options: { skipHosts?: stri
   };
   const snapshotSkipHosts = options.skipHosts ?? [];
   const background: Promise<unknown>[] = [];
-  const seed: SeedRecords = { persons: [{ id: "s_ada", slug: "ada", name: "Ada", kind: "person", public_links: {} }], documents, claims: [], criteria: [] };
+  const seed: SeedRecords = { persons: [{ id: "s_ada", slug: "ada", name: "Ada", kind: "person", public_links: {} }], documents, claims: [], criteria: [], verdicts: [] };
   const context: ApiContext = {
     store,
     archiveStore,

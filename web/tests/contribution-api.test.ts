@@ -4,9 +4,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recomputePersonScores, type Claim, type Document, type Person, type SpotCheckResult } from "@opencred/core";
+import { modelFamilyOf, recomputePersonScores, type Claim, type Criteria, type Document, type Person, type SpotCheckResult, type Verdict } from "@opencred/core";
 import { HostRateLimiter, PageArchiver, PageFetcher, type TransportRequest, type TransportResponse, type VerifierClock } from "@opencred/verifier";
-import { issueAgentKey } from "../src/lib/contributions/auth";
+import { GET as getSubjectRoute } from "../src/app/api/subjects/[slug]/route";
+import { GET as getSubjectsRoute } from "../src/app/api/subjects/route";
+import { auditorKeysFromEnvironment, issueAgentKey } from "../src/lib/contributions/auth";
+import { getClaimContext } from "../src/lib/contributions/claim-context";
 import { handleSignInCallback, handleSignInStart } from "../src/lib/contributions/github-sign-in";
 import { RecordStoreArchiveStore } from "../src/lib/contributions/archive-store";
 import {
@@ -21,10 +24,10 @@ import {
   handleWhoAmIGet,
   handleWorkGet,
 } from "../src/lib/contributions/handlers";
-import { accountFlags, runSpotChecks } from "../src/lib/contributions/oversight";
-import { getLiveSubjects, resolveLiveSubjectParam } from "../src/lib/live-subjects";
-import { getAllSubjects } from "../src/lib/subjects";
-import { loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
+import { accountFlags, maintainerKeysFromEnvironment, runSpotChecks } from "../src/lib/contributions/oversight";
+import { getLiveSlimSubjects, getLiveSubjects, IMPORTED_RATIONALE_NOT_SHOWN, resolveLiveSubjectParam } from "../src/lib/live-subjects";
+import { getAllSubjects, getSlimSubjects, type Subject } from "../src/lib/subjects";
+import { IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL, loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
 import { loadState, type StoredContribution } from "../src/lib/contributions/state";
 import type { ApiContext } from "../src/lib/contributions/service";
 import { FileSystemRecordStore, RecordExistsError, storeFromEnvironment } from "../src/lib/contributions/store";
@@ -49,7 +52,7 @@ const PENDING_KEYNOTE: Document = {
   person_ids: ["s_ada"],
   extraction_complete: false,
 };
-const SEED: SeedRecords = { persons: [ADA], documents: [PENDING_KEYNOTE], claims: [], criteria: [] };
+const SEED: SeedRecords = { persons: [ADA], documents: [PENDING_KEYNOTE], claims: [], criteria: [], verdicts: [] };
 
 /** A clock that moves one second on every reading, so every submission gets a later timestamp. */
 class SteppingClock implements VerifierClock {
@@ -323,27 +326,22 @@ describe("criteria, research, judging and verdict visibility", () => {
     const own = await review("dave");
     expect(own.body.contribution.check_results.status).toBe("failed");
     expect(own.body.contribution.check_results.errors.join(" ")).toContain("cannot review");
-    expect((await review("erin")).body.contribution.check_results.status).toBe("passed");
 
-    // A contributor's review is recorded, but only the reviewer slot's review opens the claim to evidence.
-    let waiting = (await work(context)).criteria_needing_review.items[0];
-    expect(waiting).toMatchObject({ criteria_id: criteriaId, reviews: { accept: 1, revise: 0, reject: 0 }, awaiting_reviewers: ["etak-labs"] });
-    expect((await work(context)).criteria_reviewer_slots[0]).toMatchObject({ id: "etak-labs", kind: "automated", prompt: "agent/prompts/criteria_rubric_review.md", required: true });
+    // Until someone other than the author accepts the criteria, the claim is closed to evidence.
+    const waiting = (await work(context)).criteria_needing_review.items[0];
+    expect(waiting).toMatchObject({ criteria_id: criteriaId, reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: [], open_reviewer_slots: ["etak-labs"] });
+    expect((await work(context)).criteria_reviewer_slots[0]).toMatchObject({ id: "etak-labs", kind: "automated", prompt: "agent/prompts/criteria_rubric_review.md", required: false });
     const early = await submit(context, {
       contributor: "frank",
       kind: "research",
       payload: { claim_id: claimId, criteria_id: criteriaId, evidence: [{ url: REPORT, publisher: "Stats Example", published_at: null, quote: "The company shipped 2.1 million units in 2025", note: "Shipments.", independence: "official_record" }] },
     });
     expect(early.body.contribution.check_results).toMatchObject({ status: "failed", criteria_before_evidence: false });
-    const slotReview = await submit(
-      context,
-      { contributor: "etak-labs", model: "claude-haiku-5-5", kind: "criteria_review", payload: { claim_id: claimId, criteria_id: criteriaId, decision: "accept", notes: "No rubric failure." } },
-      { authorization: "Bearer auditor-secret" },
-    );
-    expect(slotReview.body.contribution).toMatchObject({ contributor_role: "auditor", check_results: { status: "passed" } });
-    waiting = (await work(context)).criteria_needing_review;
-    expect(waiting.total).toBe(0);
-    expect((await work(context)).claims_needing_research.items[0]).toMatchObject({ claim_id: claimId, evidence_items: 0 });
+
+    // One accept from another contributor opens the claim to research: no reviewer slot is waited for.
+    expect((await review("erin")).body.contribution.check_results.status).toBe("passed");
+    expect((await work(context)).criteria_needing_review.total).toBe(0);
+    expect((await work(context)).claims_needing_research.items[0]).toMatchObject({ claim_id: claimId, evidence_items: 0, verdicts: 0 });
 
     const research = await submit(context, {
       contributor: "frank",
@@ -439,7 +437,7 @@ describe("criteria, research, judging and verdict visibility", () => {
         expect(first.publication).toMatchObject({
           status: "published",
           grade: "true",
-          label: { verdicts: 1, contributors: 1, model_families: ["anthropic"], text: "1 verdict from 1 contributor, 1 model family (anthropic)" },
+          label: { verdicts: 1, contributors: 1, model_families: ["anthropic"], text: "1 verdict from 1 contributor, 1 model family (anthropic), model name as declared by the contributor" },
         });
         expect(first.provenance.steps.verdict).toEqual(["frank"]);
         const listed = await contributions(context, "?kind=verdict");
@@ -451,8 +449,8 @@ describe("criteria, research, judging and verdict visibility", () => {
     }
 
     const published = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
-    expect(published.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
-    expect(published.publication.label.text).toBe("3 verdicts from 3 contributors, 3 model families (anthropic, google, openai)");
+    expect(published.publication).toMatchObject({ status: "published", grade: "true", shown_alongside: ["mostly_true"] });
+    expect(published.publication.label.text).toBe("3 verdicts from 3 contributors, 3 model families (anthropic, google, openai), model names as declared by the contributors");
     expect(published.provenance.steps.verdict).toEqual(["frank", "henry", "ivan"]);
     expect(published.provenance.multi_step_contributors).toEqual([{ contributor: "frank", steps: ["research", "verdict"] }]);
     // A published claim stays open to more verdicts, but no longer counts as awaiting its first.
@@ -515,7 +513,7 @@ describe("criteria, research, judging and verdict visibility", () => {
     const after = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
     expect(after.publication).toMatchObject({ status: "published", grade: "true", label: { verdicts: 1, contributors: 1 } });
     expect((await work(context)).claims_needing_verdicts.items[0]).toMatchObject({ claim_id: claimId, verdicts: 1 });
-    expect((await getLiveSubjects({ store: context.store, seed: context.seed, importedGrades: async () => new Map(), now: () => context.clock.now() })).length).toBeGreaterThan(0);
+    expect((await getLiveSubjects({ store: context.store, seed: context.seed, now: () => context.clock.now() })).length).toBeGreaterThan(0);
   });
 });
 
@@ -578,8 +576,14 @@ describe("GitHub sign-in", () => {
     expect(submitted.status).toBe(201);
     expect(submitted.body.contribution.contributor).toBe("Octo-Cat");
 
+    // A second sign-in asks before replacing the key (tests/sign-in.test.ts covers that page); once confirmed, it issues a new one.
     const again = await signIn(context);
-    const second = /oc_[0-9a-f]{48}/.exec(await (await again.callback("code=the-code&state=" + again.state)).text())![0];
+    const token = /confirm=([0-9a-f]+)/.exec(await (await again.callback("code=the-code&state=" + again.state)).text())![1]!;
+    const restart = handleSignInStart(new Request("https://opencred.ai/api/auth/github?confirm=" + token, { headers: { cookie: "opencred_signin_confirm=" + token } }), context);
+    const restartState = new URL(restart.headers.get("location")!).searchParams.get("state")!;
+    const restartCookies = "opencred_signin_state=" + restartState + "; opencred_signin_rotate=" + restartState;
+    const confirmed = await handleSignInCallback(new Request("https://opencred.ai/api/auth/github/callback?code=the-code&state=" + restartState, { headers: { cookie: restartCookies } }), context);
+    const second = /oc_[0-9a-f]{48}/.exec(await confirmed.text())![0];
     expect(second).not.toBe(key);
     expect((await who(key)).status).toBe(401);
     expect((await who(second)).body.contributor).toBe("Octo-Cat");
@@ -705,11 +709,18 @@ describe("record stores and seed", () => {
     expect(seed.claims).toHaveLength(manifest.records.claim);
     expect(seed.criteria).toHaveLength(manifest.records.criteria);
     expect(seed.documents).toHaveLength(manifest.records.document);
+    expect(seed.verdicts).toHaveLength(manifest.records.verdict);
     const started = performance.now();
     const open = await work(makeContext(seed));
     expect(performance.now() - started).toBeLessThan(5000);
-    expect(open.documents_needing_extraction.total).toBe(seed.documents.length);
-    expect(open.criteria_needing_review.total).toBeGreaterThan(0);
+    // Etak Labs' imported work counts like any contributor's: its documents are extracted and its criteria accepted.
+    expect(open.documents_needing_extraction.total).toBe(0);
+    expect(open.criteria_needing_review.total).toBe(0);
+    const withCriteria = new Set(seed.criteria.map((record) => record.claim_id));
+    expect(open.claims_needing_criteria.total).toBe(seed.claims.filter((claim) => claim.claim_type !== "not_checkable" && !withCriteria.has(claim.id)).length);
+    // Every claim with imported criteria is open to research, since opencred's own evidence pool starts empty.
+    expect(open.claims_needing_research.total).toBe(seed.criteria.length);
+    expect(open.claims_needing_verdicts.total).toBe(0);
     expect(open.people_with_coverage_gaps.total).toBe(seed.persons.length);
   });
 });
@@ -779,7 +790,7 @@ describe("spot checks, dispute flags and abuse detection", () => {
     expect(flags.account_flags).toEqual([]);
 
     // The published claim reaches the person's page data, labelled with how it was checked, and the scores are recomputed.
-    const sources = { store: context.store, seed: context.seed, importedGrades: async () => new Map(), now: () => context.clock.now() };
+    const sources = { store: context.store, seed: context.seed, now: () => context.clock.now() };
     const subject = (await resolveLiveSubjectParam(SEED.persons[0]!.slug, sources))!.subject;
     expect(subject.claims).toHaveLength(1);
     expect(subject.claims[0]).toMatchObject({
@@ -788,7 +799,7 @@ describe("spot checks, dispute flags and abuse detection", () => {
       type: "promise",
       source_url: KEYNOTE,
       rationale: "Per the filing.",
-      checked: { verdicts: 1, model_families: ["anthropic"], one_contributor_did_every_step: true, source: "contributions", text: "1 verdict from 1 contributor, 1 model family (anthropic), one contributor did every step" },
+      checked: { verdicts: 1, model_families: ["anthropic"], one_contributor_did_every_step: true, source: "contributions", text: "1 verdict from 1 contributor, 1 model family (anthropic), model name as declared by the contributor, one contributor did every step" },
     });
     expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
     expect(subject).toMatchObject({ insufficient_record: true, n_resolved: 1, n_total_claims: 1 });
@@ -837,5 +848,408 @@ describe("spot checks, dispute flags and abuse detection", () => {
       ["misquoter", "failed_quotes"],
     ]);
     expect(accountFlags([...list, stored("outlier", 0, true)], comparisons).map((f) => [f.contributor, f.flag])).toContainEqual(["outlier", "high_disagreement"]);
+  });
+});
+
+const MARKETS = "we will open 14 new markets";
+const STANDARDS = { true: "Two million or more.", mostly_true: "1.8 to 2 million.", mixed: "1.5 to 1.8 million.", mostly_false: "1 to 1.5 million.", false: "Fewer than 1 million." };
+const SHIPPED = "The company shipped 2.1 million units in 2025";
+
+function criteriaFor(context: ApiContext, contributor: string, claimId: string, supersedes?: string) {
+  return submit(context, {
+    contributor,
+    kind: "criteria",
+    payload: { claim_id: claimId, grade_standards: STANDARDS, judge_at: "2026-01-31", evidence_needed: ["Company filing"], ...(supersedes ? { supersedes_criteria_id: supersedes } : {}) },
+  });
+}
+
+function reviewOf(context: ApiContext, contributor: string, claimId: string, criteriaId: string, decision: "accept" | "revise" | "reject", headers: Record<string, string> = {}) {
+  return submit(context, { contributor, kind: "criteria_review", payload: { claim_id: claimId, criteria_id: criteriaId, decision, notes: "The bands leave 1.8 million in two grades." } }, headers);
+}
+
+function researchOn(context: ApiContext, contributor: string, claimId: string, criteriaId: string) {
+  return submit(context, {
+    contributor,
+    kind: "research",
+    payload: { claim_id: claimId, criteria_id: criteriaId, evidence: [{ url: REPORT, publisher: "Stats Example", published_at: null, quote: SHIPPED, note: "Shipments.", independence: "official_record" }] },
+  });
+}
+
+function verdictOn(context: ApiContext, contributor: string, claimId: string, criteriaId: string, grade: string, evidenceId: string, model = META.model) {
+  return submit(context, {
+    contributor,
+    model,
+    kind: "verdict",
+    payload: { claim_id: claimId, criteria_id: criteriaId, grade, on_time: null, rationale: "The filing (" + evidenceId + ") reports 2.1 million units shipped in 2025.", evidence_used: [evidenceId], evidence_basis: "official_record" },
+  });
+}
+
+const ETAK_ORIGIN = { source: "etak" as const, source_id: null, source_url: null, imported_at: null };
+const LETTER: Document = {
+  id: "d_letter",
+  url: "https://news.example/letter",
+  title: "Letter",
+  published_at: { date: "2024-03-01", precision: "day" },
+  text_sha256: null,
+  archive_url: null,
+  archive_status: "pending",
+  added_by: "Etak Labs",
+  person_ids: ["s_ada"],
+  extraction_complete: false,
+  origin: ETAK_ORIGIN,
+};
+
+function importedClaim(name: string): Claim {
+  return {
+    id: "c_" + name,
+    person_id: "s_ada",
+    document_id: "d_letter",
+    quote: "We will ship the " + name + " model in 2025",
+    context: "",
+    quote_check: { verified: false, checker_version: "not_checked", fuzzy_similarity: null },
+    said_on: { date: "2024-03-01", precision: "day" },
+    claim_type: "promise",
+    proposition: "Ada Example's company would ship the " + name + " model in 2025.",
+    due_date: { date: "2025", precision: "year" },
+    stated_probability: null,
+    hedging: null,
+    topic: "shipments",
+    intake_kind: "document_extraction",
+    origin: ETAK_ORIGIN,
+  };
+}
+
+function importedCriteria(name: string): Criteria {
+  return {
+    id: "cr_" + name,
+    claim_id: "c_" + name,
+    grade_standards: STANDARDS,
+    judge_at: "2026-11-05",
+    evidence_needed: ["Company filing"],
+    submitted_at: "2026-11-05T22:00:00.000Z",
+    reviews: [],
+    summary: "True when the " + name + " model shipped in 2025.",
+    origin: ETAK_ORIGIN,
+  };
+}
+
+function importedVerdict(name: string, grade: Verdict["grade"]): Verdict {
+  return { id: "v_" + name, claim_id: "c_" + name, criteria_id: "cr_" + name, grade, on_time: null, rationale: "E1 reports the shipment.", evidence_used: [], evidence_basis: "none", origin: ETAK_ORIGIN };
+}
+
+/** One imported document with a judged claim, a claim Etak could not judge yet, and a claim without criteria; and a document nobody extracted. */
+const IMPORTED: SeedRecords = {
+  persons: [ADA],
+  documents: [LETTER, PENDING_KEYNOTE],
+  claims: [importedClaim("judged"), importedClaim("notdue"), importedClaim("open")],
+  criteria: [importedCriteria("judged"), importedCriteria("notdue")],
+  verdicts: [importedVerdict("judged", "true"), importedVerdict("notdue", "not_yet_due")],
+};
+
+function withImportedLabel(subject: Subject): Subject {
+  const checked = { verdicts: 1, model_families: [], one_contributor_did_every_step: true, source: "etak_import" as const, text: "1 verdict, imported from Etak Labs' pipeline" };
+  return { ...subject, claims: subject.claims.map((claim) => ({ ...claim, checked })) };
+}
+
+describe("criteria review by peers", () => {
+  it("accepts criteria on the first accept from another account and keeps them accepted", async () => {
+    const context = makeContext();
+    const claimId: string = (await submit(context, extraction("alice", "document_extraction", [PROMISE]))).body.records.claims[0];
+    const criteriaId = "cr_" + (await criteriaFor(context, "dave", claimId)).body.contribution.id.slice(3);
+    expect((await researchOn(context, "frank", claimId, criteriaId)).body.contribution.check_results).toMatchObject({ status: "failed", criteria_before_evidence: false });
+
+    expect((await reviewOf(context, "erin", claimId, criteriaId, "accept")).body.contribution.check_results.status).toBe("passed");
+    let open = await work(context);
+    expect(open.criteria_needing_review.total).toBe(0);
+    expect(open.claims_needing_criteria.total).toBe(0);
+    expect(open.claims_needing_research.items).toEqual([{ claim_id: claimId, criteria_id: criteriaId, evidence_items: 0, verdicts: 0 }]);
+
+    // Acceptance stands whatever is reviewed later, by a contributor or by the reviewer slot.
+    expect((await reviewOf(context, "gina", claimId, criteriaId, "reject")).body.contribution.check_results.status).toBe("passed");
+    expect((await reviewOf(context, "etak-labs", claimId, criteriaId, "revise", { authorization: "Bearer auditor-secret" })).body.contribution.check_results.status).toBe("passed");
+    open = await work(context);
+    expect(open.claims_needing_criteria.total).toBe(0);
+    expect(open.claims_needing_research.items.map((c: any) => c.claim_id)).toEqual([claimId]);
+    expect((await researchOn(context, "frank", claimId, criteriaId)).body.contribution.check_results).toMatchObject({ status: "passed", criteria_before_evidence: true });
+  });
+
+  it("sends a claim whose criteria were turned back to the criteria queue, with the review notes, until a new version is accepted", async () => {
+    const context = makeContext();
+    const [first, second]: string[] = (await submit(context, extraction("alice", "document_extraction", [PROMISE, MARKETS]))).body.records.claims;
+    const v1 = "cr_" + (await criteriaFor(context, "dave", first!)).body.contribution.id.slice(3);
+    expect((await work(context)).criteria_needing_review.items.map((c: any) => c.criteria_id)).toEqual([v1]);
+
+    expect((await reviewOf(context, "erin", first!, v1, "revise")).body.contribution.check_results.status).toBe("passed");
+    let open = await work(context);
+    expect(open.criteria_needing_review.total).toBe(0);
+    // The turned-back claim leads the queue, ahead of the claim nobody has written criteria for.
+    expect(open.claims_needing_criteria.items).toEqual([
+      { claim_id: first, person_id: "s_ada", proposition: expect.any(String), turned_back: { criteria_id: v1, reviews: { accept: 0, revise: 1, reject: 0 } } },
+      { claim_id: second, person_id: "s_ada", proposition: expect.any(String) },
+    ]);
+    expect(open.claims_needing_research.total).toBe(0);
+    const claimContext = (await getClaimContext(context, first!)).body as any;
+    expect(claimContext.criteria_history[0]).toMatchObject({ id: v1, accepted: false, reviews: [{ reviewer: "erin", decision: "revise", notes: "The bands leave 1.8 million in two grades." }] });
+    expect((await researchOn(context, "frank", first!, v1)).body.contribution.check_results.status).toBe("failed");
+
+    const v2 = "cr_" + (await criteriaFor(context, "dave", first!, v1)).body.contribution.id.slice(3);
+    open = await work(context);
+    expect(open.claims_needing_criteria.items.map((c: any) => c.claim_id)).toEqual([second]);
+    expect(open.criteria_needing_review.items).toEqual([
+      { claim_id: first, criteria_id: v2, submitted_at: expect.any(String), reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: [], open_reviewer_slots: ["etak-labs"] },
+    ]);
+    await reviewOf(context, "erin", first!, v2, "accept");
+    expect((await work(context)).claims_needing_research.items).toEqual([{ claim_id: first, criteria_id: v2, evidence_items: 0, verdicts: 0 }]);
+
+    // The reviewer slot is optional, but when it turns criteria back before anyone accepts them, a later accept does not open the claim.
+    const w1 = "cr_" + (await criteriaFor(context, "dave", second!)).body.contribution.id.slice(3);
+    await reviewOf(context, "etak-labs", second!, w1, "revise", { authorization: "Bearer auditor-secret" });
+    expect((await reviewOf(context, "erin", second!, w1, "accept")).body.contribution.check_results.status).toBe("passed");
+    open = await work(context);
+    expect(open.claims_needing_criteria.items).toEqual([
+      { claim_id: second, person_id: "s_ada", proposition: expect.any(String), turned_back: { criteria_id: w1, reviews: { accept: 1, revise: 1, reject: 0 } } },
+    ]);
+    expect((await researchOn(context, "frank", second!, w1)).body.contribution.check_results).toMatchObject({ status: "failed", criteria_before_evidence: false });
+  });
+});
+
+describe("Etak Labs' imported work", () => {
+  it("counts an imported extraction, criteria and verdict as a contributor's, and lets volunteers' verdicts join the panel", async () => {
+    const context = makeContext(IMPORTED);
+    let open = await work(context);
+    // The imported document is already extracted; only the document nobody extracted is queued.
+    expect(open.documents_needing_extraction.items.map((d: any) => d.document_id)).toEqual(["d_keynote"]);
+    expect(open.claims_needing_criteria.items).toEqual([{ claim_id: "c_open", person_id: "s_ada", proposition: expect.any(String) }]);
+    expect(open.criteria_needing_review.total).toBe(0);
+    // Both claims with imported criteria are open to research, the one without a verdict first.
+    expect(open.claims_needing_research.items).toEqual([
+      { claim_id: "c_notdue", criteria_id: "cr_notdue", evidence_items: 0, verdicts: 0 },
+      { claim_id: "c_judged", criteria_id: "cr_judged", evidence_items: 0, verdicts: 1 },
+    ]);
+    expect(open.claims_needing_verdicts.total).toBe(0);
+
+    // The imported verdict publishes the claim on its own; its model is not recorded, so it matches no family.
+    expect(modelFamilyOf(IMPORTED_VERDICT_MODEL)).toBeNull();
+    const imported = (await (await handleClaimEvidenceGet(context, "c_judged")).json()) as any;
+    expect(imported.publication).toMatchObject({
+      status: "published",
+      grade: "true",
+      label: { verdicts: 1, contributors: 1, model_families: [], verdicts_without_known_family: 1, text: "1 verdict from 1 contributor, model not recorded" },
+    });
+    expect(imported.provenance).toMatchObject({
+      steps: { extraction: [IMPORTED_CONTRIBUTOR], criteria: [IMPORTED_CONTRIBUTOR], research: [], verdict: [IMPORTED_CONTRIBUTOR] },
+      one_contributor_did_every_step: false,
+    });
+    // An imported not_yet_due is not a verdict on the panel: the claim waits for its first one.
+    const notDue = (await (await handleClaimEvidenceGet(context, "c_notdue")).json()) as any;
+    expect(notDue.publication).toEqual({ status: "unpublished" });
+    expect(notDue.provenance.steps).toEqual({ extraction: [IMPORTED_CONTRIBUTOR], criteria: [IMPORTED_CONTRIBUTOR], research: [], verdict: [] });
+
+    // Etak Labs wrote the imported criteria, so its account cannot review them.
+    const ownReview = await reviewOf(context, "etak-labs", "c_judged", "cr_judged", "accept", { authorization: "Bearer auditor-secret" });
+    expect(ownReview.body.contribution.check_results.errors.join(" ")).toContain("cannot review");
+
+    // Imported criteria are accepted, so research passes straight away and the claim can take more verdicts.
+    const research = await researchOn(context, "frank", "c_judged", "cr_judged");
+    expect(research.body.contribution.check_results).toMatchObject({ status: "passed", criteria_before_evidence: true });
+    const evidenceId: string = research.body.records.evidence[0];
+    open = await work(context);
+    expect(open.claims_needing_research.items.map((c: any) => c.claim_id)).toEqual(["c_notdue"]);
+    expect(open.claims_needing_verdicts.items).toEqual([{ claim_id: "c_judged", criteria_id: "cr_judged", verdicts: 1, model_families: [], published: true }]);
+    expect(open.judging.claims_awaiting_judges).toBe(0);
+
+    expect((await work(context, "henry")).judging.assignment).toMatchObject({ contributor: "henry", claim_id: "c_judged", criteria_id: "cr_judged" });
+    const verdict = await verdictOn(context, "henry", "c_judged", "cr_judged", "mostly_true", evidenceId, "gpt-5.4");
+    expect(verdict.body.contribution.check_results.status).toBe("passed");
+    const joined = (await (await handleClaimEvidenceGet(context, "c_judged")).json()) as any;
+    expect(joined.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
+    expect(joined.publication.label.text).toBe("2 verdicts from 2 contributors, 1 model family (openai), model name as declared by the contributor");
+    expect(joined.provenance.steps).toEqual({ extraction: [IMPORTED_CONTRIBUTOR], criteria: [IMPORTED_CONTRIBUTOR], research: ["frank"], verdict: [IMPORTED_CONTRIBUTOR, "henry"] });
+
+    // Only stored contributions are drawn for spot checks: the imported records never are.
+    const run = await runSpotChecks(context, await loadState(context.store, await context.seed()), { rates: { extraction: 1, research: 1, verdict: 1 } });
+    expect(run.tasks_drawn.sort()).toEqual(["research:c_judged:cr_judged", "verdict:c_judged:cr_judged"]);
+    const tasks = (await (await handleSpotChecksGet(new Request("http://localhost/api/spot-checks", { headers: { authorization: "Bearer auditor-secret" } }), context)).json()) as any;
+    expect(tasks.total).toBe(2);
+
+    // The panel's grade is what the person's page shows and what their scores count.
+    const sources = { store: context.store, seed: context.seed, now: () => context.clock.now() };
+    const subject = (await resolveLiveSubjectParam("ada-example", sources))!.subject;
+    expect(subject.claims).toHaveLength(1);
+    expect(subject.claims[0]).toMatchObject({
+      id: "c_judged",
+      outcome: "mostly_true",
+      rationale: "The filing (E1) reports 2.1 million units shipped in 2025.",
+      resolution_criteria: "True when the judged model shipped in 2025.",
+      disagreement_note: "Other verdicts: true",
+      quote_verified: false,
+      checked: {
+        verdicts: 2,
+        model_families: ["openai"],
+        one_contributor_did_every_step: false,
+        source: "contributions",
+        text: "2 verdicts from 2 contributors, 1 model family (openai), model name as declared by the contributor, including 1 verdict imported from Etak Labs' pipeline",
+      },
+    });
+    expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
+    expect(subject).toMatchObject({ n_resolved: 1, n_total_claims: 1 });
+    expect(subject.score_ranges.overall.inputs).toMatchObject({ n_resolved: 1, verdicts_per_claim: { min: 2, median: 2, max: 2 }, model_families: { distinct: ["openai"] } });
+  });
+
+  it("lists work of equal priority in a random order on every request, keeping the priority order", async () => {
+    const names = ["a", "b", "c", "d", "e", "f"];
+    const seed: SeedRecords = { ...IMPORTED, claims: [...names.map(importedClaim), importedClaim("judged"), importedClaim("notdue")] };
+    const base = makeContext(seed);
+    const ask = async (randomIndex: (n: number) => number, query = "") =>
+      (await (await handleWorkGet(new Request("http://localhost/api/work" + query), { ...base, randomIndex })).json()) as any;
+    const ids = (open: any) => open.claims_needing_criteria.items.map((c: any) => c.claim_id);
+    const inOrder = names.map((name) => "c_" + name);
+
+    // randomIndex(n) = n - 1 leaves the order as stored; randomIndex(n) = 0 moves every item.
+    const stored = await ask((n) => n - 1);
+    const moved = await ask(() => 0);
+    expect(ids(stored)).toEqual(inOrder);
+    expect(ids(moved)).toEqual(["c_b", "c_c", "c_d", "c_e", "c_f", "c_a"]);
+    expect(ids(await ask(() => 0))).toEqual(ids(moved));
+    // Two contributors asking for the first two items are not handed the same two.
+    expect(ids(await ask((n) => n - 1, "?limit=2"))).toEqual(["c_a", "c_b"]);
+    expect(ids(await ask(() => 0, "?limit=2"))).toEqual(["c_b", "c_c"]);
+    expect((await ask(() => 0, "?limit=2")).claims_needing_criteria.total).toBe(6);
+    // The priority order holds whatever the draw: the claim nobody has judged comes before the judged one.
+    for (const open of [stored, moved]) expect(open.claims_needing_research.items.map((c: any) => [c.claim_id, c.verdicts])).toEqual([["c_notdue", 0], ["c_judged", 1]]);
+  });
+
+  it("returns the static import unchanged from the subjects API while the contribution store is empty", async () => {
+    const seed = await loadEtakSeed();
+    const sources = { store: new FileSystemRecordStore(dir), seed: async () => seed, now: () => new Date("2026-12-04T00:00:00.000Z") };
+    const expected = getAllSubjects().map(withImportedLabel);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(await getLiveSubjects(sources)).toEqual(expected);
+    // The list gains linkedin_slug and is otherwise the static list.
+    expect(await getLiveSlimSubjects(sources)).toEqual(getSlimSubjects().map((slim, index) => ({ ...slim, linkedin_slug: expected[index]!.linkedin_slug })));
+    expect((await getLiveSlimSubjects(sources)).some((slim) => typeof slim.linkedin_slug === "string")).toBe(true);
+
+    // The routes, reading an empty store.
+    const previous = process.env.OPENCRED_DATA_DIR;
+    process.env.OPENCRED_DATA_DIR = dir;
+    try {
+      const list = (await (await getSubjectsRoute()).json()) as any;
+      expect(list.subjects).toEqual(
+        getSlimSubjects().map((slim, index) => ({
+          ...slim,
+          linkedin_slug: expected[index]!.linkedin_slug,
+          url: "https://opencred.ai/" + slim.slug,
+          api_url: "https://opencred.ai/api/subjects/" + slim.slug,
+          og_url: "https://opencred.ai/api/og/" + slim.slug,
+        })),
+      );
+      for (const subject of expected) {
+        const response = await getSubjectRoute(new Request("http://localhost/api/subjects/" + subject.slug), { params: Promise.resolve({ slug: subject.slug }) });
+        expect(await response.json()).toEqual({ license: "CC BY 4.0", url: "https://opencred.ai/" + subject.slug, og_url: "https://opencred.ai/api/og/" + subject.slug, ...subject });
+      }
+    } finally {
+      if (previous === undefined) delete process.env.OPENCRED_DATA_DIR;
+      else process.env.OPENCRED_DATA_DIR = previous;
+    }
+  });
+
+  it("uses the panel's grade on the person's page and in their scores once a volunteer's verdict joins an imported claim", async () => {
+    const seed = await loadEtakSeed();
+    const context = makeContext(seed);
+    const sources = { store: context.store, seed: context.seed, now: () => context.clock.now() };
+    const before = getAllSubjects()[0]!;
+    const importedGrade = new Map(seed.verdicts.map((verdict) => [verdict.claim_id, verdict.grade]));
+    const criteriaOf = new Map(seed.criteria.map((record) => [record.claim_id, record]));
+    const [lowered, abstained] = before.claims.filter((claim) => claim.outcome === "true" && importedGrade.get(claim.id) === "true");
+    const hidden = seed.claims.find((claim) => claim.person_id === before.id && importedGrade.get(claim.id) === "true" && !before.claims.some((shown) => shown.id === claim.id))!;
+    expect(lowered && abstained && hidden).toBeTruthy();
+
+    /** frank researches the claim and gives one verdict on it; a researcher may judge without an assignment. */
+    const judge = async (claimId: string, grade: string) => {
+      const criteriaId = criteriaOf.get(claimId)!.id;
+      const research = await researchOn(context, "frank", claimId, criteriaId);
+      expect(research.body.contribution.check_results).toMatchObject({ status: "passed", criteria_before_evidence: true });
+      const verdict = await verdictOn(context, "frank", claimId, criteriaId, grade, research.body.records.evidence[0]);
+      expect(verdict.body.contribution.check_results.status).toBe("passed");
+    };
+    const subjectNow = async () => (await resolveLiveSubjectParam(before.slug, sources))!.subject;
+    const label = "2 verdicts from 2 contributors, 1 model family (anthropic), model name as declared by the contributor, including 1 verdict imported from Etak Labs' pipeline";
+
+    // A verdict one grade below Etak's: the panel publishes the grade nearer mixed, and the score follows.
+    await judge(lowered!.id, "mostly_true");
+    let after = await subjectNow();
+    expect(after.claims.map((claim) => claim.id)).toEqual(before.claims.map((claim) => claim.id));
+    const changed = after.claims.find((claim) => claim.id === lowered!.id)!;
+    expect(changed).toMatchObject({
+      outcome: "mostly_true",
+      quote: lowered!.quote,
+      resolution_criteria: lowered!.resolution_criteria,
+      rationale: "The filing (E1) reports 2.1 million units shipped in 2025.",
+      judges_disagree: true,
+      disagreement_note: "Other verdicts: true",
+      checked: { verdicts: 2, model_families: ["anthropic"], one_contributor_did_every_step: false, source: "contributions", text: label },
+    });
+    expect(changed.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
+    // Every other claim of the person, and every other person, is as the static import has it.
+    expect(after.claims.filter((claim) => claim.id !== lowered!.id)).toEqual(withImportedLabel(before).claims.filter((claim) => claim.id !== lowered!.id));
+    expect((await getLiveSubjects(sources)).filter((subject) => subject.id !== before.id)).toEqual(getAllSubjects().slice(1).map(withImportedLabel));
+    expect(after).toMatchObject({ n_resolved: before.n_resolved, n_total_claims: before.n_total_claims });
+    expect(after.score).toBeLessThan(before.score);
+    expect(after.score_ranges.overall.inputs.verdicts_per_claim).toMatchObject({ min: 1, max: 2 });
+    const lowerScore = after.score;
+
+    // An abstention beside Etak's verdict: the grade stays Etak's, so its rationale and sources stay, with opencred's pool after them.
+    await judge(abstained!.id, "unresolvable");
+    after = await subjectNow();
+    const kept = after.claims.find((claim) => claim.id === abstained!.id)!;
+    expect(kept).toMatchObject({ outcome: "true", rationale: abstained!.rationale, judges_disagree: true, checked: { verdicts: 2, source: "contributions", text: label } });
+    expect(kept.disagreement_note).toContain("insufficient");
+    expect(kept.evidence.slice(0, abstained!.evidence.length)).toEqual(abstained!.evidence);
+    expect(after.score).toBe(lowerScore);
+
+    // An imported claim the static import does not show is added once a volunteer's verdict joins it.
+    await judge(hidden.id, "true");
+    after = await subjectNow();
+    expect(after.claims.map((claim) => claim.id)).toEqual([hidden.id, ...before.claims.map((claim) => claim.id)]);
+    expect(after.claims[0]).toMatchObject({
+      outcome: "true",
+      quote: hidden.quote,
+      resolution_criteria: criteriaOf.get(hidden.id)!.summary,
+      rationale: "The filing (E1) reports 2.1 million units shipped in 2025.",
+      judges_disagree: false,
+      quote_verified: false,
+      checked: { verdicts: 2, source: "contributions", text: label },
+    });
+    expect(after).toMatchObject({ n_resolved: before.n_resolved, n_total_claims: before.n_total_claims });
+  });
+
+  it("does not print Etak Labs' rationale beside opencred's evidence pool when the grade rests on the imported verdict alone", async () => {
+    const context = makeContext(IMPORTED);
+    const research = await researchOn(context, "frank", "c_judged", "cr_judged");
+    const verdict = await verdictOn(context, "frank", "c_judged", "cr_judged", "unresolvable", research.body.records.evidence[0]);
+    expect(verdict.body.contribution.check_results.status).toBe("passed");
+    const subject = (await resolveLiveSubjectParam("ada-example", { store: context.store, seed: context.seed, now: () => context.clock.now() }))!.subject;
+    // The imported rationale numbers Etak's own sources (E1, …), which would point at the wrong items of the pool.
+    expect(subject.claims[0]).toMatchObject({ id: "c_judged", outcome: "true", rationale: IMPORTED_RATIONALE_NOT_SHOWN, judges_disagree: true });
+    expect(subject.claims[0]!.rationale).not.toMatch(/\bE\d+\b/);
+    expect(subject.claims[0]!.disagreement_note).toContain("insufficient");
+    expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
+    expect(subject.claims[0]!.checked).toMatchObject({ verdicts: 2, text: "2 verdicts from 2 contributors, 1 model family (anthropic), model name as declared by the contributor, including 1 verdict imported from Etak Labs' pipeline" });
+  });
+});
+
+describe("server-configured keys", () => {
+  it("splits each name=key pair at the first equals sign, so a key may contain one", async () => {
+    const auditors = auditorKeysFromEnvironment({ OPENCRED_AUDITOR_KEYS: " Etak-Labs = c2VjcmV0a2V5== , other=a=b=c, =nokey, noname=, plain" });
+    expect([...auditors]).toEqual([["etak-labs", "c2VjcmV0a2V5=="], ["other", "a=b=c"]]);
+    expect([...maintainerKeysFromEnvironment({ OPENCRED_MAINTAINER_KEYS: "Alex=bWFpbnRhaW5lcg==" })]).toEqual([["alex", "bWFpbnRhaW5lcg=="]]);
+    expect(auditorKeysFromEnvironment({}).size).toBe(0);
+
+    const context: ApiContext = { ...makeContext(), auditorKeys: auditors, maintainerKeys: maintainerKeysFromEnvironment({ OPENCRED_MAINTAINER_KEYS: "Alex=bWFpbnRhaW5lcg==" }) };
+    const rerun = await submit(context, extraction("etak-labs", "document_extraction", [PROMISE]), { authorization: "Bearer c2VjcmV0a2V5==" });
+    expect(rerun.body.contribution.contributor_role).toBe("auditor");
+    expect((await submit(context, extraction("etak-labs", "document_extraction", [PROMISE]), { authorization: "Bearer c2VjcmV0a2V5" })).status).toBe(401);
+    const flags = await handleMaintainerFlagsGet(new Request("http://localhost/api/maintainer/flags", { headers: { authorization: "Bearer bWFpbnRhaW5lcg==" } }), context);
+    expect(flags.status).toBe(200);
   });
 });

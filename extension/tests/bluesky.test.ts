@@ -3,7 +3,8 @@ import {
   BUNDLED_SUBJECTS,
   buildSubjectIndex,
   extractBlueskyHandleFromHref,
-  isValidSubjectList,
+  isValidSubject,
+  validSubjectsFrom,
   normalizeBlueskyHandle,
 } from '../src/lib/subjects';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, STORAGE_KEYS } from '../src/lib/storage';
@@ -82,7 +83,7 @@ describe('extractBlueskyHandleFromHref', () => {
   });
 });
 
-describe('buildSubjectIndex and isValidSubjectList with Bluesky handles', () => {
+describe('buildSubjectIndex and subject validation with Bluesky handles', () => {
   it('indexes exactly the 5 confirmed bundled Bluesky handles', () => {
     const index = buildSubjectIndex(BUNDLED_SUBJECTS);
     expect(index.byBlueskyHandle.size).toBe(5);
@@ -94,13 +95,13 @@ describe('buildSubjectIndex and isValidSubjectList with Bluesky handles', () => 
   });
 
   it('validates optional nullable bluesky_handle in subject lists', () => {
-    expect(isValidSubjectList(BUNDLED_SUBJECTS)).toBe(true);
+    expect(validSubjectsFrom(BUNDLED_SUBJECTS).length).toBe(BUNDLED_SUBJECTS.length);
     const sample = BUNDLED_SUBJECTS[0]!;
     const { bluesky_handle: _omitted, ...withoutBluesky } = sample;
-    expect(isValidSubjectList([withoutBluesky])).toBe(true);
-    expect(isValidSubjectList([{ ...sample, bluesky_handle: null }])).toBe(true);
-    expect(isValidSubjectList([{ ...sample, bluesky_handle: 'example.bsky.social' }])).toBe(true);
-    expect(isValidSubjectList([{ ...sample, bluesky_handle: 42 }])).toBe(false);
+    expect(isValidSubject(withoutBluesky)).toBe(true);
+    expect(isValidSubject({ ...sample, bluesky_handle: null })).toBe(true);
+    expect(isValidSubject({ ...sample, bluesky_handle: 'example.bsky.social' })).toBe(true);
+    expect(isValidSubject({ ...sample, bluesky_handle: 42 })).toBe(false);
   });
 });
 

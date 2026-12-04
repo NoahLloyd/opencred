@@ -1,0 +1,17 @@
+<!-- fixture {"url":"https://bsky.app/profile/other.bsky.social","expect":[]} -->
+<!--
+  False positive 1, second form: an account that is not a subject, whose display name itself
+  contains a subject's handle. The header text is never read to find an account.
+-->
+<main>
+  <div id="G">
+    <div>
+      <div>
+        <div dir="auto" data-testid="profileHeaderDisplayName">Fan of @natesilver.bsky.social</div>
+      </div>
+      <div>
+        <div><div dir="auto">@other.bsky.social</div></div>
+      </div>
+    </div>
+  </div>
+</main>

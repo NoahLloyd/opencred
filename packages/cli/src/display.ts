@@ -1,12 +1,12 @@
 import type { BuiltTask, Target } from "./tasks.js";
-import type { StoredContribution, WorkResponse } from "./types.js";
+import type { JudgeableClaim, StoredContribution, WorkResponse } from "./types.js";
 import type { StepKind } from "./steps.js";
 import { STEPS } from "./steps.js";
 
-/** One line of the work menu: what picking it opens. */
+/** One line of the work menu: what picking it opens ("judge": a random assignment; "own": a claim the contributor worked on). */
 export interface MenuEntry {
   key: string;
-  target: Target | "judge";
+  target: Target | "judge" | "own";
   line: string;
 }
 
@@ -17,14 +17,23 @@ function gapText(person: WorkResponse["people_with_coverage_gaps"]["items"][numb
   return parts.join("; ");
 }
 
+function reviewCounts(reviews: Record<string, number>): string {
+  return Object.entries(reviews)
+    .map(([decision, n]) => n + " " + decision)
+    .join(", ");
+}
+
 /**
- * The open work, most needed first within each step, numbered for picking. Judging lists only the
- * claims the contributor already worked on, which they may take end to end; any other claim comes
- * by random assignment from the least checked, because a judge who chose claims could target a verdict.
+ * The open work, most needed first within each step, numbered for picking. The list is asked for
+ * without the contributor's key, so showing it takes no judging assignment. Judging is offered as
+ * two choices that are made with the key only once chosen: a random assignment from the least
+ * checked claims, or a claim the contributor already worked on, which they may take end to end;
+ * a judge who could choose any claim could target a verdict.
  */
 export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntry[]; lines: string[] } {
   const entries: MenuEntry[] = [];
-  const lines: string[] = [];
+  // How the site orders the lists, in its own words (equal items come in a random order per request).
+  const lines: string[] = typeof work.ordering === "string" && work.ordering ? [work.ordering] : [];
   const add = (step: StepKind, total: number, items: { target: Target; line: string }[]) => {
     lines.push("", STEPS[step].title + " (" + total + " open)");
     if (items.length === 0) lines.push("   nothing open");
@@ -54,8 +63,8 @@ export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntr
     "criteria",
     work.claims_needing_criteria.total,
     work.claims_needing_criteria.items.map((claim) => ({
-      target: { step: "criteria", claim_id: claim.claim_id },
-      line: claim.claim_id + ": " + claim.proposition,
+      target: { step: "criteria", claim_id: claim.claim_id, ...(claim.turned_back ? { supersedes: claim.turned_back.criteria_id } : {}) },
+      line: claim.claim_id + ": " + claim.proposition + (claim.turned_back ? " (criteria " + claim.turned_back.criteria_id + " turned back in review: " + reviewCounts(claim.turned_back.reviews) + "; write a new version)" : ""),
     }))
   );
   add(
@@ -63,7 +72,7 @@ export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntr
     work.criteria_needing_review.total,
     work.criteria_needing_review.items.map((item) => ({
       target: { step: "criteria_review", claim_id: item.claim_id, criteria_id: item.criteria_id },
-      line: item.claim_id + " criteria " + item.criteria_id + " (" + Object.entries(item.reviews).map(([decision, n]) => n + " " + decision).join(", ") + ")",
+      line: item.claim_id + " criteria " + item.criteria_id + " (" + reviewCounts(item.reviews) + ")",
     }))
   );
   add(
@@ -71,18 +80,26 @@ export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntr
     work.claims_needing_research.total,
     work.claims_needing_research.items.map((item) => ({
       target: { step: "research", claim_id: item.claim_id, criteria_id: item.criteria_id },
-      line: item.claim_id + " (" + item.evidence_items + " evidence items pooled)",
+      line: item.claim_id + " (" + item.evidence_items + " evidence items pooled" + (item.verdicts === undefined ? "" : "; " + item.verdicts + " verdict" + (item.verdicts === 1 ? "" : "s")) + ")",
     }))
   );
   lines.push("", STEPS.verdict.title + " (" + work.judging.claims_awaiting_judges + " claims await a first verdict)");
-  for (const claim of (work.judging.own_claims ?? []).slice(0, limit)) {
-    const key = String(entries.length + 1);
-    const line = claim.claim_id + " (you worked on this claim; " + claim.verdicts + " verdict" + (claim.verdicts === 1 ? "" : "s") + " so far)";
-    entries.push({ key, target: { step: "verdict", claim_id: claim.claim_id, criteria_id: claim.criteria_id }, line });
-    lines.push(key.padStart(3) + ". " + line);
-  }
   entries.push({ key: "j", target: "judge", line: "Take a random judging assignment" });
   lines.push("  j. Take a random judging assignment from the least checked claims");
+  entries.push({ key: "o", target: "own", line: "Judge a claim you worked on" });
+  lines.push("  o. Judge a claim you extracted, wrote criteria for or researched");
+  return { entries, lines };
+}
+
+/** The claims a contributor worked on and may judge, numbered for picking. Asked for with their key. */
+export function ownClaimsMenu(claims: JudgeableClaim[], limit: number): { entries: { key: string; target: Target }[]; lines: string[] } {
+  const entries: { key: string; target: Target }[] = [];
+  const lines = ["", "Claims you worked on and may judge (" + claims.length + ")"];
+  for (const claim of claims.slice(0, limit)) {
+    const key = String(entries.length + 1);
+    entries.push({ key, target: { step: "verdict", claim_id: claim.claim_id, criteria_id: claim.criteria_id } });
+    lines.push(key.padStart(3) + ". " + claim.claim_id + " (" + claim.verdicts + " verdict" + (claim.verdicts === 1 ? "" : "s") + " so far)");
+  }
   return { entries, lines };
 }
 

@@ -1,27 +1,27 @@
-import { readFile } from "node:fs/promises";
-import { promisify } from "node:util";
-import { gunzip } from "node:zlib";
 import {
   claimProvenance,
+  decidePublication,
   isGradedVerdict,
   isScoredClaimType,
   publicationLabel,
   scoreRanges,
   type CheckedClaim,
   type Claim as ClaimRecord,
+  type Contribution,
+  type Criteria,
   type Person,
   type ScoreRange as CoreScoreRange,
-  type VerdictGrade,
 } from "@opencred/core";
 import { isVerdictDisagreement, loadSpotCheckComparisons } from "./contributions/oversight";
-import { loadEtakSeed, seedFilePath, type SeedRecords } from "./contributions/seed";
-import { currentCriteria, judgementsFor, loadState, pooledEvidence, publicationFor, type ApiState } from "./contributions/state";
+import { loadEtakSeed, type SeedRecords } from "./contributions/seed";
+import { currentCriteria, importedStepsFor, importedVerdictFor, judgementsFor, loadState, pooledEvidence, type ApiState } from "./contributions/state";
 import { StorageNotConfiguredError, storeFromEnvironment, type RecordStore } from "./contributions/store";
 import {
   getAllSubjects,
   resolveSubjectParam,
   type Claim,
   type ClaimChecked,
+  type EvidenceItem,
   type ScoreRange,
   type ScoreRanges,
   type SlimSubject,
@@ -32,42 +32,30 @@ import {
 
 /**
  * The subjects API, which person pages refresh themselves from, reads two sources: the static Etak import (web/src/data/subjects.json)
- * and the contribution store, where claims published through the contribution API live. This module
+ * and the contribution store, where verdicts given through the contribution API live. This module
  * merges them on every read, so a claim shows as soon as it publishes and a person's scores are
  * recomputed with scoreRanges from @opencred/core whenever a claim publishes or a verdict changes.
- * Nothing is cached between requests, and the result depends only on the stored records.
+ *
+ * An imported claim counts with Etak Labs' verdict alone until a contributed verdict joins its panel.
+ * From then on the publication rule decides its grade over the whole panel, Etak's verdict included,
+ * and that grade is what the person's page shows and what their scores count.
+ *
+ * Nothing is cached between requests, and the result depends only on the stored records. With no
+ * published contributed verdict in the store, the result is the static import unchanged.
  */
-
-const gunzipAsync = promisify(gunzip);
-const ETAK_VERDICTS = new URL("../../../data/etak/verdicts.json.gz", import.meta.url);
-
-let etakGrades: Promise<Map<string, VerdictGrade>> | null = null;
-
-/** The imported Etak verdict grade of each seed claim, read once per server instance. */
-function loadEtakGrades(): Promise<Map<string, VerdictGrade>> {
-  etakGrades ??= (async () => {
-    const verdicts = JSON.parse((await gunzipAsync(await readFile(seedFilePath(ETAK_VERDICTS)))).toString("utf8")) as { claim_id: string; grade: VerdictGrade }[];
-    return new Map(verdicts.map((verdict) => [verdict.claim_id, verdict.grade]));
-  })().catch((error: unknown) => {
-    etakGrades = null;
-    throw error;
-  });
-  return etakGrades;
-}
 
 export interface LiveSources {
   store: RecordStore;
+  /** The imported records, Etak Labs' verdicts included. */
   seed(): Promise<SeedRecords>;
-  /** Imported verdict grades by seed claim id. */
-  importedGrades(): Promise<Map<string, VerdictGrade>>;
   now(): Date;
 }
 
 function sourcesFromEnvironment(): LiveSources {
-  return { store: storeFromEnvironment(), seed: loadEtakSeed, importedGrades: loadEtakGrades, now: () => new Date() };
+  return { store: storeFromEnvironment(), seed: loadEtakSeed, now: () => new Date() };
 }
 
-/** How an imported Etak claim was checked: one verdict from Etak Labs' central pipeline, which did every step. */
+/** How an imported Etak claim was checked while no contributed verdict has joined it: one verdict from Etak Labs' central pipeline, which did every step. */
 export const IMPORTED_CHECKED: ClaimChecked = {
   verdicts: 1,
   model_families: [],
@@ -75,6 +63,17 @@ export const IMPORTED_CHECKED: ClaimChecked = {
   source: "etak_import",
   text: "1 verdict, imported from Etak Labs' pipeline",
 };
+
+/** Added to a claim's "how it was checked" label when Etak Labs' imported verdict is one of the verdicts counted. */
+export const IMPORTED_VERDICT_NOTE = ", including 1 verdict imported from Etak Labs' pipeline";
+
+/**
+ * Shown in place of a rationale when the published grade rests on Etak Labs' imported verdict and the
+ * static import does not carry that claim's evidence list: the imported rationale cites Etak's sources
+ * by number, and those are not in opencred's evidence pool.
+ */
+export const IMPORTED_RATIONALE_NOT_SHOWN =
+  "The published grade is the one given by the verdict imported from Etak Labs' pipeline. Its rationale cites sources that are not in opencred's evidence pool, so it is not shown here.";
 
 function siteType(type: ClaimRecord["claim_type"]): Claim["type"] {
   return type === "factual" || type === "promise" ? type : "prediction";
@@ -84,40 +83,139 @@ function siteRange(range: Extract<CoreScoreRange, { status: "scored" }>): ScoreR
   return { midpoint: range.midpoint, range: range.range, confidence: range.confidence, inputs: range.inputs };
 }
 
-interface LivePerson {
-  person: Person;
-  claims: Claim[];
-  checked: CheckedClaim[];
+/** Criteria as the claim page prints them: the prose summary when there is one, otherwise the grade standards. */
+function criteriaText(criteria: Criteria): string {
+  return (
+    criteria.summary ??
+    Object.entries(criteria.grade_standards)
+      .map(([grade, standard]) => grade.replace("_", " ") + ": " + standard)
+      .join(" ")
+  );
 }
 
-/** Published contributed claims by person, as the site shows them, with what the scoring needs. */
-function publishedByPerson(state: ApiState, seedClaimIds: ReadonlySet<string>, passedSpotChecks: ReadonlyMap<string, number>, at: string): Map<string, LivePerson> {
+/** True when every evidence reference in the text (E1, E2, …) points inside a list of `count` items. */
+function citesWithin(text: string, count: number): boolean {
+  for (const match of text.matchAll(/\bE(\d+)\b/g)) {
+    if (Number(match[1]) > count) return false;
+  }
+  return true;
+}
+
+interface LivePerson {
+  person: Person;
+  /** Published claims the static import does not show, newest first. */
+  added: Claim[];
+  /** How many of `added` are contributed claims, which the import's claim count does not include. */
+  contributed: number;
+  /**
+   * Statically shown imported claims as their panels now stand, by claim id; null when the published
+   * grade is unresolvable, which the site does not list.
+   */
+  replaced: Map<string, Claim | null>;
+  /** What the scoring needs of the published contributed claims. */
+  checked: CheckedClaim[];
+  /** What the scoring needs of the imported claims whose panel holds a contributed verdict, by claim id. */
+  panels: Map<string, CheckedClaim>;
+}
+
+type VerdictContribution = Extract<Contribution, { kind: "verdict" }>;
+
+/**
+ * Published claims that hold at least one contributed verdict under their current criteria, by person:
+ * contributed claims, and imported claims whose panel a contributor has joined. An imported claim with
+ * no contributed verdict is not here; it stays as the static import has it.
+ */
+function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Claim>, passedSpotChecks: ReadonlyMap<string, number>, at: string): Map<string, LivePerson> {
   const result = new Map<string, LivePerson>();
   const contributions = state.contributions.map((stored) => stored.contribution);
-  for (const claim of state.claims.values()) {
-    if (seedClaimIds.has(claim.id)) continue;
-    const decision = publicationFor(state, claim.id, at);
-    const current = currentCriteria(state, claim.id, at);
-    const person = state.persons.get(claim.person_id);
-    if (!decision || decision.status !== "published" || !current || !person || !isGradedVerdict(decision.grade)) continue;
+  for (const [claimId, work] of state.workByClaim) {
+    const claim = state.claims.get(claimId);
+    const current = currentCriteria(state, claimId, at);
+    const person = claim ? state.persons.get(claim.person_id) : undefined;
+    if (!claim || !current || !person) continue;
+    const verdicts = work
+      .map((stored) => stored.contribution)
+      .filter((c): c is VerdictContribution => c.kind === "verdict" && c.payload.criteria_id === current.criteria.id);
+    if (verdicts.length === 0) continue;
+    const judgements = judgementsFor(state, claimId, current.criteria.id);
+    const decision = decidePublication(judgements);
+    if (decision.status !== "published") continue;
+    const imported = state.imported.claimIds.has(claimId);
+    const graded = isGradedVerdict(decision.grade);
+    if (!imported && !graded) continue;
 
-    const judgements = judgementsFor(state, claim.id, current.criteria.id);
     const label = publicationLabel(judgements);
-    const provenance = claimProvenance(claim, contributions);
-    const evidence = pooledEvidence(state, claim.id, at);
-    const verdicts = (state.workByClaim.get(claim.id) ?? []).map((stored) => stored.contribution).filter((c) => c.kind === "verdict" && c.payload.criteria_id === current.criteria.id);
+    const entry: LivePerson = result.get(person.id) ?? { person, added: [], contributed: 0, replaced: new Map(), checked: [], panels: new Map() };
+    result.set(person.id, entry);
+    const score: CheckedClaim = {
+      claim_type: claim.claim_type,
+      grade: decision.grade,
+      verdicts: label.verdicts,
+      // Several verdicts from one contributor count once towards how well checked the claim is.
+      contributors: label.contributors,
+      model_families: label.model_families,
+      spot_checks_passed: passedSpotChecks.get(claimId) ?? 0,
+    };
+    // An imported claim counts on Etak Labs' extraction, as it does before any contributed verdict;
+    // a contributed claim counts once opencred has verified its quote.
+    if (imported) entry.panels.set(claimId, score);
+    else if (claim.quote_check.verified && isScoredClaimType(claim.claim_type)) entry.checked.push(score);
+
+    const shown = staticClaims.get(claimId);
+    if (!isGradedVerdict(decision.grade)) {
+      if (shown) entry.replaced.set(claimId, null);
+      continue;
+    }
+
+    const importedVerdict = importedVerdictFor(state, claimId, current.criteria.id);
+    const provenance = claimProvenance(claim, contributions, importedStepsFor(state, claimId, current.criteria.id));
+    const pool = pooledEvidence(state, claimId, at);
+    const poolEvidence: EvidenceItem[] = pool.map((item) => ({ title: item.title ?? item.publisher ?? item.url, url: item.url, published: item.published_at?.date ?? null }));
+    // The rationale shown is one that argues for the published grade, with the evidence list it cites.
     const supporting = verdicts.find((c) => decision.supporting_judgement_ids.includes(c.id));
-    let rationale = supporting?.kind === "verdict" ? supporting.payload.rationale : "";
-    evidence.forEach((item, index) => {
-      rationale = rationale.split(item.id).join("E" + (index + 1));
-    });
-    const document = state.documents.get(claim.document_id);
+    let rationale = "";
+    let evidence = poolEvidence;
+    if (supporting) {
+      rationale = supporting.payload.rationale;
+      pool.forEach((item, index) => {
+        rationale = rationale.split(item.id).join("E" + (index + 1));
+      });
+    } else if (importedVerdict && decision.supporting_judgement_ids.includes(importedVerdict.id)) {
+      if (shown) {
+        // Etak's rationale numbers its own evidence list, so that list stays first and the pool follows it.
+        rationale = shown.rationale;
+        evidence = citesWithin(shown.rationale, shown.evidence.length) ? [...shown.evidence, ...poolEvidence] : shown.evidence;
+      } else {
+        rationale = IMPORTED_RATIONALE_NOT_SHOWN;
+      }
+    }
     const others = decision.shown_alongside.map((grade) => grade.replace("_", " ")).join(", ");
     const note = [others ? "Other verdicts: " + others : null, decision.insufficient_evidence_note].filter(Boolean).join(". ");
+    const checked: ClaimChecked = {
+      verdicts: label.verdicts,
+      model_families: label.model_families,
+      one_contributor_did_every_step: provenance.one_contributor_did_every_step,
+      source: "contributions",
+      text: label.text + (importedVerdict ? IMPORTED_VERDICT_NOTE : "") + (provenance.one_contributor_did_every_step ? ", one contributor did every step" : ""),
+    };
     const publishedAt = verdicts.map((c) => c.submitted_at).sort().at(-1) ?? null;
 
-    const entry = result.get(person.id) ?? { person, claims: [], checked: [] };
-    entry.claims.push({
+    if (shown) {
+      entry.replaced.set(claimId, {
+        ...shown,
+        outcome: decision.grade,
+        rationale,
+        resolution_criteria: current.criteria.origin ? shown.resolution_criteria : criteriaText(current.criteria),
+        judges_disagree: note !== "" || shown.judges_disagree,
+        disagreement_note: note || shown.disagreement_note,
+        evidence,
+        checked,
+        published_at: publishedAt,
+      });
+      continue;
+    }
+    const document = state.documents.get(claim.document_id);
+    entry.added.push({
       id: claim.id,
       type: siteType(claim.claim_type),
       outcome: decision.grade,
@@ -128,38 +226,25 @@ function publishedByPerson(state: ApiState, seedClaimIds: ReadonlySet<string>, p
       source_url: document?.url ?? "",
       ...(document?.archive_url?.startsWith("https://web.archive.org/") ? { source_archive_url: document.archive_url } : {}),
       rationale,
-      resolution_criteria: Object.entries(current.criteria.grade_standards)
-        .map(([grade, standard]) => grade.replace("_", " ") + ": " + standard)
-        .join(" "),
+      resolution_criteria: criteriaText(current.criteria),
       judges_disagree: note !== "",
       disagreement_note: note || null,
       quote_verified: claim.quote_check.verified,
-      evidence: evidence.map((item) => ({ title: item.title ?? item.publisher ?? item.url, url: item.url, published: item.published_at?.date ?? null })),
-      checked: {
-        verdicts: label.verdicts,
-        model_families: label.model_families,
-        one_contributor_did_every_step: provenance.one_contributor_did_every_step,
-        source: "contributions",
-        text: label.text + (provenance.one_contributor_did_every_step ? ", one contributor did every step" : ""),
-      },
+      evidence,
+      checked,
       published_at: publishedAt,
     });
-    if (claim.quote_check.verified && isScoredClaimType(claim.claim_type)) {
-      entry.checked.push({
-        claim_type: claim.claim_type,
-        grade: decision.grade,
-        verdicts: label.verdicts,
-        model_families: label.model_families,
-        spot_checks_passed: passedSpotChecks.get(claim.id) ?? 0,
-      });
-    }
-    result.set(person.id, entry);
+    if (!imported) entry.contributed++;
   }
-  for (const entry of result.values()) entry.claims.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "") || a.id.localeCompare(b.id));
+  for (const entry of result.values()) entry.added.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "") || a.id.localeCompare(b.id));
   return result;
 }
 
-/** A subject with its published contributed claims added and its scores recomputed over both sources. */
+/**
+ * A subject as its panels now stand: published claims the import does not show added on top, shown
+ * imported claims replaced where a contributed verdict joined them, and scores recomputed over all of
+ * the person's imported and contributed claims.
+ */
 function merge(base: Subject | null, live: LivePerson, imported: readonly CheckedClaim[], at: string): Subject {
   const ranges = scoreRanges([...imported, ...live.checked]);
   const overall = ranges.overall;
@@ -177,7 +262,11 @@ function merge(base: Subject | null, live: LivePerson, imported: readonly Checke
     scoreRangesOut[key] = siteRange(range);
   }
   const { person } = live;
-  const claims = [...live.claims, ...(base?.claims ?? []).map((claim) => ({ ...claim, checked: claim.checked ?? IMPORTED_CHECKED }))];
+  const kept = (base?.claims ?? []).flatMap((claim) => {
+    const replacement = live.replaced.get(claim.id);
+    if (replacement === null) return [];
+    return [replacement ?? { ...claim, checked: claim.checked ?? IMPORTED_CHECKED }];
+  });
   return {
     id: person.id,
     slug: person.slug,
@@ -198,10 +287,11 @@ function merge(base: Subject | null, live: LivePerson, imported: readonly Checke
     confidence: overall.status === "scored" ? overall.record_confidence : "low",
     insufficient_record: overall.status !== "scored",
     n_resolved: overall.inputs.n_resolved,
-    n_total_claims: (base?.n_total_claims ?? 0) + live.claims.length,
+    // The import's count already includes every imported claim, shown or not.
+    n_total_claims: base ? base.n_total_claims + live.contributed : live.added.length,
     sub_scores: subScores,
     score_ranges: scoreRangesOut,
-    claims,
+    claims: [...live.added, ...kept],
   };
 }
 
@@ -210,8 +300,10 @@ function withImportedLabels(subject: Subject): Subject {
 }
 
 /**
- * Every subject: the Etak import with published contributions merged in, plus people who exist only
- * in the contribution store. Falls back to the static import alone when no record store is configured.
+ * Every subject: the Etak import with published contributed verdicts merged in, plus people who exist
+ * only in the contribution store. A person none of whose claims holds a published contributed verdict
+ * is returned exactly as the static import has them. Falls back to the static import alone when no
+ * record store is configured.
  */
 export async function getLiveSubjects(sources: LiveSources = sourcesFromEnvironment()): Promise<Subject[]> {
   const statics = getAllSubjects();
@@ -233,22 +325,31 @@ export async function getLiveSubjects(sources: LiveSources = sourcesFromEnvironm
     if (kind !== "verdict" || !claimId || comparison.results.length === 0 || comparison.results.some(isVerdictDisagreement)) continue;
     passed.set(claimId, (passed.get(claimId) ?? 0) + 1);
   }
-  const live = publishedByPerson(state, new Set(seed.claims.map((claim) => claim.id)), passed, at);
+  const staticClaims = new Map(statics.flatMap((subject) => subject.claims.map((claim) => [claim.id, claim] as const)));
+  const live = publishedByPerson(state, staticClaims, passed, at);
   if (live.size === 0) return statics.map(withImportedLabels);
 
-  const grades = await sources.importedGrades();
-  const importedFor = (personId: string): CheckedClaim[] =>
-    seed.claims
-      .filter((claim) => claim.person_id === personId && grades.has(claim.id))
-      .map((claim) => ({ claim_type: claim.claim_type, grade: grades.get(claim.id)!, verdicts: 1, model_families: [null], spot_checks_passed: 0 }));
+  // A person's imported claims as the scoring reads them: the panel's grade where a contributed verdict
+  // has joined, otherwise Etak Labs' verdict alone. Imported claims without any verdict do not count.
+  const importedFor = (entry: LivePerson): CheckedClaim[] => {
+    const result: CheckedClaim[] = [];
+    for (const claim of seed.claims) {
+      if (claim.person_id !== entry.person.id) continue;
+      const panel = entry.panels.get(claim.id);
+      const verdict = state.imported.verdicts.get(claim.id);
+      if (panel) result.push(panel);
+      else if (verdict) result.push({ claim_type: claim.claim_type, grade: verdict.grade, verdicts: 1, model_families: [null], spot_checks_passed: 0 });
+    }
+    return result;
+  };
 
   const merged = statics.map((subject) => {
     const entry = live.get(subject.id);
-    return entry ? merge(subject, entry, importedFor(subject.id), at) : withImportedLabels(subject);
+    return entry ? merge(subject, entry, importedFor(entry), at) : withImportedLabels(subject);
   });
   const staticIds = new Set(statics.map((subject) => subject.id));
   for (const [personId, entry] of live) {
-    if (!staticIds.has(personId)) merged.push(merge(null, entry, importedFor(personId), at));
+    if (!staticIds.has(personId)) merged.push(merge(null, entry, importedFor(entry), at));
   }
   return merged.sort((a, b) => b.score - a.score);
 }
@@ -269,7 +370,10 @@ export async function resolveLiveSubjectParam(rawParam: string, sources?: LiveSo
   return byHandle ? { subject: byHandle, isAlias: true } : null;
 }
 
-export async function getLiveSlimSubjects(sources?: LiveSources): Promise<SlimSubject[]> {
+/** A subject without its claims, as GET /api/subjects lists it, with every public handle a client matches people by. */
+export type LiveSlimSubject = SlimSubject & { linkedin_slug: string | null };
+
+export async function getLiveSlimSubjects(sources?: LiveSources): Promise<LiveSlimSubject[]> {
   return (await getLiveSubjects(sources)).map((s) => ({
     id: s.id,
     slug: s.slug,
@@ -278,6 +382,7 @@ export async function getLiveSlimSubjects(sources?: LiveSources): Promise<SlimSu
     group: s.group,
     avatar: s.avatar,
     x_handle: s.x_handle,
+    linkedin_slug: s.linkedin_slug ?? null,
     bluesky_handle: s.bluesky_handle ?? null,
     score: s.score,
     interval_80: s.interval_80,

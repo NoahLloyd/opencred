@@ -715,6 +715,138 @@ describe("Contribution schema", () => {
   });
 });
 
+describe("Contribution schema: size limits on what agents send", () => {
+  const SOURCE = {
+    url: "https://example.com/interview",
+    title: "Interview 2025",
+    published_at: null,
+    source_kind: "interview",
+    forward_looking: true,
+    sample_quote: "We are going to launch New Glenn this autumn.",
+  };
+  const CLAIM_INPUT = {
+    quote: "We are going to launch New Glenn this autumn.",
+    said_on: null,
+    claim_type: "promise",
+    proposition: "Blue Origin will launch New Glenn in autumn 2025.",
+    due_date: null,
+    stated_probability: null,
+    hedging: null,
+    topic: "spaceflight",
+  };
+  const EVIDENCE = {
+    url: "https://science.nasa.gov/blogs/escapade/2025/11/13/liftoff/",
+    publisher: "NASA",
+    published_at: null,
+    quote: words(15),
+    note: "Launch confirmed.",
+    independence: "independent",
+  };
+  const source = (sources: unknown[], base: Record<string, unknown> = {}) =>
+    validateContribution({ ...CONTRIBUTION_BASE, ...base, kind: "source", payload: { person_id: "s_929d91d332a2", person: makePerson(), sources } }).valid;
+  const extraction = (claims: unknown[], payload: Record<string, unknown> = {}) =>
+    validateContribution({
+      ...CONTRIBUTION_BASE,
+      kind: "extraction",
+      payload: { person_id: "s_929d91d332a2", document_id: "d_0192837465ab", intake_kind: "document_extraction", claims, ...payload },
+    }).valid;
+  const criteria = (payload: Record<string, unknown>) =>
+    validateContribution({
+      ...CONTRIBUTION_BASE,
+      kind: "criteria",
+      payload: { claim_id: "c_6e47cbb12f22", grade_standards: makeCriteria().grade_standards, judge_at: "2025-11-08", evidence_needed: ["Official launch record"], ...payload },
+    }).valid;
+  const review = (notes: string) =>
+    validateContribution({ ...CONTRIBUTION_BASE, kind: "criteria_review", payload: { claim_id: "c_6e47cbb12f22", criteria_id: "cr_001", decision: "accept", notes } }).valid;
+  const research = (evidence: unknown[]) =>
+    validateContribution({ ...CONTRIBUTION_BASE, kind: "research", payload: { claim_id: "c_6e47cbb12f22", criteria_id: "cr_001", evidence } }).valid;
+  const verdict = (payload: Record<string, unknown>) =>
+    validateContribution({
+      ...CONTRIBUTION_BASE,
+      kind: "verdict",
+      payload: { claim_id: "c_6e47cbb12f22", criteria_id: "cr_001", grade: "true", on_time: null, rationale: "Launched (e_001).", evidence_used: ["e_001"], evidence_basis: "independent", ...payload },
+    }).valid;
+  const many = <T,>(n: number, item: T): T[] => Array.from({ length: n }, () => item);
+  const text = (n: number) => "one two three " + "x".repeat(n - 14);
+
+  it("caps the number of sources, claims, evidence items and cited evidence ids", () => {
+    expect(source(many(20, SOURCE))).toBe(true);
+    expect(source(many(21, SOURCE))).toBe(false);
+    expect(extraction(many(400, CLAIM_INPUT))).toBe(true);
+    expect(extraction(many(401, CLAIM_INPUT))).toBe(false);
+    expect(research(many(20, EVIDENCE))).toBe(true);
+    expect(research(many(21, EVIDENCE))).toBe(false);
+    expect(verdict({ evidence_used: many(100, "e_001") })).toBe(true);
+    expect(verdict({ evidence_used: many(101, "e_001") })).toBe(false);
+    expect(criteria({ evidence_needed: many(20, "A record") })).toBe(true);
+    expect(criteria({ evidence_needed: many(21, "A record") })).toBe(false);
+  });
+
+  it("caps the length of quotes, propositions, notes, rationales and other free text", () => {
+    expect(source([{ ...SOURCE, sample_quote: text(1000) }])).toBe(true);
+    expect(source([{ ...SOURCE, sample_quote: text(1001) }])).toBe(false);
+    expect(source([{ ...SOURCE, title: "t".repeat(500) }])).toBe(true);
+    expect(source([{ ...SOURCE, title: "t".repeat(501) }])).toBe(false);
+    expect(source([{ ...SOURCE, url: "https://example.com/" + "a".repeat(1980) }])).toBe(true);
+    expect(source([{ ...SOURCE, url: "https://example.com/" + "a".repeat(1981) }])).toBe(false);
+
+    expect(extraction([{ ...CLAIM_INPUT, quote: text(1000) }])).toBe(true);
+    expect(extraction([{ ...CLAIM_INPUT, quote: text(1001) }])).toBe(false);
+    expect(extraction([{ ...CLAIM_INPUT, proposition: "p".repeat(1000) }])).toBe(true);
+    expect(extraction([{ ...CLAIM_INPUT, proposition: "p".repeat(1001) }])).toBe(false);
+    expect(extraction([{ ...CLAIM_INPUT, hedging: "h".repeat(300) }])).toBe(true);
+    expect(extraction([{ ...CLAIM_INPUT, hedging: "h".repeat(301) }])).toBe(false);
+    expect(extraction([{ ...CLAIM_INPUT, topic: "t".repeat(100) }])).toBe(true);
+    expect(extraction([{ ...CLAIM_INPUT, topic: "t".repeat(101) }])).toBe(false);
+    expect(extraction([{ ...CLAIM_INPUT, claim_type: "not_checkable", not_checkable_reason: "r".repeat(500) }])).toBe(true);
+    expect(extraction([{ ...CLAIM_INPUT, claim_type: "not_checkable", not_checkable_reason: "r".repeat(501) }])).toBe(false);
+    expect(extraction([CLAIM_INPUT], { document_url: "https://example.com/" + "a".repeat(1980) })).toBe(true);
+    expect(extraction([CLAIM_INPUT], { document_url: "https://example.com/" + "a".repeat(1981) })).toBe(false);
+
+    expect(criteria({ evidence_needed: ["e".repeat(500)] })).toBe(true);
+    expect(criteria({ evidence_needed: ["e".repeat(501)] })).toBe(false);
+    expect(criteria({ grade_standards: { ...makeCriteria().grade_standards, true: "s".repeat(2000) } })).toBe(true);
+    expect(criteria({ grade_standards: { ...makeCriteria().grade_standards, true: "s".repeat(2001) } })).toBe(false);
+    expect(review("n".repeat(4000))).toBe(true);
+    expect(review("n".repeat(4001))).toBe(false);
+
+    expect(research([{ ...EVIDENCE, quote: text(1000) }])).toBe(true);
+    expect(research([{ ...EVIDENCE, quote: text(1001) }])).toBe(false);
+    expect(research([{ ...EVIDENCE, note: "n".repeat(1000) }])).toBe(true);
+    expect(research([{ ...EVIDENCE, note: "n".repeat(1001) }])).toBe(false);
+    expect(research([{ ...EVIDENCE, publisher: "p".repeat(200) }])).toBe(true);
+    expect(research([{ ...EVIDENCE, publisher: "p".repeat(201) }])).toBe(false);
+    expect(research([{ ...EVIDENCE, title: "t".repeat(501) }])).toBe(false);
+    expect(research([{ ...EVIDENCE, url: "https://example.com/" + "a".repeat(1981) }])).toBe(false);
+
+    expect(verdict({ rationale: "r".repeat(4000) })).toBe(true);
+    expect(verdict({ rationale: "r".repeat(4001) })).toBe(false);
+
+    expect(source([SOURCE], { contributor: "c".repeat(200), model: "m".repeat(200) })).toBe(true);
+    expect(source([SOURCE], { contributor: "c".repeat(201) })).toBe(false);
+    expect(source([SOURCE], { model: "m".repeat(201) })).toBe(false);
+  });
+
+  it("requires at least three words in every quote an agent sends", () => {
+    for (const quote of ["Yes.", "We will", "  two   words  "]) {
+      expect(source([{ ...SOURCE, sample_quote: quote }])).toBe(false);
+      expect(extraction([{ ...CLAIM_INPUT, quote }])).toBe(false);
+      expect(research([{ ...EVIDENCE, quote }])).toBe(false);
+    }
+    for (const quote of ["We will see", " We will\nsee. ", "我们将", "碳"]) {
+      expect(source([{ ...SOURCE, sample_quote: quote }])).toBe(true);
+      expect(extraction([{ ...CLAIM_INPUT, quote }])).toBe(true);
+      expect(research([{ ...EVIDENCE, quote }])).toBe(true);
+    }
+  });
+
+  it("leaves stored records without these limits, so imported records stay valid", () => {
+    expect(validateClaim(makeClaim({ quote: "Yes.", proposition: "p".repeat(5000) })).valid).toBe(true);
+    expect(validateEvidenceItem(makeEvidenceItem({ quote: "Launch confirmed" })).valid).toBe(true);
+    expect(validateVerdict(makeVerdict({ rationale: "r".repeat(20000) })).valid).toBe(true);
+  });
+});
+
 describe("VerdictChange schema", () => {
   it("accepts new_evidence with evidence_added and method_change / record_fix without new evidence", () => {
     expect(validateVerdictChange(makeVerdictChange()).valid).toBe(true);

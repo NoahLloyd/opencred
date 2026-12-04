@@ -1,0 +1,92 @@
+name: Release CLI
+
+# Publishes packages/cli to npm as `opencred`.
+#
+# Runs when a tag `cli-v<version>` is pushed, or by hand from the Actions tab. It needs the
+# repository secret NPM_TOKEN (an npm automation token allowed to publish `opencred`). Without the
+# secret it still builds and tests, then stops with a message that says what is missing, so nothing
+# breaks before the secret exists.
+#
+# After the first publish, set CLI_PUBLISHED to true in web/src/lib/site.ts.
+
+on:
+  push:
+    tags:
+      - "cli-v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, test and pack only; do not publish"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-cli
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, test and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check the tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/cli-v')
+        run: |
+          version="$(node -p "require('./packages/cli/package.json').version")"
+          if [ "cli-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match packages/cli/package.json version $version (expected tag cli-v$version)."
+            exit 1
+          fi
+
+      - name: Build
+        run: bun run --cwd packages/cli build
+
+      # Includes the pack-install-run test: npm pack, install the tarball into an empty directory
+      # with plain npm, and run the installed binary under Node.
+      - name: Test
+        run: bun test
+        working-directory: packages/cli
+
+      - name: Check the npm token is configured
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::The repository secret NPM_TOKEN is not set, so the CLI cannot be published. Add an npm automation token that may publish the package 'opencred' as the secret NPM_TOKEN (Settings, Secrets and variables, Actions), then run this workflow again."
+            exit 1
+          fi
+
+      - name: Pack only (dry run)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: npm pack --dry-run
+        working-directory: packages/cli
+
+      - name: Publish to npm
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
+        working-directory: packages/cli

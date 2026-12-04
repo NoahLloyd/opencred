@@ -32,6 +32,13 @@ export interface CheckedClaim {
   model_families: readonly (string | null)[];
   /** Spot checks (auditor re-runs) of the claim that passed. */
   spot_checks_passed: number;
+  /**
+   * Distinct contributors behind the claim's verdicts (publicationLabel's contributors). The model
+   * name on a verdict is declared by its contributor, so when this is given, several verdicts from
+   * one contributor count as one check and model families count at most one per contributor. When
+   * absent, every verdict and every distinct known family counts, as before the field existed.
+   */
+  contributors?: number;
 }
 
 /** Smallest, median and largest of a per-claim count; the median of an even number of claims is the mean of the middle two. */
@@ -47,12 +54,12 @@ export interface ScoreRangeInputs {
   n_resolved: number;
   /** Sum of the claims' check weights: the resolved claims counted as fully checked claims. */
   weighted_claims: number;
-  /** Verdicts per resolved claim; null when there are none. */
+  /** Verdicts recorded per resolved claim (not the number counted as checks); null when there are none. */
   verdicts_per_claim: CountSummary | null;
   model_families: {
-    /** Distinct known model families across the resolved claims' verdicts, sorted. */
+    /** Distinct known model families across the resolved claims' verdicts, as declared, sorted. */
     distinct: string[];
-    /** Distinct known model families per resolved claim; null when there are none. */
+    /** Distinct known model families per resolved claim, as declared; null when there are none. */
     per_claim: CountSummary | null;
   };
   /** Passed spot checks summed over the resolved claims. */
@@ -102,27 +109,46 @@ function distinctFamilies(claim: Pick<CheckedClaim, "model_families">): string[]
   return [...families].sort();
 }
 
+/** What the check count of a claim reads. */
+export type ClaimChecks = Pick<CheckedClaim, "verdicts" | "model_families" | "spot_checks_passed" | "contributors">;
+
 /**
  * Checks behind a claim's grade beyond its first verdict: one per further verdict, one per further
  * distinct known model family, and CHECKS_PER_PASSED_SPOT_CHECK per passed spot check. A first family,
  * known or not, adds nothing: a single verdict has no second opinion to differ from.
+ *
+ * When the claim gives its number of contributors, verdicts count as min(verdicts, contributors) and
+ * model families as min(distinct known families, contributors): the model name on a verdict is
+ * declared by the contributor, so one account sending several verdicts under several model names
+ * adds no check.
  */
-export function claimCheckCount(claim: Pick<CheckedClaim, "verdicts" | "model_families" | "spot_checks_passed">): number {
+export function claimCheckCount(claim: ClaimChecks): number {
   assertCount("verdicts", claim.verdicts, 1);
   assertCount("spot_checks_passed", claim.spot_checks_passed, 0);
-  const families = distinctFamilies(claim).length;
-  if (families > claim.verdicts) {
-    throw new RangeError("A claim with " + claim.verdicts + " verdicts cannot have " + families + " model families");
+  const declaredFamilies = distinctFamilies(claim).length;
+  if (declaredFamilies > claim.verdicts) {
+    throw new RangeError("A claim with " + claim.verdicts + " verdicts cannot have " + declaredFamilies + " model families");
   }
-  return claim.verdicts - 1 + Math.max(0, families - 1) + CHECKS_PER_PASSED_SPOT_CHECK * claim.spot_checks_passed;
+  let verdicts = claim.verdicts;
+  let families = declaredFamilies;
+  if (claim.contributors !== undefined) {
+    assertCount("contributors", claim.contributors, 1);
+    if (claim.contributors > claim.verdicts) {
+      throw new RangeError("A claim with " + claim.verdicts + " verdicts cannot have " + claim.contributors + " contributors");
+    }
+    verdicts = claim.contributors;
+    families = Math.min(families, claim.contributors);
+  }
+  return verdicts - 1 + Math.max(0, families - 1) + CHECKS_PER_PASSED_SPOT_CHECK * claim.spot_checks_passed;
 }
 
 /**
  * How much a resolved claim counts, in (0, 1): w = 0.1 + 0.9 * (1 - 0.75^checks). One verdict counts
- * 0.1; each further check removes a quarter of what is left. Increases with every further verdict,
- * further known family and passed spot check, and never reaches 1.
+ * 0.1; each further check removes a quarter of what is left. Increases with every further counted
+ * verdict, further counted known family and passed spot check (see claimCheckCount), and never
+ * reaches 1.
  */
-export function claimCheckWeight(claim: Pick<CheckedClaim, "verdicts" | "model_families" | "spot_checks_passed">): number {
+export function claimCheckWeight(claim: ClaimChecks): number {
   const checks = claimCheckCount(claim);
   return CHECK_WEIGHT_SINGLE_VERDICT + (1 - CHECK_WEIGHT_SINGLE_VERDICT) * (1 - CHECK_WEIGHT_SHORTFALL_KEPT_PER_CHECK ** checks);
 }

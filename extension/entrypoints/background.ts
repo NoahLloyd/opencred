@@ -7,10 +7,24 @@ import {
   saveSubjectsCache,
   setLastFailedAttemptAt,
 } from '../src/lib/storage';
-import { isValidSubject, isValidSubjectList } from '../src/lib/subjects';
+import { parseSubject, validSubjectsFrom } from '../src/lib/subjects';
 import type { Subject } from '../src/lib/types';
 
+/**
+ * The only two requests the extension's own code makes, both from this service worker:
+ *   GET https://opencred.ai/api/subjects          the public list, at most once every 6 hours
+ *   GET https://opencred.ai/api/subjects/<slug>   one public record, when a mark is hovered or
+ *                                                 focused, or Deep View is opened
+ * Both are sent without cookies and without a referrer. The API answers with
+ * Access-Control-Allow-Origin: *, so no host permission is needed.
+ */
 const REMOTE_SUBJECTS_URL = 'https://opencred.ai/api/subjects';
+const REQUEST_OPTIONS = {
+  method: 'GET',
+  headers: { Accept: 'application/json' },
+  credentials: 'omit',
+  referrerPolicy: 'no-referrer',
+} as const;
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const FAILED_ATTEMPT_COOLDOWN_MS = 5 * 60 * 1000;
 const DETAIL_TTL_MS = 5 * 60 * 1000;
@@ -38,8 +52,7 @@ async function performRefresh(): Promise<boolean> {
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(REMOTE_SUBJECTS_URL, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+      ...REQUEST_OPTIONS,
       signal: controller.signal,
     });
 
@@ -55,8 +68,10 @@ async function performRefresh(): Promise<boolean> {
         ? (payload as { subjects: unknown }).subjects
         : null;
 
-    if (isValidSubjectList(list)) {
-      await saveSubjectsCache(list);
+    // An entry with an unexpected value is skipped; the rest of the list is still used.
+    const subjects = validSubjectsFrom(list);
+    if (subjects.length > 0) {
+      await saveSubjectsCache(subjects);
       return true;
     }
 
@@ -115,8 +130,7 @@ async function fetchSubjectDetailInBackground(
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(`${REMOTE_SUBJECTS_URL}/${encodeURIComponent(slug)}`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
+        ...REQUEST_OPTIONS,
         signal: controller.signal,
       });
 
@@ -124,10 +138,10 @@ async function fetchSubjectDetailInBackground(
         return { subject: null, offline: response.status >= 500 };
       }
 
-      const payload: unknown = await response.json();
-      if (isValidSubject(payload)) {
-        storeDetailCache(slug, payload);
-        return { subject: payload, offline: false };
+      const subject = parseSubject(await response.json());
+      if (subject) {
+        storeDetailCache(slug, subject);
+        return { subject, offline: false };
       }
       return { subject: null, offline: false };
     } catch {

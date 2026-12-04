@@ -5,13 +5,31 @@ import type { FigureCheckResult, QuoteCheckResult } from "./generated/types.js";
  * Bump it on any change that could flip a stored result: normalisation, quote stripping, matching,
  * figure extraction or figure equivalence.
  */
-export const QUOTE_CHECKER_VERSION = "qc-1.0.0";
+export const QUOTE_CHECKER_VERSION = "qc-2.0.0";
 
 /** Default number of whole words cut on each side of a claim quote by extractClaimContext. */
 export const CLAIM_CONTEXT_WORDS = 100;
 
+/** A quote with fewer words than this never verifies: one or two words say too little to be someone's statement. */
+export const MIN_QUOTE_WORDS = 3;
+
 /** Above this many quote-by-page comparisons the diagnostic fuzzy similarity is not computed (null). */
-const MAX_FUZZY_CELLS = 400_000_000;
+export const MAX_FUZZY_CELLS = 400_000_000;
+
+/**
+ * Character comparisons the search across line-break hyphens may make for one quote before it gives
+ * up (the quote is then unverified). Ordinary pages need about one for each place in the page where
+ * the quote's first character stands; only a page built to make every start a long partial match
+ * reaches the cap. Several quotes can share a smaller allowance through QuoteCheckBudget.
+ */
+export const MAX_HYPHEN_SEARCH_STEPS = 50_000_000;
+
+/**
+ * Occurrences of a quote that start or end inside a word which the search looks at before it gives
+ * up (the quote is then unverified). Real text does not repeat a three-word quote inside longer
+ * words thousands of times; only a page built for it reaches the cap.
+ */
+export const MAX_MID_WORD_OCCURRENCES = 10_000;
 
 /** Placeholder for a hyphen at a line break while whitespace is collapsed; stripped from input first. */
 const BREAK_SENTINEL = "\uFDD0";
@@ -28,6 +46,14 @@ const WHITESPACE_RUN = /[\s\u0085]+/gu;
 const WRAPPING_START = /^(?:["'\s]|\.{3}|\[\.{3}\])+/u;
 const WRAPPING_END = /(?:["'\s]|\.{3}|\[\.{3}\])+$/u;
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+/** Letters, digits and combining marks: the characters a word is made of. */
+const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
+/** Scripts written without spaces between words; each of their characters counts as a word of its own. */
+const UNSPACED_SCRIPT_CHARACTER =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const UNSPACED_SCRIPT_CHARACTERS = new RegExp(UNSPACED_SCRIPT_CHARACTER.source, "gu");
+const DIGIT = /\p{Nd}/u;
+const LETTER = /\p{L}/u;
 
 function mapCharacters(text: string): string {
   return text
@@ -93,19 +119,131 @@ export function normalizeCandidateQuote(quote: string): string {
   return normalizeQuoteCheckText(quote).replace(WRAPPING_START, "").replace(WRAPPING_END, "");
 }
 
-function findQuote(page: QuoteCheckPage, quote: string): { start: number; end: number } | null {
-  const { text, lineBreakHyphens } = page;
-  const direct = text.indexOf(quote);
-  if (direct !== -1) return { start: direct, end: direct + quote.length };
-  if (lineBreakHyphens.length === 0) return null;
+/**
+ * Words in a normalised quote: whitespace-separated runs that contain a letter or digit. In scripts
+ * written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Burmese) every character counts as a word.
+ */
+export function countQuoteWords(normalizedQuote: string): number {
+  let words = 0;
+  for (const token of normalizedQuote.split(" ")) {
+    if (!HAS_LETTER_OR_DIGIT.test(token)) continue;
+    words += Math.max(1, token.match(UNSPACED_SCRIPT_CHARACTERS)?.length ?? 0);
+  }
+  return words;
+}
 
-  const optional = new Set(lineBreakHyphens);
+/** The character (code point) that ends just before index, or "" at the start of the text. */
+function characterBefore(text: string, index: number): string {
+  if (index <= 0) return "";
+  const last = text.charCodeAt(index - 1);
+  const isLowSurrogate = last >= 0xdc00 && last <= 0xdfff && index >= 2;
+  return isLowSurrogate ? text.slice(index - 2, index) : text[index - 1]!;
+}
+
+/** The character (code point) that starts at index, or "" at the end of the text. */
+function characterAt(text: string, index: number): string {
+  const codePoint = text.codePointAt(index);
+  return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+}
+
+/** True for a character that makes a word run on: a letter, digit or combining mark of a script written with spaces. */
+function continuesWord(character: string): boolean {
+  return character !== "" && WORD_CHARACTER.test(character) && !UNSPACED_SCRIPT_CHARACTER.test(character);
+}
+
+/** The offsets in a page's text that hold a line-break hyphen. */
+interface OptionalHyphens {
+  has(index: number): boolean;
+}
+
+const NO_OPTIONAL_HYPHENS: OptionalHyphens = { has: () => false };
+const optionalHyphenFlags = new WeakMap<QuoteCheckPage, OptionalHyphens>();
+
+/** A flag per character of the page text, built once per page: the search asks at every step. */
+function optionalHyphens(page: QuoteCheckPage): OptionalHyphens {
+  if (page.lineBreakHyphens.length === 0) return NO_OPTIONAL_HYPHENS;
+  let optional = optionalHyphenFlags.get(page);
+  if (!optional) {
+    const flags = new Uint8Array(page.text.length);
+    for (const offset of page.lineBreakHyphens) if (offset >= 0 && offset < flags.length) flags[offset] = 1;
+    optional = { has: (index) => flags[index] === 1 };
+    optionalHyphenFlags.set(page, optional);
+  }
+  return optional;
+}
+
+/**
+ * True when text[start, end) starts and ends on word boundaries, so a match never begins or stops
+ * inside a word or a number:
+ *
+ * - a match that starts with a word character is not preceded by one, and a match that ends with a
+ *   word character is not followed by one ("possible by 2030" is not found inside "impossible by
+ *   2030", nor "revenue of $5" inside "revenue of $50 billion" or "$5bn");
+ * - a digit at either end is not joined to more digits by a decimal point or thousands comma ("$5"
+ *   is not found inside "$5.2 billion", nor "000 jobs" inside "10,000 jobs");
+ * - a letter at either end is not joined to more letters by an apostrophe ("we can" is not found
+ *   inside "we can't");
+ * - a word character at either end does not touch a line-break hyphen, where the word may run on
+ *   ("the inter" is not found inside "the inter-\nnational").
+ *
+ * Characters of scripts written without spaces never count as running a word on. A hyphen that is
+ * not at a line break counts as a boundary, since a dash between words normalises to the same character.
+ */
+function onWordBoundaries(text: string, start: number, end: number, optional: OptionalHyphens): boolean {
+  const first = characterAt(text, start);
+  if (continuesWord(first)) {
+    const before = characterBefore(text, start);
+    if (continuesWord(before) || optional.has(start - 1)) return false;
+    const joiner = text[start - 1];
+    const beyond = characterBefore(text, start - 1);
+    if ((joiner === "." || joiner === ",") && DIGIT.test(first) && DIGIT.test(beyond)) return false;
+    if (joiner === "'" && LETTER.test(first) && LETTER.test(beyond)) return false;
+  }
+  const last = characterBefore(text, end);
+  if (continuesWord(last)) {
+    const after = characterAt(text, end);
+    if (continuesWord(after) || optional.has(end)) return false;
+    const joiner = text[end];
+    const beyond = characterAt(text, end + 1);
+    if ((joiner === "." || joiner === ",") && DIGIT.test(last) && DIGIT.test(beyond)) return false;
+    if (joiner === "'" && LETTER.test(last) && LETTER.test(beyond)) return false;
+  }
+  return true;
+}
+
+interface QuoteSearch {
+  match: { start: number; end: number } | null;
+  /** Character comparisons the search across line-break hyphens made. */
+  hyphenSteps: number;
+}
+
+function findQuote(page: QuoteCheckPage, quote: string, maxHyphenSteps: number): QuoteSearch {
+  const { text, lineBreakHyphens } = page;
+  const optional = optionalHyphens(page);
+  let occurrences = 0;
+  for (let at = text.indexOf(quote); at !== -1; at = text.indexOf(quote, at + 1)) {
+    if (onWordBoundaries(text, at, at + quote.length, optional)) return { match: { start: at, end: at + quote.length }, hyphenSteps: 0 };
+    if (++occurrences >= MAX_MID_WORD_OCCURRENCES) return { match: null, hyphenSteps: 0 };
+  }
+  if (lineBreakHyphens.length === 0) return { match: null, hyphenSteps: 0 };
+
+  // A match that crosses a line-break hyphen starts at most the quote's length before it, with the
+  // quote's first character: it may not begin by skipping a line-break hyphen, which would be a
+  // match starting inside a word. So only those places are tried, each once, in page order.
+  const first = quote[0]!;
+  let candidate = text.indexOf(first);
+  let steps = 0;
   let nextStart = 0;
   for (const hyphen of lineBreakHyphens) {
-    for (let start = Math.max(nextStart, hyphen - quote.length); start <= hyphen; start++) {
+    if (candidate === -1) break;
+    const from = Math.max(nextStart, hyphen - quote.length);
+    if (candidate < from) candidate = text.indexOf(first, from);
+    for (; candidate !== -1 && candidate <= hyphen; candidate = text.indexOf(first, candidate + 1)) {
+      const start = candidate;
       let i = start;
       let j = 0;
       while (j < quote.length && i < text.length) {
+        if (++steps > maxHyphenSteps) return { match: null, hyphenSteps: maxHyphenSteps };
         if (text[i] === quote[j]) {
           i++;
           j++;
@@ -116,11 +254,11 @@ function findQuote(page: QuoteCheckPage, quote: string): { start: number; end: n
           break;
         }
       }
-      if (j === quote.length) return { start, end: i };
+      if (j === quote.length && onWordBoundaries(text, start, i, optional)) return { match: { start, end: i }, hyphenSteps: steps };
     }
     nextStart = hyphen + 1;
   }
-  return null;
+  return { match: null, hyphenSteps: steps };
 }
 
 /**
@@ -129,15 +267,14 @@ function findQuote(page: QuoteCheckPage, quote: string): { start: number; end: n
  */
 function fuzzySimilarity(quote: string, text: string): number | null {
   const q = Array.from(quote, (c) => c.codePointAt(0) ?? 0);
-  const t = Array.from(text, (c) => c.codePointAt(0) ?? 0);
   const m = q.length;
   if (m === 0) return null;
-  if (m * t.length > MAX_FUZZY_CELLS) return null;
   let prev = new Uint32Array(m + 1);
   let cur = new Uint32Array(m + 1);
   for (let i = 0; i <= m; i++) prev[i] = i;
   let best = m;
-  for (const c of t) {
+  for (const character of text) {
+    const c = character.codePointAt(0) ?? 0;
     cur[0] = 0;
     for (let i = 1; i <= m; i++) {
       const substitution = prev[i - 1]! + (q[i - 1] === c ? 0 : 1);
@@ -151,19 +288,46 @@ function fuzzySimilarity(quote: string, text: string): number | null {
   return Math.round((1 - best / m) * 10_000) / 10_000;
 }
 
+/**
+ * A work allowance shared by several checkQuote calls, for example every quote of one contribution.
+ * checkQuote reduces it as it works, so pass the same object to each call.
+ */
+export interface QuoteCheckBudget {
+  /**
+   * Quote-by-page comparisons the diagnostic fuzzy similarity may still use. A quote whose
+   * comparison needs more than is left gets a null similarity; verification is never affected.
+   */
+  fuzzy_cells: number;
+  /**
+   * Character comparisons the search across line-break hyphens may still make (see
+   * MAX_HYPHEN_SEARCH_STEPS, which still limits each quote). Only pages with line-break hyphens use
+   * it, and ordinary ones use little: about one comparison per place in the page where the quote's
+   * first character stands. A quote whose search runs out of it is unverified. Leave it out for no
+   * shared limit.
+   */
+  hyphen_steps?: number;
+}
+
 export interface QuoteCheckOptions {
   /** RFC 3339 timestamp stored as checked_at; omitted when not given so results stay deterministic. */
   checkedAt?: string;
+  /**
+   * Allowance shared with other calls. Without it each quote may use up to MAX_FUZZY_CELLS for the
+   * diagnostic similarity and MAX_HYPHEN_SEARCH_STEPS for the search across line-break hyphens.
+   */
+  budget?: QuoteCheckBudget;
 }
 
 /**
  * Checks a quote word for word against archived page text.
  *
- * Verified only when the normalised, unwrapped quote is an exact, case-sensitive substring of the
- * normalised page text (with line-break hyphens optional, see prepareQuoteCheckPage). A quote with no
- * letter or digit left after stripping never verifies. fuzzy_similarity is 1 for a verified quote,
- * otherwise the best partial match score for diagnosis; it never verifies a quote. It is null for an
- * empty quote or when the page is too large to score.
+ * Verified only when the normalised, unwrapped quote has at least MIN_QUOTE_WORDS words and is an
+ * exact, case-sensitive substring of the normalised page text (with line-break hyphens optional, see
+ * prepareQuoteCheckPage) that starts and ends on word boundaries (see onWordBoundaries), so it never
+ * begins or stops inside a word or a number. A quote with no letter or digit left after stripping
+ * never verifies. fuzzy_similarity is 1 for a verified quote, otherwise the best partial match score
+ * for diagnosis; it never verifies a quote. It is null for a quote that is empty or too short, when
+ * the page is too large to score, or when the shared budget is used up.
  */
 export function checkQuote(
   quote: string,
@@ -173,17 +337,27 @@ export function checkQuote(
   const prepared = typeof page === "string" ? prepareQuoteCheckPage(page) : page;
   const candidate = normalizeCandidateQuote(quote);
   const stamp = options.checkedAt === undefined ? {} : { checked_at: options.checkedAt };
-  if (!HAS_LETTER_OR_DIGIT.test(candidate)) {
+  if (!HAS_LETTER_OR_DIGIT.test(candidate) || countQuoteWords(candidate) < MIN_QUOTE_WORDS) {
     return { verified: false, checker_version: QUOTE_CHECKER_VERSION, fuzzy_similarity: null, match_start: null, match_end: null, ...stamp };
   }
-  const match = findQuote(prepared, candidate);
+  const budget = options.budget;
+  const { match, hyphenSteps } = findQuote(prepared, candidate, Math.max(0, Math.min(MAX_HYPHEN_SEARCH_STEPS, budget?.hyphen_steps ?? MAX_HYPHEN_SEARCH_STEPS)));
+  if (budget?.hyphen_steps !== undefined) budget.hyphen_steps -= hyphenSteps;
   if (match) {
     return { verified: true, checker_version: QUOTE_CHECKER_VERSION, fuzzy_similarity: 1, match_start: match.start, match_end: match.end, ...stamp };
+  }
+  // The cost is counted in UTF-16 units, an upper bound on the code points compared.
+  const cells = candidate.length * prepared.text.length;
+  const allowed = Math.min(MAX_FUZZY_CELLS, budget?.fuzzy_cells ?? MAX_FUZZY_CELLS);
+  let similarity: number | null = null;
+  if (cells <= allowed) {
+    similarity = fuzzySimilarity(candidate, prepared.text);
+    if (budget) budget.fuzzy_cells -= cells;
   }
   return {
     verified: false,
     checker_version: QUOTE_CHECKER_VERSION,
-    fuzzy_similarity: fuzzySimilarity(candidate, prepared.text),
+    fuzzy_similarity: similarity,
     match_start: null,
     match_end: null,
     ...stamp,

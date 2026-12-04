@@ -30,7 +30,9 @@ import {
   currentCriteria,
   evidenceIdFor,
   entersRecord,
+  isCriteriaTurnedBack,
   isPublished,
+  openReviewerSlots,
   judgeKey,
   judgementsFor,
   loadState,
@@ -105,6 +107,20 @@ function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/**
+ * A copy in uniformly random order (Fisher-Yates over randomIndex). Sorting the copy by priority,
+ * which is stable, then leaves items of equal priority in random order, so two contributors asking
+ * at the same moment are not handed the same items.
+ */
+function shuffled<T>(items: readonly T[], randomIndex: (n: number) => number): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}
+
 function listLimit(value: unknown, fallback = DEFAULT_LIST_LIMIT): number {
   const n = typeof value === "number" ? value : typeof value === "string" && value !== "" ? Number(value) : fallback;
   return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_LIST_LIMIT) : fallback;
@@ -130,6 +146,16 @@ function extractionEntriesByDocument(contributions: readonly StoredContribution[
     byDocument.set(c.payload.document_id, list);
   }
   return byDocument;
+}
+
+/**
+ * A document's extractions: Etak Labs' imported one first, when the document came with imported
+ * claims, then the contributed ones. An imported document is therefore already extracted in full.
+ */
+function extractionsOf(state: ApiState, contributed: ReadonlyMap<string, DocumentExtractionEntry[]>, documentId: string): DocumentExtractionEntry[] {
+  const imported = state.imported.extractions.get(documentId);
+  const own = contributed.get(documentId) ?? [];
+  return imported ? [imported, ...own] : own;
 }
 
 /** Records a contribution points at that must exist before it can be checked; empty when all are present. */
@@ -326,7 +352,7 @@ async function materialize(context: ApiContext, state: ApiState, stored: StoredC
       written.claims.push(claim.id);
     }
 
-    const extractions = extractionEntriesByDocument([...state.contributions, stored]).get(documentId) ?? [];
+    const extractions = extractionsOf(state, extractionEntriesByDocument([...state.contributions, stored]), documentId);
     const progress = documentExtractionProgress(document, extractions);
     await saveDocument(existing, { ...document, extraction_complete: progress.complete });
   }
@@ -596,10 +622,19 @@ interface JudgeableClaim {
 }
 
 /**
+ * Least checked first: disputed claims (an internal flag, never part of a response), then fewest
+ * verdicts, then fewest model families. Claims nobody has judged therefore come before claims that
+ * hold only Etak Labs' imported verdict. Claims that compare equal are equally needed.
+ */
+function leastCheckedFirst(disputed: ReadonlySet<string>): (a: JudgeableClaim, b: JudgeableClaim) => number {
+  return (a, b) => Number(disputed.has(b.claim_id)) - Number(disputed.has(a.claim_id)) || a.verdicts - b.verdicts || a.model_families.length - b.model_families.length;
+}
+
+/**
  * Claims that can take a verdict: accepted criteria, due, and verified evidence in the pool. A
  * published claim stays on the list, since it publishes on its first verdict and gains judges after.
- * Least checked first: fewest verdicts, then fewest model families. With a contributor, the claims
- * that contributor has already judged under the current criteria are left out.
+ * Least checked first (leastCheckedFirst), then by claim id. With a contributor, the claims that
+ * contributor has already judged under the current criteria are left out.
  */
 function judgeable(state: ApiState, at: string, contributor: string | null, disputed: ReadonlySet<string> = new Set()): JudgeableClaim[] {
   const today = at.slice(0, 10);
@@ -621,10 +656,8 @@ function judgeable(state: ApiState, at: string, contributor: string | null, disp
       published: isPublished(state, claim.id, at),
     });
   }
-  // Disputed claims come first. The flag itself is internal and is never part of the response.
-  return result.sort(
-    (a, b) => Number(disputed.has(b.claim_id)) - Number(disputed.has(a.claim_id)) || a.verdicts - b.verdicts || a.model_families.length - b.model_families.length || compareStrings(a.claim_id, b.claim_id),
-  );
+  const priority = leastCheckedFirst(disputed);
+  return result.sort((a, b) => priority(a, b) || compareStrings(a.claim_id, b.claim_id));
 }
 
 /**
@@ -656,10 +689,16 @@ async function assignmentFor(context: ApiContext, state: ApiState, contributor: 
 }
 
 /**
- * GET /api/work: open work, most needed first. Free choice for steps that add material (sources,
- * extractions, criteria, reviews, research). Judging is by random assignment from the least checked
- * claims, issued when the request carries a contributor's key; a contributor may also judge a claim
- * they extracted, wrote criteria for or researched, which the response lists as own_claims.
+ * GET /api/work: open work, most needed first. Work of equal priority is listed in a random order
+ * on every request, so contributors asking at the same moment are not handed the same items. Free
+ * choice for steps that add material (sources, extractions, criteria, reviews, research). Judging is
+ * by random assignment from the least checked claims, issued when the request carries a
+ * contributor's key; a contributor may also judge a claim they extracted, wrote criteria for or
+ * researched, which the response lists as own_claims.
+ *
+ * Etak Labs' imported work counts like any contributor's: an imported document is already extracted,
+ * imported criteria are accepted, and an imported verdict is the first verdict on its claim. Such a
+ * claim is published and stays open to research and to further verdicts.
  */
 export async function listOpenWork(context: ApiContext, request: Request, options: { contributor?: string | null; limit?: unknown }): Promise<ApiResult> {
   let judge: { contributor: string; identity: ContributorIdentity } | null = null;
@@ -672,7 +711,11 @@ export async function listOpenWork(context: ApiContext, request: Request, option
   const state = await loadState(context.store, await context.seed());
   const now = context.clock.now();
   const at = now.toISOString();
-  const section = <T>(items: T[]) => ({ total: items.length, items: items.slice(0, limit) });
+  /** A list in priority order, items of equal priority in a random order for this request. */
+  const section = <T>(items: readonly T[], priority: (a: T, b: T) => number) => ({
+    total: items.length,
+    items: shuffled(items, context.randomIndex).sort(priority).slice(0, limit),
+  });
 
   const documents = [...state.documents.values()];
   const people = [...state.persons.values()]
@@ -686,19 +729,13 @@ export async function listOpenWork(context: ApiContext, request: Request, option
         suggested_sources: suggestSources(own, { reference_year: now.getUTCFullYear() }).slice(0, 3),
       };
     })
-    .filter((p) => p.suggested_sources.length > 0)
-    .sort((a, b) => a.documents - b.documents || compareStrings(a.person_id, b.person_id));
+    .filter((p) => p.suggested_sources.length > 0);
 
+  // An imported document that came with claims has Etak Labs' full extraction, so it is complete.
   const extractionsByDocument = extractionEntriesByDocument(state.contributions);
   const extraction = documents
-    .map((d) => ({ document: d, progress: documentExtractionProgress(d, extractionsByDocument.get(d.id) ?? []) }))
+    .map((d) => ({ document: d, progress: documentExtractionProgress(d, extractionsOf(state, extractionsByDocument, d.id)) }))
     .filter(({ progress }) => !progress.complete)
-    .sort(
-      (a, b) =>
-        Number(b.progress.single_claim_submitted) - Number(a.progress.single_claim_submitted) ||
-        a.progress.extractions_needed - b.progress.extractions_needed ||
-        compareStrings(a.document.id, b.document.id),
-    )
     .map(({ document: d, progress }) => ({
       document_id: d.id,
       url: d.url,
@@ -711,29 +748,42 @@ export async function listOpenWork(context: ApiContext, request: Request, option
       single_claim_submitted: progress.single_claim_submitted,
     }));
 
-  const needsCriteria: { claim_id: string; person_id: string; proposition: string }[] = [];
-  const needsReview: { claim_id: string; criteria_id: string; submitted_at: string; reviews: Record<string, number>; awaiting_reviewers: string[] }[] = [];
-  const needsResearch: { claim_id: string; criteria_id: string; evidence_items: number }[] = [];
+  type ReviewCounts = Record<"accept" | "revise" | "reject", number>;
+  const needsCriteria: { claim_id: string; person_id: string; proposition: string; turned_back?: { criteria_id: string; reviews: ReviewCounts } }[] = [];
+  const needsReview: { claim_id: string; criteria_id: string; submitted_at: string; reviews: ReviewCounts; awaiting_reviewers: string[]; open_reviewer_slots: string[] }[] = [];
+  const needsResearch: { claim_id: string; criteria_id: string; evidence_items: number; verdicts: number }[] = [];
   for (const claim of state.claims.values()) {
     if (claim.claim_type === "not_checkable") continue;
     const current = currentCriteria(state, claim.id, at);
     if (!current) {
       needsCriteria.push({ claim_id: claim.id, person_id: claim.person_id, proposition: claim.proposition });
-    } else if (!current.accepted) {
-      const reviews = { accept: 0, revise: 0, reject: 0 };
-      for (const review of current.criteria.reviews) reviews[review.decision]++;
-      needsReview.push({ claim_id: claim.id, criteria_id: current.criteria.id, submitted_at: current.criteria.submitted_at, reviews, awaiting_reviewers: awaitingReviewers(current.criteria, at) });
-    } else if (!isPublished(state, claim.id, at)) {
-      needsResearch.push({ claim_id: claim.id, criteria_id: current.criteria.id, evidence_items: pooledEvidence(state, claim.id, at).length });
+      continue;
+    }
+    if (current.accepted) {
+      // Open to research until it has pooled evidence and a published verdict: a claim holding only an
+      // imported verdict is published, and still has nothing in opencred's own pool.
+      const pooled = pooledEvidence(state, claim.id, at).length;
+      if (pooled === 0 || !isPublished(state, claim.id, at)) {
+        needsResearch.push({ claim_id: claim.id, criteria_id: current.criteria.id, evidence_items: pooled, verdicts: judgementsFor(state, claim.id, current.criteria.id).length });
+      }
+      continue;
+    }
+    const reviews: ReviewCounts = { accept: 0, revise: 0, reject: 0 };
+    for (const review of current.criteria.reviews) reviews[review.decision]++;
+    if (isCriteriaTurnedBack(current.criteria, at)) {
+      // A reviewer turned the criteria back: the claim needs a new version, which supersedes them.
+      needsCriteria.push({ claim_id: claim.id, person_id: claim.person_id, proposition: claim.proposition, turned_back: { criteria_id: current.criteria.id, reviews } });
+    } else {
+      needsReview.push({
+        claim_id: claim.id,
+        criteria_id: current.criteria.id,
+        submitted_at: current.criteria.submitted_at,
+        reviews,
+        awaiting_reviewers: awaitingReviewers(current.criteria, at),
+        open_reviewer_slots: openReviewerSlots(current.criteria, at),
+      });
     }
   }
-  needsReview.sort(
-    (a, b) =>
-      Number(b.awaiting_reviewers.length > 0) - Number(a.awaiting_reviewers.length > 0) ||
-      compareStrings(a.submitted_at, b.submitted_at) ||
-      compareStrings(a.claim_id, b.claim_id),
-  );
-  needsResearch.sort((a, b) => a.evidence_items - b.evidence_items || compareStrings(a.claim_id, b.claim_id));
 
   const disputed = new Set((await loadDisputes(context.store)).keys());
   const assignment = judge ? await assignmentFor(context, state, judge.contributor, judge.identity, at, disputed) : null;
@@ -745,13 +795,28 @@ export async function listOpenWork(context: ApiContext, request: Request, option
     body: {
       generated_at: at,
       method_version: context.methodVersion,
-      people_with_coverage_gaps: section(people),
-      documents_needing_extraction: section(extraction),
-      claims_needing_criteria: section(needsCriteria),
-      criteria_needing_review: section(needsReview),
+      ordering:
+        "Each list is most needed first, and a claim nobody has judged comes before one that already holds a verdict. Items of equal priority are in a random order on every request, so take from the top.",
+      people_with_coverage_gaps: section(people, (a, b) => a.documents - b.documents),
+      documents_needing_extraction: section(
+        extraction,
+        (a, b) => Number(b.single_claim_submitted) - Number(a.single_claim_submitted) || a.extractions_needed - b.extractions_needed,
+      ),
+      // Claims whose criteria were turned back first: they already have a review to work from.
+      claims_needing_criteria: section(needsCriteria, (a, b) => Number(b.turned_back !== undefined) - Number(a.turned_back !== undefined)),
+      // Oldest day first.
+      criteria_needing_review: section(needsReview, (a, b) => compareStrings(a.submitted_at.slice(0, 10), b.submitted_at.slice(0, 10))),
+      criteria_review: {
+        how:
+          "Criteria need one review from an account other than their author's. The first accept opens the claim to research and stands whatever is reviewed later. " +
+          "A revise or reject sends the claim back to claims_needing_criteria with turned_back set: write a new version with supersedes_criteria_id set to turned_back.criteria_id " +
+          "(GET /api/claims/{claim_id} shows the review notes). Reviewer slots are optional: awaiting_reviewers lists the required slots still to review, which is none today, " +
+          "and open_reviewer_slots the slots that have not reviewed yet, for the slot's own account.",
+      },
       criteria_reviewer_slots: CRITERIA_REVIEWER_SLOTS,
-      claims_needing_research: section(needsResearch),
-      claims_needing_verdicts: section(needsVerdicts),
+      // Claims nobody has judged first, then the thinnest evidence pools.
+      claims_needing_research: section(needsResearch, (a, b) => a.verdicts - b.verdicts || a.evidence_items - b.evidence_items),
+      claims_needing_verdicts: section(needsVerdicts, leastCheckedFirst(disputed)),
       judging: {
         claims_awaiting_judges: needsVerdicts.filter((o) => o.verdicts === 0).length,
         assignment,

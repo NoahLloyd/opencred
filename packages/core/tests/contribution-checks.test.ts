@@ -4,6 +4,7 @@ import {
   checkJudgeIndependence,
   isCriteriaAcceptedAt,
   claimProvenance,
+  criteriaAcceptedTime,
   criteriaSlotDecisions,
   criteriaReviewerSlotFor,
   CRITERIA_REVIEWER_SLOTS,
@@ -25,12 +26,12 @@ const base = {
   check_results: { status: "skipped" as const },
 };
 
-/** A review from the required reviewer slot. */
+/** A review from the Etak Labs reviewer slot. */
 function review(id: string, decision: CriteriaReview["decision"], at: string): CriteriaReview {
   return { id, reviewer: "etak-labs", reviewer_slot: "etak-labs", decision, notes: "", submitted_at: at };
 }
 
-/** A review from another contributor, which is recorded but does not decide acceptance. */
+/** A review from another contributor. */
 function peerReview(id: string, decision: CriteriaReview["decision"], at: string, reviewer = "reviewer-1"): CriteriaReview {
   return { id, reviewer, decision, notes: "", submitted_at: at };
 }
@@ -139,27 +140,59 @@ describe("isCriteriaAcceptedAt", () => {
     expect(isCriteriaAcceptedAt(criteria("cr_x", "2026-12-01T00:00:00Z", []), "2026-12-02T00:00:00Z")).toBe(false);
   });
 
-  it("is decided by the required reviewer slot's latest review; other contributors' reviews do not decide it", () => {
+  it("is decided by the first accepting review from anyone; the optional slot's accept counts like any other", () => {
     const peerOnly = criteria("cr_x", "2026-12-01T00:00:00Z", [peerReview("rv_1", "accept", "2026-12-01T01:00:00Z"), peerReview("rv_2", "accept", "2026-12-01T02:00:00Z")]);
-    expect(isCriteriaAcceptedAt(peerOnly, "2026-12-02T00:00:00Z")).toBe(false);
-    const peerObjects = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "accept", "2026-12-01T01:00:00Z"), peerReview("rv_2", "reject", "2026-12-01T02:00:00Z")]);
-    expect(isCriteriaAcceptedAt(peerObjects, "2026-12-02T00:00:00Z")).toBe(true);
-    const turnedBack = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "reject", "2026-12-01T01:00:00Z")]);
-    expect(isCriteriaAcceptedAt(turnedBack, "2026-12-02T00:00:00Z")).toBe(false);
-    const rereviewed = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "reject", "2026-12-01T01:00:00Z"), review("rv_2", "accept", "2026-12-01T03:00:00Z")]);
-    expect(isCriteriaAcceptedAt(rereviewed, "2026-12-01T02:00:00Z")).toBe(false);
-    expect(isCriteriaAcceptedAt(rereviewed, "2026-12-02T00:00:00Z")).toBe(true);
-    expect(criteriaSlotDecisions(rereviewed, "2026-12-02T00:00:00Z").map((d) => [d.slot.id, d.decision])).toEqual([["etak-labs", "accept"]]);
+    expect(isCriteriaAcceptedAt(peerOnly, "2026-12-01T01:00:00Z")).toBe(false);
+    expect(isCriteriaAcceptedAt(peerOnly, "2026-12-01T01:00:01Z")).toBe(true);
+    expect(criteriaAcceptedTime(peerOnly)).toBe(Date.parse("2026-12-01T01:00:00Z"));
+    expect(isCriteriaAcceptedAt(accepted, "2026-12-02T00:00:00Z")).toBe(true);
+    expect(CRITERIA_REVIEWER_SLOTS.map((slot) => [slot.id, slot.required])).toEqual([["etak-labs", false]]);
+    // A contributor's revise or reject does not stop a later accept from another reviewer.
+    const peerSplit = criteria("cr_x", "2026-12-01T00:00:00Z", [peerReview("rv_1", "revise", "2026-12-01T01:00:00Z"), peerReview("rv_2", "accept", "2026-12-01T02:00:00Z", "reviewer-2")]);
+    expect(isCriteriaAcceptedAt(peerSplit, "2026-12-01T01:30:00Z")).toBe(false);
+    expect(isCriteriaAcceptedAt(peerSplit, "2026-12-02T00:00:00Z")).toBe(true);
   });
 
-  it("takes any list of reviewer slots, so a reviewer can be added without changing the rule", () => {
+  it("stays accepted whatever is reviewed afterwards", () => {
+    const peerObjects = criteria("cr_x", "2026-12-01T00:00:00Z", [peerReview("rv_1", "accept", "2026-12-01T01:00:00Z"), peerReview("rv_2", "reject", "2026-12-01T02:00:00Z", "reviewer-2")]);
+    expect(isCriteriaAcceptedAt(peerObjects, "2026-12-02T00:00:00Z")).toBe(true);
+    const slotObjects = criteria("cr_x", "2026-12-01T00:00:00Z", [peerReview("rv_1", "accept", "2026-12-01T01:00:00Z"), review("rv_2", "reject", "2026-12-01T02:00:00Z")]);
+    expect(isCriteriaAcceptedAt(slotObjects, "2026-12-01T01:30:00Z")).toBe(true);
+    expect(isCriteriaAcceptedAt(slotObjects, "2026-12-02T00:00:00Z")).toBe(true);
+    expect(criteriaAcceptedTime(slotObjects)).toBe(Date.parse("2026-12-01T01:00:00Z"));
+  });
+
+  it("is refused when a reviewer slot turned the criteria back before any accept", () => {
+    const turnedBack = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "reject", "2026-12-01T01:00:00Z")]);
+    expect(isCriteriaAcceptedAt(turnedBack, "2026-12-02T00:00:00Z")).toBe(false);
+    const thenAccepted = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "revise", "2026-12-01T01:00:00Z"), peerReview("rv_2", "accept", "2026-12-01T03:00:00Z")]);
+    expect(isCriteriaAcceptedAt(thenAccepted, "2026-12-02T00:00:00Z")).toBe(false);
+    expect(criteriaAcceptedTime(thenAccepted)).toBeNull();
+    expect(criteriaSlotDecisions(thenAccepted, "2026-12-02T00:00:00Z").map((d) => [d.slot.id, d.decision])).toEqual([["etak-labs", "revise"]]);
+    // A review marked with a slot that is not in force is an ordinary review.
+    expect(isCriteriaAcceptedAt(thenAccepted, "2026-12-02T00:00:00Z", [])).toBe(true);
+  });
+
+  it("counts imported criteria as accepted from their submission, whatever is reviewed afterwards", () => {
+    const origin = { source: "etak" as const, source_id: "c_1", source_url: null, imported_at: null };
+    const imported = criteria("cr_x", "2026-11-04T00:00:00Z", [], { origin });
+    expect(validateCriteria(imported).valid).toBe(true);
+    expect(isCriteriaAcceptedAt(imported, "2026-11-04T00:00:00Z")).toBe(false);
+    expect(isCriteriaAcceptedAt(imported, "2026-11-04T00:00:01Z")).toBe(true);
+    const objected = { ...imported, reviews: [peerReview("rv_1", "reject", "2026-12-01T01:00:00Z"), review("rv_2", "reject", "2026-12-01T02:00:00Z")] };
+    expect(isCriteriaAcceptedAt(objected, "2026-12-02T00:00:00Z")).toBe(true);
+    expect(checkCriteriaBeforeEvidence(research("2026-12-02T00:00:00Z", "cr_x"), [imported])).toEqual({ passed: true, reason: null });
+  });
+
+  it("takes any list of reviewer slots: a required slot must accept too, and acceptance dates from its accept", () => {
     const second = { id: "second-auditor", label: "Second auditor", kind: "automated" as const, prompt: "agent/prompts/criteria_rubric_review.md", required: true };
     const both = [...CRITERIA_REVIEWER_SLOTS, second];
     const one = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "accept", "2026-12-01T01:00:00Z")]);
     expect(isCriteriaAcceptedAt(one, "2026-12-02T00:00:00Z", both)).toBe(false);
     const two = criteria("cr_x", "2026-12-01T00:00:00Z", [review("rv_1", "accept", "2026-12-01T01:00:00Z"), { ...review("rv_2", "accept", "2026-12-01T02:00:00Z"), reviewer: "second-auditor", reviewer_slot: "second-auditor" }]);
+    expect(isCriteriaAcceptedAt(two, "2026-12-01T01:30:00Z", both)).toBe(false);
     expect(isCriteriaAcceptedAt(two, "2026-12-02T00:00:00Z", both)).toBe(true);
-    expect(isCriteriaAcceptedAt(two, "2026-12-02T00:00:00Z", [{ ...second, required: false }])).toBe(false);
+    expect(isCriteriaAcceptedAt(two, "2026-12-01T01:30:00Z", [{ ...second, required: false }])).toBe(true);
     expect(criteriaReviewerSlotFor("Etak-Labs")?.id).toBe("etak-labs");
     expect(criteriaReviewerSlotFor("alice")).toBeNull();
   });
@@ -267,5 +300,16 @@ describe("claimProvenance", () => {
     ];
     expect(claimProvenance(claim, withOthers).one_contributor_did_every_step).toBe(true);
     expect(claimProvenance(claim, withOthers).steps.research).toEqual(["ada"]);
+  });
+
+  it("lists the source of imported steps like any contributor", () => {
+    const imported = [{ contributor: "etak-labs", steps: ["extraction", "criteria", "verdict"] as const }];
+    const untouched = claimProvenance(claim, [], imported);
+    expect(untouched.steps).toEqual({ extraction: ["etak-labs"], criteria: ["etak-labs"], research: [], verdict: ["etak-labs"] });
+    expect(untouched.multi_step_contributors).toEqual([{ contributor: "etak-labs", steps: ["extraction", "criteria", "verdict"] }]);
+    expect(untouched.one_contributor_did_every_step).toBe(false);
+    const joined = claimProvenance(claim, [research("2026-12-02T00:00:00Z", "cr_1", "ada", "ct_r1"), verdict("ada")], imported);
+    expect(joined.steps).toEqual({ extraction: ["etak-labs"], criteria: ["etak-labs"], research: ["ada"], verdict: ["ada", "etak-labs"] });
+    expect(joined.multi_step_contributors.map((entry) => entry.contributor)).toEqual(["ada", "etak-labs"]);
   });
 });
