@@ -9,7 +9,7 @@ import {
   type SpotCheckTask,
 } from "@opencred/core";
 import { bearerToken, parseNamedKeys, sameSecret } from "./auth";
-import { accountOf, publicationFor, type ApiState, type StoredContribution } from "./state";
+import { accountOf, contributionsByAccountName, publicationFor, type ApiState, type StoredContribution } from "./state";
 import type { RecordStore } from "./store";
 
 /**
@@ -229,7 +229,9 @@ export async function runSpotChecks(
   }
   // The whole record is passed so the selection can tell who did several steps on a claim; only
   // contributions new to this run, and those on a claim published on an opposite-side split, are kept.
-  const selection = selectSpotChecks(contributions, { ...options, seed, claims: [...state.claims.values()], publication_decisions: decisions });
+  // An account that changed its login is one contributor here too (contributionsByAccountName), so its
+  // work on a claim under two names is still drawn at the raised rate. The draw itself reads only ids.
+  const selection = selectSpotChecks(contributionsByAccountName(state), { ...options, seed, claims: [...state.claims.values()], publication_decisions: decisions });
   const freshIds = new Set(fresh.map((c) => c.id));
   const split = new Set(selection.opposite_split_claim_ids);
   const drawn: string[] = [];

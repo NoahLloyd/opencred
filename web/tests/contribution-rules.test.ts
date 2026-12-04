@@ -8,6 +8,7 @@ import { HostRateLimiter, PageArchiver, PageFetcher, sha256Text, type TransportR
 import { RecordStoreArchiveStore } from "../src/lib/contributions/archive-store";
 import { accountKeyOf, issueAgentKey } from "../src/lib/contributions/auth";
 import { handleClaimEvidenceGet, handleContributionsGet, handleContributionsPost, handleWorkGet } from "../src/lib/contributions/handlers";
+import { loadSpotCheckTasks, runSpotChecks } from "../src/lib/contributions/oversight";
 import type { SeedRecords } from "../src/lib/contributions/seed";
 import type { ApiContext } from "../src/lib/contributions/service";
 import { accountOf, judgeKey, loadState, type StoredContribution } from "../src/lib/contributions/state";
@@ -641,6 +642,26 @@ describe("stable identity: an account is its GitHub id, not its login", () => {
     // The stored contributions keep the login they were submitted under.
     const listed = (await (await handleContributionsGet(new Request("http://localhost/api/contributions?kind=extraction"), context)).json()) as any;
     expect(listed.contributions[0].contribution.contributor).toBe("zoe");
+  });
+
+  it("draws an account's steps on one claim for spot checks at the raised rate, whichever login each was done under", async () => {
+    const context = makeContext();
+    // One step under each login: by name these are two contributors with one step each.
+    const claimId: string = (await extract(context, "zoe", [PROMISE])).body.records.claims[0];
+    const criteriaId = await acceptedCriteria(context, claimId);
+    await rename(context, "zoe", "zoe-renamed");
+    expect(statusOf(await research(context, "zoe-renamed", claimId, criteriaId))).toBe("passed");
+
+    const run = await runSpotChecks(context, await loadState(context.store, await context.seed()), {
+      rates: { extraction: 0, research: 0, verdict: 0 },
+      multi_step_rates: { extraction: 1, research: 1, verdict: 1 },
+    });
+    expect(run.tasks_drawn).toHaveLength(2);
+    const tasks = await loadSpotCheckTasks(context.store);
+    expect(tasks.map((stored) => [stored.task.kind, stored.task.reasons])).toEqual([
+      ["extraction", ["multi_step"]],
+      ["research", ["multi_step"]],
+    ]);
   });
 });
 
