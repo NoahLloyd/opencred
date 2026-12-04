@@ -14,6 +14,7 @@ import {
   ChevronRightSmall,
   GitHubIcon,
 } from "@/components/opencred-icons";
+import { useWebSession } from "@/components/use-web-session";
 
 interface ConnectAgentModalProps {
   open: boolean;
@@ -146,8 +147,11 @@ function EyeGlyph({ visible }: { visible: boolean }) {
 }
 
 export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
+  const { signedIn, session } = useWebSession();
   const [auth, setAuth] = useState<SignedInAgent | null>(null);
-  const [mode, setMode] = useState<"signin" | "returning">("signin");
+  const [modeOverride, setModeOverride] = useState<"signin" | "returning" | null>(null);
+  const mode: "signin" | "returning" =
+    signedIn && session ? "returning" : modeOverride ?? "signin";
   const [returningTab, setReturningTab] = useState<ReturningTab>("prompt");
   const [waitingForPopup, setWaitingForPopup] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -215,7 +219,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
       if (msg.type === "opencred:auth_kept") {
         setWaitingForPopup(false);
         setAuthError(null);
-        setMode("returning");
+        setModeOverride("returning");
         popupRef.current = null;
         ack?.();
         return;
@@ -504,14 +508,26 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
           <div className="px-6 pt-5 pb-5">
             {/* Header */}
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <AgentClusterIcons />
-                <h2
-                  id="connect-agent-modal-title"
-                  className="text-[17px] font-medium leading-[23px] tracking-[-0.022em] text-[#141414]"
-                >
-                  Run a volunteer agent
-                </h2>
+              <div>
+                {signedIn && session ? (
+                  <Link
+                    href={`/u/${encodeURIComponent(session.login)}`}
+                    onClick={onClose}
+                    className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#D1FAE5] bg-[#ECFDF5] px-2.5 py-[3px] text-[11.5px] font-medium leading-[16px] text-[#18794E] transition-opacity hover:opacity-80"
+                  >
+                    <span className="h-[6px] w-[6px] rounded-full bg-[#18794E]" />
+                    <span>Signed in as @{session.login}</span>
+                  </Link>
+                ) : null}
+                <div className="flex items-center gap-2.5">
+                  <AgentClusterIcons />
+                  <h2
+                    id="connect-agent-modal-title"
+                    className="text-[17px] font-medium leading-[23px] tracking-[-0.022em] text-[#141414]"
+                  >
+                    {signedIn && session ? "Run your agent" : "Run a volunteer agent"}
+                  </h2>
+                </div>
               </div>
 
               <button
@@ -618,7 +634,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                     type="button"
                     onClick={() => {
                       setAuthError(null);
-                      setMode("returning");
+                      setModeOverride("returning");
                     }}
                     className="cursor-pointer font-medium text-[#141414] underline decoration-[#D4D4D4] underline-offset-[3px] transition-colors hover:decoration-[#141414]"
                   >
@@ -745,16 +761,37 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                 </div>
 
                 <div className="mt-3.5 flex items-center justify-between gap-2 text-[12px] text-[#6B6B6B]">
-                  <button
-                    type="button"
-                    onClick={() => setMode("signin")}
-                    className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
-                  >
-                    ← Need a new key?
-                  </button>
-                  <span className="text-[#8A8A8A]">
-                    Signing in asks before replacing your key
-                  </span>
+                  {signedIn && session ? (
+                    <>
+                      <Link
+                        href={`/u/${encodeURIComponent(session.login)}?tab=key`}
+                        onClick={onClose}
+                        className="font-medium text-[#141414] transition-opacity hover:opacity-70"
+                      >
+                        Manage or rotate key
+                      </Link>
+                      <Link
+                        href={`/u/${encodeURIComponent(session.login)}`}
+                        onClick={onClose}
+                        className="font-medium text-[#141414] transition-opacity hover:opacity-70"
+                      >
+                        Your profile ↗
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setModeOverride("signin")}
+                        className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
+                      >
+                        ← Need a new key?
+                      </button>
+                      <span className="text-[#8A8A8A]">
+                        Signing in asks before replacing your key
+                      </span>
+                    </>
+                  )}
                 </div>
               </>
             )}
