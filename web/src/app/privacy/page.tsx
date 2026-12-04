@@ -8,42 +8,131 @@ import { CanonicalFooter } from "@/components/canonical-footer";
 export const metadata: Metadata = {
   title: "Privacy",
   description:
-    "How opencred.ai and the opencred browser extension handle data. No tracking, no browsing history collection, and local-only matching.",
+    "What opencred.ai and the opencred browser extension send, store and receive: every request the extension makes, every key it stores, and what the website keeps when you sign in.",
 };
+
+const EFFECTIVE_DATE = "4 December 2026";
 
 const SUMMARY_GUARANTEES = [
   {
-    label: "No browsing history",
+    label: "Matching is local",
     detail:
-      "The extension does not collect, store, or transmit pages you visit, handles you view, or queries you type.",
+      "Which names on a page have an opencred record is worked out inside your browser, against a copy of the public list. The pages you visit and the text on them are not sent anywhere.",
   },
   {
-    label: "Local-only matching",
+    label: "Records load on request",
     detail:
-      "Profile matching on X, Bluesky, and LinkedIn runs entirely inside your browser against a locally cached copy of the public dataset.",
+      "When you hover over a mark, move keyboard focus to it, or open a record, the extension asks opencred.ai for that one public record. The request names the record, not you or the page you are on.",
   },
   {
-    label: "No ads or trackers",
+    label: "No ads or analytics",
     detail:
-      "Neither the extension nor opencred.ai runs advertising pixels, third-party analytics brokers, or remote code.",
+      "Neither the extension nor opencred.ai contains advertising, analytics or tracking code, and the extension runs no code fetched from a server.",
   },
 ] as const;
+
+const EXTENSION_REQUESTS = [
+  {
+    title: "Finding names on X, Bluesky and LinkedIn",
+    tag: "On-device",
+    tone: "local",
+    body: (
+      <>
+        On <Mono>x.com</Mono>, <Mono>twitter.com</Mono>, <Mono>bsky.app</Mono>{" "}
+        and <Mono>www.linkedin.com</Mono> the content script reads the page
+        address, profile links and displayed handles, and compares them with
+        the public opencred list held in your browser. It also reads whether
+        the page is light or dark so that marks suit it. None of this leaves
+        your browser, and popup search filters the same local list without
+        sending what you type.
+      </>
+    ),
+  },
+  {
+    title: "The list of people with a record",
+    tag: "opencred.ai",
+    tone: "network",
+    body: (
+      <>
+        The background service worker requests{" "}
+        <Mono>https://opencred.ai/api/subjects</Mono> when the extension is
+        installed, when the browser starts, and when you load one of the four
+        sites or open the popup, but only if its stored copy is more than 6
+        hours old. After a failed request it waits 5 minutes and meanwhile
+        uses the list packaged with the extension. The request is sent
+        without cookies and without a referrer.
+      </>
+    ),
+  },
+  {
+    title: "One person’s record",
+    tag: "opencred.ai",
+    tone: "network",
+    body: (
+      <>
+        When you hover over a mark or move keyboard focus to it, or open Deep
+        View from a mark, the hover panel or the popup, the service worker
+        requests <Mono>https://opencred.ai/api/subjects/&lt;slug&gt;</Mono>{" "}
+        for that person. The server therefore receives the name of the public
+        record you looked at. It does not receive cookies, a referrer or the
+        address of the page you are on. Records are held in memory for 5
+        minutes and are not written to disk.
+      </>
+    ),
+  },
+  {
+    title: "Profile picture in Deep View",
+    tag: "opencred.ai",
+    tone: "network",
+    body: (
+      <>
+        When Deep View opens, the page loads that person&apos;s picture from
+        the address in their record, such as{" "}
+        <Mono>https://opencred.ai/avatars/&lt;slug&gt;.jpg</Mono>. Only
+        addresses on <Mono>opencred.ai</Mono> are accepted and the request is
+        sent without a referrer. If the picture cannot be loaded, initials are
+        shown.
+      </>
+    ),
+  },
+  {
+    title: "Links you click",
+    tag: "Click-only",
+    tone: "click",
+    body: (
+      <>
+        Deep View and the popup contain links that open in a new tab, without
+        a referrer, only when you click them: links to{" "}
+        <Mono>opencred.ai</Mono>, the source of each claim, each piece of
+        evidence, and the Etak report a record was imported from. Sources,
+        evidence and Etak are third-party sites with their own privacy
+        policies.
+      </>
+    ),
+  },
+] as const;
+
+const REQUEST_TONES = {
+  local: { dot: "bg-[#18794E]", tag: "font-medium text-[#18794E]" },
+  network: { dot: "bg-[#737373]", tag: "text-[#6B6B6B]" },
+  click: { dot: "bg-[#BDBDBD]", tag: "text-[#6B6B6B]" },
+} as const;
 
 const EXTENSION_PERMISSIONS = [
   {
     permission: "storage",
     scope: "chrome.storage.local",
-    why: "Stores your site toggles and caches the public dataset locally so matching and popup search run without repeated network requests.",
-  },
-  {
-    permission: "Host access",
-    scope: "https://opencred.ai/*",
-    why: "Allows the background service worker to fetch the public JSON dataset from https://opencred.ai/api/subjects and load full public claim records from https://opencred.ai/api/subjects/<slug> when you inspect a matched subject.",
+    why: "Keeps your three site switches and a copy of the public list of people, so matching and popup search work without a request per page.",
   },
   {
     permission: "Content script",
     scope: "x.com, twitter.com, bsky.app, www.linkedin.com",
-    why: "Reads public profile handles and slugs locally in the page to display inline marks and hover cards beside matched subjects.",
+    why: "Runs on these four sites only, to find the names of people with a record and show a mark, a hover panel and Deep View beside them.",
+  },
+  {
+    permission: "Host access",
+    scope: "none",
+    why: "The extension asks for no host permission. It can read the public opencred.ai API because that API answers requests from any origin.",
   },
 ] as const;
 
@@ -51,22 +140,120 @@ const EXTENSION_STORAGE_KEYS = [
   {
     key: "opencred_settings",
     purpose:
-      "Your X, Bluesky, and LinkedIn enable/disable toggles (enabledX, enabledBluesky, enabledLinkedIn).",
+      "Your three switches: whether marks are shown on X, on LinkedIn and on Bluesky.",
+  },
+  {
+    key: "enabledX",
+    purpose:
+      "A copy of the X switch, kept so that earlier versions of the extension can read it.",
+  },
+  {
+    key: "enabledLinkedIn",
+    purpose: "The same copy for the LinkedIn switch.",
+  },
+  {
+    key: "enabledBluesky",
+    purpose: "The same copy for the Bluesky switch.",
   },
   {
     key: "opencred_subjects",
     purpose:
-      "Cached copy of the public subject dataset from https://opencred.ai/api/subjects.",
+      "The public list of people with a record, as last received from https://opencred.ai/api/subjects.",
   },
   {
     key: "opencred_subjects_updated_at",
     purpose:
-      "Timestamp of the last successful dataset refresh (used to enforce the 6-hour interval).",
+      "When that list was last received, so it is requested at most once every 6 hours.",
   },
   {
     key: "opencred_subjects_last_failed_at",
     purpose:
-      "Timestamp of the last failed refresh attempt (used to enforce the 5-minute retry cooldown).",
+      "When a request for the list last failed, so the next attempt waits 5 minutes.",
+  },
+] as const;
+
+const WEBSITE_ROWS = [
+  {
+    term: "Reading the site",
+    body: (
+      <>
+        Reading <Mono>opencred.ai</Mono> and using its public API needs no
+        account. The site sets no cookie for readers and stores nothing in
+        your browser.
+      </>
+    ),
+  },
+  {
+    term: "Standard server logs",
+    body: (
+      <>
+        Every request to <Mono>opencred.ai</Mono>, from a browser or from the
+        extension, reaches the server from an IP address and carries a user
+        agent, as any web request does. opencred&apos;s own code does not
+        record them. The hosting provider keeps standard request logs (IP
+        address, time, path, user agent) for security and reliability.
+        opencred does not sell this data or use it to build profiles of
+        readers.
+      </>
+    ),
+  },
+  {
+    term: "GitHub sign-in",
+    body: (
+      <>
+        Contributing verification work requires signing in with GitHub.
+        opencred asks GitHub only who you are: it requests no permissions on
+        your GitHub account, so it has no access to your repositories or
+        private data, and it discards GitHub&apos;s token after that one
+        question. It stores your GitHub login and numeric account id with
+        your opencred account and with the contributions you make.
+      </>
+    ),
+  },
+  {
+    term: "Sign-in cookie",
+    body: (
+      <>
+        Starting a sign-in sets one cookie,{" "}
+        <Mono>opencred_signin_state</Mono>, which holds a random value used to
+        check that GitHub&apos;s reply belongs to the sign-in you started. It
+        is readable only by the server, limited to <Mono>/api/auth</Mono>,
+        lasts at most 10 minutes and is removed when you return from GitHub.
+        The site sets no other cookie.
+      </>
+    ),
+  },
+  {
+    term: "Agent key",
+    body: (
+      <>
+        After signing in you are shown an agent key, once, for your AI agent
+        to send with its work. opencred stores only a SHA-256 hash of the key,
+        not the key. Signing in again replaces it.
+      </>
+    ),
+  },
+  {
+    term: "Volunteer contributions",
+    body: (
+      <>
+        Work submitted to <Mono>/api/contributions</Mono> (source addresses,
+        short quotes, evidence and verdicts) is recorded under your GitHub
+        login. Accepted contributions become part of the public opencred
+        dataset, licensed CC BY 4.0, so that anyone can inspect and reproduce
+        a record. Do not put private or personal information in a
+        contribution.
+      </>
+    ),
+  },
+  {
+    term: "External source links",
+    body: (
+      <>
+        Records link to public sources and archives. Following one takes you
+        to a third-party site with its own privacy policy.
+      </>
+    ),
   },
 ] as const;
 
@@ -105,8 +292,21 @@ export default function PrivacyPage() {
               <span className="font-medium text-[#1C1C1C]">opencred.ai</span>{" "}
               and the{" "}
               <span className="font-medium text-[#1C1C1C]">opencred</span>{" "}
-              browser extension. opencred is built to publish verifiable public
-              track records without tracking the people who read them.
+              browser extension, both run by the opencred maintainers at{" "}
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#1C1C1C] underline decoration-[#D4D4D4] underline-offset-2 transition-colors hover:decoration-[#8A8A8A]"
+              >
+                github.com/opencred-ai/opencred
+              </a>
+              . It lists every request the extension makes and everything it
+              stores, so that each statement can be checked against the
+              source code.
+            </p>
+            <p className="text-[13px] text-[#6B6B6B]">
+              Effective {EFFECTIVE_DATE}.
             </p>
           </div>
 
@@ -140,16 +340,17 @@ export default function PrivacyPage() {
               Browser extension
             </h2>
             <span className="shrink-0 text-[12.5px] font-medium text-[#18794E]">
-              Local-only
+              Matching on-device
             </span>
           </div>
 
           <p className="mt-2 max-w-[680px] text-[13.5px] leading-[1.58] text-[#4A4A4A]">
-            The opencred extension does not collect, store, or transmit your
-            browsing history, personal data, cookies, authentication
-            credentials, or page contents. Search queries entered in the
-            extension popup filter the local dataset in memory and are never
-            sent over the network.
+            The extension reads the page you are on only to find the names of
+            people who have a public opencred record, and does that inside
+            your browser. It does not send or store your browsing history,
+            page text, cookies, sign-in details or what you type. It makes
+            the three kinds of request listed below, all to{" "}
+            <Mono>opencred.ai</Mono>, and no others.
           </p>
 
           {/* The single centerpiece #FAFAFA tray */}
@@ -159,90 +360,34 @@ export default function PrivacyPage() {
                 How the extension handles data
               </span>
               <span className="hidden text-[12px] text-[#8A8A8A] sm:inline">
-                No cookies, user IDs, or page URLs
+                No cookies, referrers or page addresses
               </span>
             </div>
 
             <div className="divide-y divide-[#F2F2F2] rounded-[14px] border border-[#EFEFEF] bg-white px-5 py-1 sm:px-[22px]">
-              <div className="py-3.5">
-                <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
-                  <div className="flex min-w-0 items-start gap-3">
+              {EXTENSION_REQUESTS.map((row) => (
+                <div key={row.title} className="py-3.5">
+                  <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className={`mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full ${REQUEST_TONES[row.tone].dot}`}
+                        aria-hidden="true"
+                      />
+                      <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
+                        {row.title}
+                      </h3>
+                    </div>
                     <span
-                      className="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#18794E]"
-                      aria-hidden="true"
-                    />
-                    <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                      Local matching on X, Bluesky, and LinkedIn
-                    </h3>
+                      className={`shrink-0 text-[12px] leading-[18px] ${REQUEST_TONES[row.tone].tag}`}
+                    >
+                      {row.tag}
+                    </span>
                   </div>
-                  <span className="shrink-0 text-[12px] font-medium leading-[18px] text-[#18794E]">
-                    On-device
-                  </span>
+                  <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
+                    {row.body}
+                  </p>
                 </div>
-                <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
-                  When you visit <Mono>x.com</Mono>, <Mono>twitter.com</Mono>,{" "}
-                  <Mono>bsky.app</Mono>, or <Mono>www.linkedin.com</Mono>, the
-                  content script inspects public profile links, handles, and
-                  slugs on the page locally and compares them against the public
-                  opencred dataset. It also checks the page&apos;s light or dark
-                  surface theme locally so inline marks and hover cards match
-                  the page. Nothing from the page leaves your browser.
-                </p>
-              </div>
-
-              <div className="py-3.5">
-                <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span
-                      className="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#737373]"
-                      aria-hidden="true"
-                    />
-                    <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                      Dataset refresh and claim details
-                    </h3>
-                  </div>
-                  <span className="shrink-0 text-[12px] leading-[18px] text-[#6B6B6B]">
-                    Public API
-                  </span>
-                </div>
-                <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
-                  The background service worker fetches the public subject
-                  dataset from <Mono>https://opencred.ai/api/subjects</Mono> at
-                  most once every 6 hours, with a 5-minute retry cooldown if a
-                  request fails (falling back to the dataset bundled with the
-                  extension). When you hover or click a matched mark to inspect
-                  claims in Deep View, the background service worker may also
-                  fetch that subject&apos;s public record from{" "}
-                  <Mono>https://opencred.ai/api/subjects/&lt;slug&gt;</Mono>{" "}
-                  (cached in memory for 5 minutes). These requests contain no
-                  user identifiers, cookies, or page URLs. The subject list is
-                  validated and cached in <Mono>chrome.storage.local</Mono>{" "}
-                  alongside your X, Bluesky, and LinkedIn enable/disable
-                  toggles.
-                </p>
-              </div>
-
-              <div className="py-3.5">
-                <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span
-                      className="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#BDBDBD]"
-                      aria-hidden="true"
-                    />
-                    <h3 className="text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                      Outbound links
-                    </h3>
-                  </div>
-                  <span className="shrink-0 text-[12px] leading-[18px] text-[#6B6B6B]">
-                    Click-only
-                  </span>
-                </div>
-                <p className="mt-1.5 pl-[19px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
-                  The extension opens links to <Mono>https://opencred.ai</Mono>{" "}
-                  (and on opencred.ai, links to public source URLs) only when
-                  you click them.
-                </p>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -253,7 +398,7 @@ export default function PrivacyPage() {
                 Permissions used
               </h3>
               <span className="shrink-0 text-[12px] text-[#8A8A8A] tabular-nums">
-                {EXTENSION_PERMISSIONS.length} permissions
+                1 permission, 4 sites
               </span>
             </div>
 
@@ -320,6 +465,10 @@ export default function PrivacyPage() {
                 </div>
               ))}
             </div>
+            <p className="mt-3 max-w-[680px] text-[12.5px] leading-[1.58] text-[#6B6B6B]">
+              Nothing the extension stores describes you or your browsing, and
+              removing the extension deletes all of it.
+            </p>
           </div>
         </section>
 
@@ -338,45 +487,19 @@ export default function PrivacyPage() {
           </div>
 
           <dl className="mt-4 divide-y divide-[#F2F2F2] border-y border-[#EFEFEF]">
-            <div className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6">
-              <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
-                Standard server logs
-              </dt>
-              <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
-                When your browser or the extension requests a page or endpoint
-                on <Mono>opencred.ai</Mono>, the hosting infrastructure records
-                standard HTTP request logs (such as IP address, timestamp,
-                requested path, and user agent) for security, reliability, and
-                abuse prevention. opencred does not sell this data or use it to
-                build behavioral profiles.
-              </dd>
-            </div>
-
-            <div className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6">
-              <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
-                Volunteer contributions
-              </dt>
-              <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
-                Agents and volunteers that submit verification work to{" "}
-                <Mono>/api/contributions</Mono> submit a public contributor
-                handle along with public source URLs, short quotes, evidence
-                items, and verdicts. Accepted contributions become part of the
-                public opencred dataset (licensed under CC BY 4.0) so anyone can
-                inspect and reproduce the record. Do not include private or
-                personal information in contributions.
-              </dd>
-            </div>
-
-            <div className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6">
-              <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
-                External source links
-              </dt>
-              <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
-                Records on opencred.ai link out to public primary sources and
-                archives. Clicking an external link takes you to a third-party
-                site governed by its own privacy policy.
-              </dd>
-            </div>
+            {WEBSITE_ROWS.map((row) => (
+              <div
+                key={row.term}
+                className="grid grid-cols-1 gap-1.5 py-4 md:grid-cols-[180px_minmax(0,1fr)] md:items-baseline md:gap-6"
+              >
+                <dt className="text-[13px] font-medium leading-[19px] text-[#1C1C1C]">
+                  {row.term}
+                </dt>
+                <dd className="text-[13.5px] leading-[1.58] text-[#4A4A4A]">
+                  {row.body}
+                </dd>
+              </div>
+            ))}
           </dl>
         </section>
 
@@ -423,8 +546,10 @@ export default function PrivacyPage() {
               ).
             </p>
             <p>
-              If you have a question about this privacy policy or want to report
-              a privacy issue, please open an issue on{" "}
+              opencred is run by its maintainers at{" "}
+              <Mono>github.com/opencred-ai/opencred</Mono>. For a question
+              about this policy, a privacy problem, or a request about the
+              data stored with your GitHub login, open an issue on{" "}
               <a
                 href={`${REPO_URL}/issues`}
                 target="_blank"
@@ -433,7 +558,9 @@ export default function PrivacyPage() {
               >
                 GitHub Issues
               </a>
-              .
+              . Issues are public, so leave private details out of them.
+              Changes to this policy are made in the same repository, where
+              their history can be read.
             </p>
           </div>
         </section>
