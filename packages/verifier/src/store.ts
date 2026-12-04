@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ExtractedTextFormat } from "./extract.js";
+import type { ExtractedTextFormat, ExtractedTextScope } from "./extract.js";
 
 /** Lowercase hex SHA-256 of a string's UTF-8 bytes; the hash stored as text_sha256. */
 export function sha256Text(text: string): string {
@@ -37,6 +37,14 @@ export interface ArchiveRecord {
   title: string | null;
   /** SHA-256 of the extracted text; the key of the text in the store. */
   text_sha256: string;
+  /**
+   * Present when the archived text is only part of the page. "main_post": the main post of an X
+   * (Twitter) status page and nothing else on it. Absent for a whole page, and on records of X pages
+   * written before the field existed, whose text is the whole page.
+   */
+  text_scope?: ExtractedTextScope;
+  /** True when the archived text is only the start of the main post (see ExtractedPageText.text_truncated). */
+  text_truncated?: true;
   snapshot: ArchiveSnapshot;
 }
 

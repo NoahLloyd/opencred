@@ -11,7 +11,10 @@ import {
 } from "@opencred/core";
 import {
   ContributionVerifier,
+  DEFAULT_ARCHIVE_CONCURRENCY,
   HostRateLimiter,
+  MAX_CONTRIBUTION_CHARS,
+  QUOTE_CHECK_FUZZY_CELLS_PER_CONTRIBUTION,
   InMemoryArchiveStore,
   InMemoryVerifierRecords,
   PageArchiver,
@@ -19,7 +22,7 @@ import {
   type SnapshotRequester,
   type WaybackSnapshotOutcome,
 } from "../src/index.js";
-import { FakeClock, FakeTransport, fakeResolver, readFixture, redirect } from "./helpers.js";
+import { FakeClock, FakeTransport, fakeResolver, readFixture, redirect, xStatusPage } from "./helpers.js";
 
 const NOW = "2026-12-03T12:00:00.000Z";
 const KEYNOTE_TEXT = "Thank you all for coming.\nWe will ship two million units in 2025, and we will open 14 new markets.";
@@ -125,7 +128,7 @@ async function setup(options: { contributions?: Contribution[]; criteria?: Crite
 
 /** Check results must be schema-valid wherever they are stored: embed them in a valid contribution. */
 function expectSchemaValid(results: ContributionCheckResults) {
-  const host = { ...research([evidence("https://news.example.com/acme-2025", "q", "n")]), check_results: results };
+  const host = { ...research([evidence("https://news.example.com/acme-2025", "a short quote", "n")]), check_results: results };
   const validation = validateContribution(host);
   expect(validation.errors).toEqual([]);
   expect(validation.valid).toBe(true);
@@ -218,7 +221,7 @@ describe("ContributionVerifier: research", () => {
     await verifier.verify(
       research([
         evidence("https://news.example.com/acme-2025", "Shipments resume in March.", "Restart in March."),
-        evidence("https://news.example.com/acme-2025", "Margin: 48.7%", "Margin of 48.7%."),
+        evidence("https://news.example.com/acme-2025", "shipped 1,808,581 units in 2025", "Shipped 1,808,581 units."),
       ]),
     );
     expect(transport.requests).toHaveLength(1);
@@ -260,6 +263,169 @@ describe("ContributionVerifier: schema", () => {
     const result = await verifier.verify(research([evidence("https://news.example.com/acme-2025", long, "Long.")]));
     expect(result.check_results.schema_valid).toBe(false);
     expect(transport.requests).toHaveLength(0);
+  });
+
+  it("refuses a quote under three words, too many items and over-long texts before fetching anything", async () => {
+    const { verifier, transport } = await setup();
+    const good = evidence("https://news.example.com/acme-2025", "Shipments resume in March.", "Restart in March.");
+    const inputs = [
+      research([evidence("https://news.example.com/acme-2025", "Margin: 48.7%", "Margin of 48.7%.")]),
+      research(Array.from({ length: 21 }, (_, i) => ({ ...good, url: `https://news.example.com/page-${i}` }))),
+      research([{ ...good, note: "n".repeat(1001) }]),
+      research([{ ...good, url: `https://news.example.com/${"a".repeat(2000)}` }]),
+    ];
+    for (const input of inputs) {
+      const result = await verifier.verify(input);
+      expect(result.check_results.status).toBe("failed");
+      expect(result.check_results.schema_valid).toBe(false);
+      expect(result.contribution).toBeNull();
+    }
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it("refuses a contribution over the size limit without validating it", async () => {
+    const { verifier, transport } = await setup();
+    const huge = { ...research([evidence("https://news.example.com/acme-2025", "Shipments resume in March.", "Restart.")]), id: "x".repeat(MAX_CONTRIBUTION_CHARS) };
+    const result = await verifier.verify(huge);
+    expect(result.check_results.schema_valid).toBe(false);
+    expect(result.check_results.errors).toHaveLength(1);
+    expect(result.check_results.errors![0]).toMatch(/^schema: contribution is \d+ characters of JSON; the limit is 1000000$/);
+    expect(result.contribution).toBeNull();
+    expect(transport.requests).toHaveLength(0);
+
+    const circular: Record<string, unknown> = { ...research([]) };
+    circular.self = circular;
+    const unwritable = await verifier.verify(circular);
+    expect(unwritable.check_results.errors).toEqual(["schema: contribution must be a JSON object"]);
+  });
+});
+
+describe("ContributionVerifier: fan-out and cost", () => {
+  const PAGE = "<title>Statement</title><p>Shipments resume in March, the company said on Tuesday.</p>";
+
+  /** A verifier over a transport that serves the same page for every URL after a short wait and counts requests in flight. */
+  function slowSetup(archiveConcurrency?: number) {
+    const clock = new FakeClock(NOW);
+    const stats = { active: 0, peak: 0, urls: [] as string[] };
+    const fetcher = new PageFetcher({
+      transport: async (request) => {
+        stats.urls.push(request.url.href);
+        stats.active += 1;
+        stats.peak = Math.max(stats.peak, stats.active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        stats.active -= 1;
+        return { status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: new TextEncoder().encode(PAGE) };
+      },
+      resolveHost: async () => ["93.184.216.34"],
+      rateLimiter: new HostRateLimiter({ intervalMs: 0, clock }),
+    });
+    const store = new InMemoryArchiveStore();
+    const archiver = new PageArchiver({ fetcher, store, snapshots: null, clock });
+    const records = new InMemoryVerifierRecords({ claims: [claim], criteria: [criteria] });
+    return { verifier: new ContributionVerifier({ archiver, store, records, clock, ...(archiveConcurrency === undefined ? {} : { archiveConcurrency }) }), stats };
+  }
+
+  const cite = (url: string) => evidence(url, "Shipments resume in March", "Restart in March.");
+
+  it("fetches at most four pages of a contribution at a time", async () => {
+    expect(DEFAULT_ARCHIVE_CONCURRENCY).toBe(4);
+    const { verifier, stats } = slowSetup();
+    const result = await verifier.verify(research(Array.from({ length: 20 }, (_, i) => cite(`https://site-${i}.example.com/statement`))));
+    expect(result.check_results.status).toBe("passed");
+    expect(result.check_results.quote_checks!.every((q) => q.verified)).toBe(true);
+    expect(stats.urls).toHaveLength(20);
+    expect(stats.peak).toBe(4);
+    expect(result.archives).toHaveLength(20);
+  });
+
+  it("takes the concurrency as an option", async () => {
+    const { verifier, stats } = slowSetup(1);
+    await verifier.verify(research(Array.from({ length: 6 }, (_, i) => cite(`https://site-${i}.example.com/statement`))));
+    expect(stats.urls).toHaveLength(6);
+    expect(stats.peak).toBe(1);
+  });
+
+  it("fetches a page once however many items cite it, fragments included", async () => {
+    const { verifier, stats } = slowSetup();
+    const result = await verifier.verify(
+      research([
+        ...Array.from({ length: 10 }, () => cite("https://news.example.com/statement")),
+        ...Array.from({ length: 9 }, (_, i) => cite(`https://news.example.com/statement#part-${i}`)),
+        cite("https://news.example.com/statement?page=2"),
+      ]),
+    );
+    expect(result.check_results.status).toBe("passed");
+    expect(result.check_results.quote_checks).toHaveLength(20);
+    expect(result.check_results.quote_checks!.every((q) => q.verified)).toBe(true);
+    expect(stats.urls.sort()).toEqual(["https://news.example.com/statement", "https://news.example.com/statement?page=2"]);
+    expect(result.archives).toHaveLength(2);
+    expect(new Set(result.quote_targets.map((t) => t.archive_record_id)).size).toBe(2);
+  });
+
+  it("keeps going when one page fails while others wait their turn", async () => {
+    const { verifier, stats } = slowSetup(2);
+    const result = await verifier.verify(
+      research([cite("http://10.0.0.1/internal"), cite("https://a.example.com/s"), cite("https://b.example.com/s"), cite("https://c.example.com/s"), cite("https://d.example.com/s")]),
+    );
+    expect(result.check_results.quote_checks!.map((q) => q.verified)).toEqual([false, true, true, true, true]);
+    expect(stats.urls).toHaveLength(4);
+    expect(stats.peak).toBe(2);
+  });
+
+  it("stops computing the closest match once the contribution's allowance is used up", async () => {
+    const clock = new FakeClock(NOW);
+    const sentence = "The quick brown fox jumps over the lazy dog near the river bank today. ";
+    const big = sentence.repeat(Math.ceil(600_000 / sentence.length));
+    const fetcher = new PageFetcher({
+      transport: async () => ({ status: 200, headers: { "content-type": "text/plain" }, body: new TextEncoder().encode(big) }),
+      resolveHost: async () => ["93.184.216.34"],
+      rateLimiter: new HostRateLimiter({ intervalMs: 0, clock }),
+    });
+    const store = new InMemoryArchiveStore();
+    const verifier = new ContributionVerifier({
+      archiver: new PageArchiver({ fetcher, store, snapshots: null, clock }),
+      store,
+      records: new InMemoryVerifierRecords({ claims: [claim], criteria: [criteria] }),
+      clock,
+    });
+    const missing = "This sentence does not appear anywhere on the page, however long the page may turn out to be. ".repeat(3).trim();
+    expect(missing.length * big.length * 2).toBeLessThan(QUOTE_CHECK_FUZZY_CELLS_PER_CONTRIBUTION);
+    expect(missing.length * big.length * 3).toBeGreaterThan(QUOTE_CHECK_FUZZY_CELLS_PER_CONTRIBUTION);
+    const result = await verifier.verify(
+      research([
+        ...Array.from({ length: 6 }, () => evidence("https://big.example.com/page.txt", missing, "Not there.")),
+        evidence("https://big.example.com/page.txt", "The quick brown fox jumps over the lazy dog", "A fox."),
+      ]),
+    );
+    const checks = result.check_results.quote_checks!;
+    expect(checks.map((q) => q.verified)).toEqual([false, false, false, false, false, false, true]);
+    expect(checks.slice(0, 2).every((q) => typeof q.fuzzy_similarity === "number")).toBe(true);
+    expect(checks.slice(2, 6).map((q) => q.fuzzy_similarity)).toEqual([null, null, null, null]);
+    expect(result.check_results.errors![2]).toContain("(closest match not computed)");
+    expect(result.check_results.status).toBe("passed");
+    expectSchemaValid(result.check_results);
+  });
+
+  it("checks evidence from an X post against the main post only", async () => {
+    const clock = new FakeClock(NOW);
+    const reply = "Acme will never ship the Widget 2, and I will eat my hat if it does.";
+    const page = xStatusPage({ name: "Ada Example", text: "We will ship the Widget 2 in March.", others: [["Rival Account", reply]] });
+    const fetcher = new PageFetcher({
+      transport: async () => ({ status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: new TextEncoder().encode(page) }),
+      resolveHost: async () => ["93.184.216.34"],
+      rateLimiter: new HostRateLimiter({ intervalMs: 0, clock }),
+    });
+    const store = new InMemoryArchiveStore();
+    const verifier = new ContributionVerifier({
+      archiver: new PageArchiver({ fetcher, store, snapshots: null, clock }),
+      store,
+      records: new InMemoryVerifierRecords({ claims: [claim], criteria: [criteria] }),
+      clock,
+    });
+    const url = "https://x.com/adaexample/status/1234567890123456789";
+    const result = await verifier.verify(research([evidence(url, "We will ship the Widget 2 in March.", "Ship date."), evidence(url, reply, "A reply by another account.")]));
+    expect(result.check_results.quote_checks!.map((q) => q.verified)).toEqual([true, false]);
+    expect(result.archives[0]!.record.text_scope).toBe("main_post");
   });
 });
 
@@ -318,7 +484,7 @@ describe("ContributionVerifier: extraction and sources", () => {
 
   it("fails claims from a document opencred cannot find", async () => {
     const { verifier } = await setup();
-    const result = await verifier.verify(extraction("d_unknown", ["Anything"]));
+    const result = await verifier.verify(extraction("d_unknown", ["Anything at all"]));
     expect(result.check_results.status).toBe("failed");
     expect(result.check_results.errors![0]).toBe("payload.claims[0].quote: not checked, document d_unknown is not archived and the contribution gives no document_url");
   });
