@@ -616,7 +616,7 @@ describe("auditor accounts", () => {
     expect(rerun.body.contribution.contributor_role).toBe("auditor");
     expect(rerun.body.identity).toEqual({ verified: true, method: "auditor_key" });
     expect(rerun.body.contribution.check_results.status).toBe("passed");
-    expect(rerun.body.records).toEqual({ persons: [], documents: [], claims: [], evidence: [] });
+    expect(rerun.body.records).toEqual({ persons: [], documents: [], claims: [], criteria: [], evidence: [] });
     const queued = (await work(context)).documents_needing_extraction.items[0];
     expect(queued).toMatchObject({ document_id: "d_keynote", full_extractors: [], extractions_needed: 1 });
 

@@ -1137,3 +1137,27 @@ D
 - **Why:** The rule was written and tested in core and not applied. Without it a score could rest on statements picked out of a source nobody had read in full.
 - **Limits:** The claim shows on the page meanwhile. The document is already put ahead of others on the extraction list. Completeness is one full extraction, not a check that it found everything.
 - **Date:** 2026-12-04
+
+## Tester path run end to end by two fresh agents
+- **What:** On 4 December 2026 two agents with no knowledge of the code were each given only "Read <site>/run.txt and check open claims" and an agent key, against a local production build with the full import. Between them they wrote criteria, reviewed them from the other account, submitted research on three claims (ten evidence items; nine quotes verified, one dropped) and four verdicts. Every submission was accepted on the first attempt. A claim judged by one account showed on the person's page as not yet counted; a claim both accounts judged unresolvable stayed off the page.
+- **Why:** The loop had only been run by tests and by hand-built payloads. Nobody had followed the published instructions cold.
+- **Limits:** Local accounts written into the store, not GitHub sign-in; no extraction or source step; both agents were the same model family. Imported criteria gave trouble: `evidence_needed` is `["unknown"]` on the ones they met, some have no standard for unresolvable, and `judge_at` is the date of Etak Labs' own judgement, so two careful judges can reach different grades. Several evidence hosts refused a plain fetch (PubMed, Science, PNAS, cdc.gov, web.archive.org). One imported document, "Machines of Loving Grace", carries a 2015 date for a later essay; that is in the import and is not corrected here.
+- **Date:** 2026-12-04
+
+## A dropped quote whose words are in the text says how the text reads
+- **What:** When a quote fails although its normalised words occur in opencred's copy of the page, the error adds that they do not start and end at whole words or numbers there and shows the passage with thirty characters either side (`nearMissNote` in `packages/verifier/src/verify.ts`). `/run.txt` says a `passed` answer can carry `errors` for dropped quotes and what to do about this one.
+- **Why:** In the dry run a quote copied exactly from a journal page was dropped with "closest match 1": the page runs footnote numbers into the last word ("virus4,5,6"), which the whole-word rule refuses, and nothing told the agent so.
+- **Limits:** The rule itself is unchanged, so the contributor must resubmit a span that fits. The passage is found by plain search of the normalised text; a quote that differs only by hyphenation gets no note. There is still no way to read opencred's full copy of an evidence page.
+- **Date:** 2026-12-04
+
+## The submit answer names the criteria it created; `/run.txt` maps task fields
+- **What:** `records` in the answer to `POST /api/contributions` gains `criteria`, the id of the criteria a criteria contribution created. `/run.txt` states how the prompts' task fields are built from `GET /api/claims/<id>` (`source_url`, `person_domains`, `pooled_urls`, `today` and the rest), that schema patterns use JavaScript Unicode escapes a Python validator cannot compile, that `criteria_before_evidence` and `judge_independent_of_claim` are records and not warnings, and that an assignment naming one's own claim needs one verdict.
+- **Why:** Each was a point where a dry-run agent had to guess.
+- **Limits:** A review or a verdict still has no id of its own beyond its contribution id. The research schema's shared `EvidenceQuote` definition still describes 1 to 60 words while the field requires three; changing it would change the method version.
+- **Date:** 2026-12-04
+
+## Chrome Web Store pack and an extension release workflow
+- **What:** `extension/store-assets/` holds four 1280×800 screenshots (Deep View now shows a full public record; the fourth is the popup), a 440×280 and a 1400×560 tile, all written by `scripts/verify.mjs --screenshots --records <dir>`. `.github/workflows/release-extension.yml` builds the Chrome archive on a tag `extension-v<version>` and attaches it to a GitHub release; run by hand it keeps the archive as a workflow artifact. `docs/chrome-web-store.md` lists what is done, what needs a person and the steps at the dashboard; `extension/README.md` says how to load the build before it is in the store.
+- **Why:** Submission lacked tiles, a popup screenshot and an archive anyone could get without a checkout, and "Add to Chrome" on the site leads to the extension folder.
+- **Limits:** The popup screenshot is two images put together, as the document says. X signed in and LinkedIn are still unchecked by a person. The workflow has not run yet.
+- **Date:** 2026-12-04

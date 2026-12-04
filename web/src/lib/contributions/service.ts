@@ -48,7 +48,7 @@ import {
 import { RecordExistsError, type RecordStore } from "./store";
 import { reserveHourlySubmission } from "./rate-limit";
 import { readJsonRecords } from "./records";
-import { forkState } from "./state";
+import { criteriaIdFor, forkState } from "./state";
 
 /** Everything the contribution API needs from its environment, injected so tests run on the file system with a fake network. */
 export interface ApiContext {
@@ -292,7 +292,8 @@ function documentIdForUrl(url: string): string {
 async function materialize(context: ApiContext, state: ApiState, stored: StoredContribution) {
   const { contribution, quote_targets: targets } = stored;
   const checks = contribution.check_results.quote_checks ?? [];
-  const written = { persons: [] as string[], documents: [] as string[], claims: [] as string[], evidence: [] as string[] };
+  const written = { persons: [] as string[], documents: [] as string[], claims: [] as string[], criteria: [] as string[], evidence: [] as string[] };
+  if (contribution.kind === "criteria") written.criteria.push(criteriaIdFor(contribution.id));
   const at = contribution.submitted_at;
   const saveDocument = async (before: Document | undefined, after: Document) => {
     if (before && JSON.stringify(before) === JSON.stringify(after)) return;
@@ -528,7 +529,7 @@ export async function submitContribution(context: ApiContext, request: Request, 
   await context.store.create("contributions/" + stored.contribution.id + ".json", json(stored));
   const records = entersRecord(stored)
     ? await materialize(context, state, stored)
-    : { persons: [], documents: [], claims: [], evidence: [] };
+    : { persons: [], documents: [], claims: [], criteria: [], evidence: [] };
   return { status: 201, body: { ...stored, records } };
 }
 
