@@ -28,7 +28,8 @@ The task follows this prompt as a JSON object:
 - Documents where the person speaks: their own writing (posts, essays, papers, reports, newsletters, annual reviews), interviews and transcripts where they answer, speeches, filings, and news reports that quote them directly. For an organisation: its own publications, and statements by its leaders or staff speaking for it.
 - One document per URL: the page of the piece itself, never a home page, index, tag page or search page.
 - Only URLs that appeared in your search results or on pages you fetched. Never construct or guess a URL.
-- Only pages opencred can fetch without logging in or paying. Most social media posts cannot be fetched that way; prefer a page that carries the same words.
+- Only pages opencred can fetch without logging in or paying. Most social media posts cannot be fetched that way; prefer a page that carries the same words. From a post on X, opencred keeps only the post at that URL, never the replies or other posts shown with it, so quote the post itself.
+- At most 20 sources in one contribution.
 - Spread the list across the years the person has been publicly active, from the earliest to the most recent, without favouring recent years. Aim for about a third forward-looking documents: ones that set out plans, commitments, goals, forecasts, financial guidance or predictions, or that review progress against earlier ones.
 - Do not choose documents for being controversial, flattering, unflattering, important or easy to check. List what you find.
 
@@ -39,7 +40,7 @@ The task follows this prompt as a JSON object:
 - `published_at`: the publication date as `{ "date": "...", "precision": "..." }` with precision `year` (`YYYY`), `month` (`YYYY-MM`) or `day` (`YYYY-MM-DD`), only when the page or search result shows it; otherwise null. Do not guess.
 - `source_kind`: one of `interview`, `podcast`, `post`, `article`, `paper`, `speech`, `filing`, `blog`, `pledge`, `report`, `other`.
 - `forward_looking`: true for forward-looking documents as described above, otherwise false.
-- `sample_quote`: a verbatim quote of at most 60 words, in the person's own words, from that page. opencred checks it against its copy of the page to confirm the person speaks there; a source whose quote fails is rejected.
+- `sample_quote`: a verbatim quote of at least three and at most 60 words (and at most 1,000 characters), in the person's own words, from that page. A quote of one or two words is never verified. opencred checks it against its copy of the page to confirm the person speaks there; a source whose quote fails is rejected.
 
 ## A new person
 

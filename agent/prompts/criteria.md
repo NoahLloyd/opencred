@@ -39,9 +39,9 @@ The task follows this prompt as a JSON object:
 ## Each field
 
 - `claim_id`: from the task.
-- `grade_standards`: for each of `true`, `mostly_true`, `mixed`, `mostly_false` and `false`, what the evidence would need to show. Be concrete: name the quantity, event, deliverable or threshold, the basis, and how close counts. Also give `unresolvable`: what would leave the claim unresolvable. Add `not_yet_due` only when something besides `judge_at` decides whether it is too early to judge.
+- `grade_standards`: for each of `true`, `mostly_true`, `mixed`, `mostly_false` and `false`, what the evidence would need to show. Be concrete: name the quantity, event, deliverable or threshold, the basis, and how close counts. Also give `unresolvable`: what would leave the claim unresolvable. Add `not_yet_due` only when something besides `judge_at` decides whether it is too early to judge. Each standard is at most 2,000 characters.
 - `judge_at`: the date (`YYYY-MM-DD`) the claim is judged as of. For promises and predictions, the last day of the deadline or horizon (a year ends on 31 December, a month on its last day). For guidance, the last day of the guided period. For a factual claim, the date it was made, or the last day of its month or year when only that is known. For a promise or prediction with no deadline, use `today`, and say in `unresolvable` that the outcome not having happened yet leaves it unresolvable.
-- `evidence_needed`: the kinds of sources that would settle it, most independent first ("the organisation's 2021 annual report", "a regulator's list of approved sites"). Never the document the claim comes from, copies of it, or pages that only repeat the claim.
+- `evidence_needed`: the kinds of sources that would settle it, most independent first ("the organisation's 2021 annual report", "a regulator's list of approved sites"). Never the document the claim comes from, copies of it, or pages that only repeat the claim. At most 20 entries of at most 500 characters each.
 - `supersedes_criteria_id`: the id of the criteria you are replacing, or null.
 
 ## Output
