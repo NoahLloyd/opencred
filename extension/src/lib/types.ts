@@ -50,6 +50,7 @@ export interface Claim {
   said_on: string | null;
   source_title: string;
   source_url: string;
+  source_archive_url?: string | null;
   judges_disagree: boolean | null;
   disagreement_note?: string | null;
   quote_verified?: boolean;

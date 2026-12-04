@@ -22,6 +22,10 @@ export interface RationaleBullet {
   citations: number[];
 }
 
+export type RationalePart =
+  | { kind: 'text'; text: string }
+  | { kind: 'cite'; nums: number[] };
+
 export function isSafeHttpUrl(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -216,6 +220,47 @@ export function parseRationaleBullets(rationale: string | null | undefined): Rat
   }
 
   return bullets.slice(0, 4);
+}
+
+/**
+ * Splits a rationale into clean prose chunks and inline evidence citation references `(E1)` / `(E2, E3)`
+ * so the reading canvas can render a calm plainspoken explanation with clickable source numbers.
+ */
+export function parseRationaleParts(rationale: string | null | undefined): RationalePart[] {
+  if (!rationale || typeof rationale !== 'string') return [];
+  const normalized = rationale.replace(/\s+/g, ' ').trim();
+  if (!normalized) return [];
+
+  const parts: RationalePart[] = [];
+  const re = /\s*\((E\d+(?:\s*,\s*E\d+)*)\)/g;
+  let lastIndex = 0;
+
+  for (const match of normalized.matchAll(re)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) {
+      const chunk = normalized.slice(lastIndex, start);
+      if (chunk) parts.push({ kind: 'text', text: chunk });
+    }
+    const nums: number[] = [];
+    const seen = new Set<number>();
+    for (const numMatch of (match[1] ?? '').matchAll(/E(\d+)/g)) {
+      const num = Number(numMatch[1]);
+      if (Number.isFinite(num) && num > 0 && !seen.has(num)) {
+        seen.add(num);
+        nums.push(num);
+      }
+    }
+    if (nums.length > 0) {
+      parts.push({ kind: 'cite', nums });
+    }
+    lastIndex = start + match[0].length;
+  }
+
+  if (lastIndex < normalized.length) {
+    const tail = normalized.slice(lastIndex);
+    if (tail) parts.push({ kind: 'text', text: tail });
+  }
+  return parts;
 }
 
 export function summarizeCriteria(criteria: string | null | undefined): {

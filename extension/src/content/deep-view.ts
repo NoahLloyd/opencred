@@ -10,11 +10,12 @@ import {
   initialsForName,
   isSafeHttpUrl,
   judgesLabel,
-  parseRationaleBullets,
+  parseRationaleParts,
   resolveAssetUrl,
   summarizeCriteria,
 } from '../lib/format';
 import {
+  createOutcomeMarkSvg,
   createStageMarkSvg,
   orderedSubScores,
   outcomeMeta,
@@ -121,39 +122,12 @@ function createDocSvg(size = 14): SVGSVGElement {
   ]);
 }
 
-function createChartSvg(size = 14): SVGSVGElement {
-  return createSvgElement('0 0 16 16', size, size, [
-    {
-      attrs: {
-        d: 'M3.5 12.5h9M5.25 12.5V8.5M8 12.5V4.5M10.75 12.5V6.75',
-        stroke: 'currentColor',
-        'stroke-width': '1.4',
-        'stroke-linecap': 'round',
-      },
-    },
-  ]);
-}
-
 function createXLogoSvg(size = 13): SVGSVGElement {
   return createSvgElement('0 0 24 24', size, size, [
     {
       attrs: {
         d: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
         fill: 'currentColor',
-      },
-    },
-  ]);
-}
-
-function createCheckSvg(size = 12): SVGSVGElement {
-  return createSvgElement('0 0 12 12', size, size, [
-    {
-      attrs: {
-        d: 'M2.5 6.25L4.85 8.6L9.5 3.6',
-        stroke: 'currentColor',
-        'stroke-width': '1.5',
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
       },
     },
   ]);
@@ -187,35 +161,56 @@ function createArrowUpRightSvg(size = 11): SVGSVGElement {
   ]);
 }
 
-function createPlaySvg(size = 13): SVGSVGElement {
+function createWaveformSvg(size = 14): SVGSVGElement {
   return createSvgElement('0 0 16 16', size, size, [
-    {
-      attrs: {
-        d: 'M5.25 3.6L12.4 8L5.25 12.4V3.6Z',
-        fill: 'currentColor',
-      },
-    },
+    { attrs: { d: 'M2.5 6.5v3M5.25 4v8M8 2.5v11M10.75 4.75v6.5M13.5 6.5v3', stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'round' } },
   ]);
 }
 
-function createMicSvg(size = 13): SVGSVGElement {
-  return createSvgElement('0 0 16 16', size, size, [
-    {
-      attrs: {
-        d: 'M8 2.25A2.25 2.25 0 0 0 5.75 4.5V8A2.25 2.25 0 0 0 10.25 8V4.5A2.25 2.25 0 0 0 8 2.25Z',
-        stroke: 'currentColor',
-        'stroke-width': '1.35',
-      },
-    },
-    {
-      attrs: {
-        d: 'M3.75 7.75A4.25 4.25 0 0 0 12.25 7.75M8 12V14',
-        stroke: 'currentColor',
-        'stroke-width': '1.35',
-        'stroke-linecap': 'round',
-      },
-    },
+function createOpencredMarkSvg(size = 15): SVGSVGElement {
+  return createSvgElement('0 0 20 20', size, size, [
+    { tag: 'circle', attrs: { cx: '10', cy: '10', r: '8.25', stroke: 'currentColor', 'stroke-width': '1.6' } },
+    { attrs: { d: 'M10 10V4.5A5.5 5.5 0 1 1 6.2 14Z', fill: 'currentColor' } },
   ]);
+}
+
+const CLAUDE_PATH =
+  'M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z';
+
+const OPENAI_PATH =
+  'M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z';
+
+const GEMINI_PATH =
+  'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z';
+
+function createAgentClusterEl(): HTMLSpanElement {
+  const cluster = document.createElement('span');
+  cluster.className = 'oc-agent-cluster';
+  cluster.setAttribute('aria-hidden', 'true');
+
+  const specs: Array<{ cls: string; d: string; fill: string; evenodd?: boolean }> = [
+    { cls: 'oc-agent-dot oc-agent-dot--claude', d: CLAUDE_PATH, fill: '#D97757' },
+    { cls: 'oc-agent-dot oc-agent-dot--openai', d: OPENAI_PATH, fill: 'currentColor', evenodd: true },
+    { cls: 'oc-agent-dot oc-agent-dot--gemini', d: GEMINI_PATH, fill: '#4F7CF0' },
+  ];
+
+  for (const spec of specs) {
+    const dot = document.createElement('span');
+    dot.className = spec.cls;
+    dot.appendChild(
+      createSvgElement('0 0 24 24', 10, 10, [
+        {
+          attrs: {
+            d: spec.d,
+            fill: spec.fill,
+            ...(spec.evenodd ? { 'fill-rule': 'evenodd' } : {}),
+          },
+        },
+      ]),
+    );
+    cluster.appendChild(dot);
+  }
+  return cluster;
 }
 
 const DEEP_VIEW_STYLES = `
@@ -269,71 +264,77 @@ const DEEP_VIEW_STYLES = `
   --oc-win-bg: #FFFFFF;
   --oc-win-border: rgba(0, 0, 0, 0.08);
   --oc-win-shadow: 0 24px 64px rgba(0, 0, 0, 0.16), 0 4px 16px rgba(0, 0, 0, 0.06);
-  --oc-sidebar-bg: #F4F4F5;
+  --oc-sidebar-bg: #FAFAFA;
   --oc-canvas-bg: #FFFFFF;
   --oc-card-bg: #FFFFFF;
-  --oc-card-band: #F4F4F5;
-  --oc-tray-bg: #F4F4F5;
-  --oc-hover-bg: rgba(0, 0, 0, 0.045);
+  --oc-card-border: #EAEAEA;
+  --oc-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.025);
+  --oc-tray-bg: #F7F7F7;
+  --oc-hover-bg: rgba(0, 0, 0, 0.04);
   --oc-active-card-bg: #FFFFFF;
   --oc-active-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --oc-border: #E6E6E8;
+  --oc-border: #EBEBEB;
   --oc-hairline: #EFEFEF;
+  --oc-row-hairline: #F3F3F3;
+  --oc-btn-border: #E2E2E2;
+  --oc-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   --oc-ink-1: #1C1C1C;
-  --oc-ink-2: #4A4A4A;
+  --oc-ink-2: #333333;
   --oc-ink-3: #6B6B6B;
   --oc-ink-4: #8A8A8A;
-  --oc-chip-bg: #EFEFEF;
+  --oc-ink-5: #A3A3A3;
+  --oc-x-ink: #0F1419;
+  --oc-x-muted: #536471;
+  --oc-chip-bg: #F3F3F3;
   --oc-chip-ink: #6B6B6B;
   --oc-avatar-ring: rgba(0, 0, 0, 0.08);
-  --oc-avatar-bg: #E5E5E7;
+  --oc-avatar-bg: #EDEDED;
   --oc-focus: rgba(28, 28, 28, 0.28);
-  --oc-check-green: #16A34A;
-  --oc-flash-ring: rgba(28, 28, 28, 0.18);
+  --oc-flash-ring: rgba(28, 28, 28, 0.16);
   --oc-scroll-thumb: rgba(0, 0, 0, 0.14);
-  --oc-src-bg: #FAFAFB;
-  --oc-src-foot-bg: #F3F3F5;
-  --oc-src-tile-bg: #FFFFFF;
-  --oc-quote-rule: #D4D4D8;
-  --oc-verdict-good-bg: rgba(22, 163, 74, 0.10);
-  --oc-verdict-bad-bg: rgba(217, 119, 6, 0.11);
-  --oc-verdict-neutral-bg: rgba(28, 28, 28, 0.06);
+  --oc-dot-ring: #FFFFFF;
+  --oc-dot-claude: #FBF3EE;
+  --oc-dot-openai: #F3F3F3;
+  --oc-dot-gemini: #EEF3FE;
 }
 
 .oc-backdrop[data-theme="dark"] {
-  --oc-backdrop: rgba(0, 0, 0, 0.62);
-  --oc-win-bg: #111113;
+  --oc-backdrop: rgba(0, 0, 0, 0.64);
+  --oc-win-bg: #111111;
   --oc-win-border: rgba(255, 255, 255, 0.09);
-  --oc-win-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 28px 72px rgba(0, 0, 0, 0.78);
-  --oc-sidebar-bg: #161618;
-  --oc-canvas-bg: #111113;
-  --oc-card-bg: #1C1C20;
-  --oc-card-band: #18181C;
-  --oc-tray-bg: #18181C;
+  --oc-win-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 28px 72px rgba(0, 0, 0, 0.78);
+  --oc-sidebar-bg: #161616;
+  --oc-canvas-bg: #111111;
+  --oc-card-bg: #1C1C1C;
+  --oc-card-border: rgba(255, 255, 255, 0.09);
+  --oc-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --oc-tray-bg: #171717;
   --oc-hover-bg: rgba(255, 255, 255, 0.055);
-  --oc-active-card-bg: #232328;
+  --oc-active-card-bg: #222222;
   --oc-active-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --oc-border: rgba(255, 255, 255, 0.09);
+  --oc-border: rgba(255, 255, 255, 0.085);
   --oc-hairline: rgba(255, 255, 255, 0.075);
+  --oc-row-hairline: rgba(255, 255, 255, 0.055);
+  --oc-btn-border: rgba(255, 255, 255, 0.13);
+  --oc-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --oc-ink-1: #F2F2F2;
-  --oc-ink-2: #B8B8BE;
-  --oc-ink-3: #8A8A93;
-  --oc-ink-4: #7A7A82;
+  --oc-ink-2: #CCCCCC;
+  --oc-ink-3: #999999;
+  --oc-ink-4: #7A7A7A;
+  --oc-ink-5: #666666;
+  --oc-x-ink: #F2F2F2;
+  --oc-x-muted: #8A8A8A;
   --oc-chip-bg: rgba(255, 255, 255, 0.08);
-  --oc-chip-ink: #A0A0A8;
+  --oc-chip-ink: #A3A3A3;
   --oc-avatar-ring: rgba(255, 255, 255, 0.12);
-  --oc-avatar-bg: #25252A;
+  --oc-avatar-bg: #262626;
   --oc-focus: rgba(255, 255, 255, 0.30);
-  --oc-check-green: #34D399;
-  --oc-flash-ring: rgba(255, 255, 255, 0.25);
+  --oc-flash-ring: rgba(255, 255, 255, 0.24);
   --oc-scroll-thumb: rgba(255, 255, 255, 0.16);
-  --oc-src-bg: #18181B;
-  --oc-src-foot-bg: #141417;
-  --oc-src-tile-bg: #232328;
-  --oc-quote-rule: rgba(255, 255, 255, 0.18);
-  --oc-verdict-good-bg: rgba(52, 211, 153, 0.12);
-  --oc-verdict-bad-bg: rgba(245, 158, 11, 0.13);
-  --oc-verdict-neutral-bg: rgba(255, 255, 255, 0.08);
+  --oc-dot-ring: #1C1C1C;
+  --oc-dot-claude: #2E221D;
+  --oc-dot-openai: #262626;
+  --oc-dot-gemini: #1E2433;
 }
 
 .oc-window {
@@ -430,6 +431,12 @@ const DEEP_VIEW_STYLES = `
   display: block;
 }
 
+.oc-avatar--xs {
+  width: 18px;
+  height: 18px;
+  font-size: 8.5px;
+}
+
 .oc-avatar--sm {
   width: 22px;
   height: 22px;
@@ -440,6 +447,12 @@ const DEEP_VIEW_STYLES = `
   width: 32px;
   height: 32px;
   font-size: 11px;
+}
+
+.oc-avatar--lg {
+  width: 38px;
+  height: 38px;
+  font-size: 13px;
 }
 
 .oc-sb-name {
@@ -810,15 +823,24 @@ const DEEP_VIEW_STYLES = `
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 24px 44px 28px;
+  padding: 24px 40px 20px;
+  display: flex;
+  flex-direction: column;
 }
 
 .oc-canvas-inner {
-  max-width: 608px;
+  width: 100%;
+  max-width: 620px;
   margin: 0 auto;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+}
+
+.oc-canvas-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .oc-status-banner {
@@ -863,476 +885,621 @@ const DEEP_VIEW_STYLES = `
   outline: none;
 }
 
-/* Embedded original source card */
-.oc-source-card {
-  background: var(--oc-src-bg);
+/* Part 1 — Unified V2-E recessed claim tray (zero opencred chrome inside) */
+.oc-claim-tray {
+  background: var(--oc-tray-bg);
   border: 1px solid var(--oc-border);
   border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.025);
+  padding: 5px;
 }
 
-.oc-source-main {
-  padding: 16px 18px 15px;
-}
-
-.oc-source-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.oc-source-author {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-.oc-source-author--social {
-  align-items: center;
-}
-
-.oc-source-tile {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--oc-src-tile-bg);
-  border: 1px solid var(--oc-border);
-  color: var(--oc-ink-3);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.oc-source-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.oc-source-name {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--oc-ink-1);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.oc-source-sub {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--oc-ink-4);
-  font-variant-numeric: tabular-nums;
-}
-
-.oc-source-sub-dot {
-  opacity: 0.55;
-}
-
-.oc-source-ext {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  color: var(--oc-ink-4);
-  text-decoration: none;
-  flex-shrink: 0;
-  transition: background-color 110ms ease, color 110ms ease;
-}
-
-.oc-source-ext:hover,
-.oc-source-ext:focus-visible {
-  background: var(--oc-hover-bg);
-  color: var(--oc-ink-1);
-  outline: none;
-}
-
-.oc-source-quote {
-  margin: 13px 0 0;
-  font-size: 15.5px;
-  font-weight: 450;
-  line-height: 1.5;
-  letter-spacing: -0.014em;
-  color: var(--oc-ink-1);
-  user-select: text;
-}
-
-.oc-source-quote--excerpt {
-  font-size: 15px;
-  line-height: 1.52;
-  padding-left: 13px;
-  border-left: 2px solid var(--oc-quote-rule);
-}
-
-.oc-source-foot {
-  padding: 10px 18px;
-  background: var(--oc-src-foot-bg);
-  border-top: 1px solid var(--oc-hairline);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: 12px;
-}
-
-.oc-source-foot-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.oc-verdict-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px 3px 7px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.25;
-}
-
-.oc-verdict-pill[data-tone="good"] {
-  background: var(--oc-verdict-good-bg);
-}
-
-.oc-verdict-pill[data-tone="bad"] {
-  background: var(--oc-verdict-bad-bg);
-}
-
-.oc-verdict-pill[data-tone="neutral"] {
-  background: var(--oc-verdict-neutral-bg);
-}
-
-.oc-verified-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--oc-ink-3);
-}
-
-.oc-verified-check {
-  color: var(--oc-check-green);
-}
-
-.oc-judges-tag {
-  color: var(--oc-ink-4);
-}
-
-/* Section headings */
-.oc-sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.oc-sec-title {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--oc-ink-4);
-}
-
-.oc-sec-meta {
-  font-size: 11.5px;
-  color: var(--oc-ink-4);
-  font-variant-numeric: tabular-nums;
-}
-
-/* What happened bullets with numbered citation chips */
-.oc-bullets {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.oc-bullet {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--oc-ink-2);
-  user-select: text;
-}
-
-.oc-bullet-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-}
-
-.oc-bullet-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--oc-ink-4);
-  margin-top: 8px;
-  flex-shrink: 0;
-}
-
-.oc-cite-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.oc-cite-chip {
-  all: unset;
-  box-sizing: border-box;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--oc-chip-bg);
-  color: var(--oc-chip-ink);
-  font-size: 10.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 100ms ease, color 100ms ease;
-}
-
-.oc-cite-chip:hover {
-  color: var(--oc-ink-1);
-}
-
-/* Collapsible resolution criteria row */
-.oc-criteria {
-  border-top: 1px solid var(--oc-hairline);
-  border-bottom: 1px solid var(--oc-hairline);
-  padding: 10px 0;
-}
-
-.oc-criteria-btn {
-  all: unset;
-  box-sizing: border-box;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
-}
-
-.oc-criteria-btn:focus-visible {
-  outline: 2px solid var(--oc-focus);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
-.oc-criteria-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.oc-criteria-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--oc-ink-1);
-}
-
-.oc-chevron {
-  color: var(--oc-ink-4);
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.oc-criteria[data-expanded="true"] .oc-chevron {
-  transform: rotate(90deg);
-}
-
-.oc-criteria-date {
-  font-size: 11.5px;
-  color: var(--oc-ink-4);
-}
-
-.oc-criteria-text {
-  padding-left: 18px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--oc-ink-3);
-  user-select: text;
-}
-
-/* Evidence cards (Lightbound visual cards) */
-.oc-evidence-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.oc-evidence-card {
-  display: flex;
-  flex-direction: column;
+.oc-claim-card {
   background: var(--oc-card-bg);
-  border: 1px solid var(--oc-border);
+  border: 1px solid var(--oc-card-border);
   border-radius: 10px;
-  overflow: hidden;
-  text-decoration: none;
-  color: inherit;
-  transition: border-color 120ms ease, box-shadow 180ms ease;
+  box-shadow: var(--oc-card-shadow);
+  padding: 15px 17px 14px;
 }
 
-.oc-evidence-card:hover,
-.oc-evidence-card:focus-visible {
-  border-color: var(--oc-ink-4);
-  outline: none;
+.oc-claim-card--quote {
+  padding: 16px 18px;
 }
 
-.oc-evidence-card[data-flash="true"] {
-  box-shadow: 0 0 0 2px var(--oc-flash-ring);
-}
-
-.oc-evidence-band {
-  height: 32px;
-  background: var(--oc-card-band);
-  border-bottom: 1px solid var(--oc-hairline);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--oc-ink-4);
-}
-
-.oc-evidence-body {
-  padding: 10px 12px;
+.oc-x-head {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.oc-evidence-num {
-  min-width: 17px;
-  height: 17px;
-  border-radius: 4px;
-  background: var(--oc-chip-bg);
-  color: var(--oc-chip-ink);
-  font-size: 10.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  display: inline-flex;
+.oc-x-author {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  margin-top: 1px;
-  flex-shrink: 0;
-}
-
-.oc-evidence-meta-wrap {
+  gap: 10px;
   min-width: 0;
   flex: 1;
 }
 
-.oc-evidence-title {
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--oc-ink-1);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.oc-x-names {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
-.oc-evidence-sub {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--oc-ink-4);
+.oc-x-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+  color: var(--oc-x-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Agent checks / provenance tray */
-.oc-tray {
-  background: var(--oc-tray-bg);
-  border: 1px solid var(--oc-border);
-  border-radius: 12px;
-  padding: 3px;
-}
-
-.oc-tray-card {
-  background: var(--oc-card-bg);
-  border-radius: 9px;
-  border: 1px solid var(--oc-hairline);
+.oc-x-handle {
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--oc-x-muted);
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.oc-tray-row {
+.oc-x-logo {
+  color: var(--oc-x-ink);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.oc-x-body {
+  margin: 11px 0 0;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 21px;
+  color: var(--oc-x-ink);
+  user-select: text;
+}
+
+.oc-quote-body {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  color: var(--oc-ink-1);
+  text-wrap: balance;
+  user-select: text;
+}
+
+.oc-claim-foot {
+  padding: 8px 12px 4px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 12px;
-  font-size: 12px;
-  color: var(--oc-ink-2);
-  border-bottom: 1px solid var(--oc-hairline);
+  font-size: 11.5px;
+  line-height: 16px;
 }
 
-.oc-tray-row:last-child {
-  border-bottom: none;
-}
-
-.oc-tray-foot {
-  display: flex;
+.oc-claim-foot-left {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  font-size: 12px;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  color: var(--oc-ink-3);
 }
 
-.oc-tray-link {
+.oc-claim-foot-speaker {
+  font-weight: 500;
+  color: var(--oc-ink-1);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.oc-claim-foot-source {
+  color: var(--oc-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-claim-foot-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--oc-ink-2);
+  color: var(--oc-ink-4);
   text-decoration: none;
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 4px;
+  transition: color 110ms ease;
 }
 
-.oc-tray-link:hover,
-.oc-tray-link:focus-visible {
+.oc-claim-foot-link:hover,
+.oc-claim-foot-link:focus-visible {
   color: var(--oc-ink-1);
   outline: none;
 }
 
-.oc-tray-muted {
+.oc-claim-foot-date {
   color: var(--oc-ink-4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Part 2 — Open verdict header + plainspoken explanation */
+.oc-verdict-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.oc-verdict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.oc-verdict-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.oc-verdict-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.015em;
+  color: var(--oc-ink-1);
+}
+
+.oc-agent-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--oc-card-bg);
+  border: 1px solid var(--oc-btn-border);
+  box-shadow: var(--oc-btn-shadow);
   font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--oc-ink-1);
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+
+.oc-agent-cta:hover,
+.oc-agent-cta:focus-visible {
+  background: var(--oc-tray-bg);
+  outline: none;
+}
+
+.oc-agent-cta:focus-visible {
+  box-shadow: 0 0 0 2px var(--oc-focus);
+}
+
+.oc-rationale {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 21px;
+  color: var(--oc-ink-2);
+  user-select: text;
+}
+
+.oc-inline-cite {
+  all: unset;
+  box-sizing: border-box;
+  display: inline;
+  margin-left: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--oc-ink-4);
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 0 2px;
+  transition: color 100ms ease, background-color 100ms ease;
+}
+
+.oc-inline-cite:hover,
+.oc-inline-cite:focus-visible {
+  color: var(--oc-ink-1);
+  background: var(--oc-hover-bg);
+  outline: none;
+}
+
+/* Part 3 — Single calm V2-E expandable agent consensus card */
+.oc-agents-tray {
+  background: var(--oc-tray-bg);
+  border: 1px solid var(--oc-border);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.oc-agents-card {
+  background: var(--oc-card-bg);
+  border: 1px solid var(--oc-card-border);
+  border-radius: 8px;
+  box-shadow: var(--oc-card-shadow);
+  overflow: hidden;
+}
+
+.oc-agents-btn {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.oc-agents-btn:hover {
+  background: var(--oc-hover-bg);
+}
+
+.oc-agents-btn:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--oc-focus);
+}
+
+.oc-agents-btn-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.oc-agents-primary {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--oc-ink-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-agents-btn-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.oc-agents-models {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--oc-ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.oc-agent-cluster {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--oc-ink-1);
+}
+
+.oc-agent-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--oc-dot-ring);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.oc-agent-dot + .oc-agent-dot {
+  margin-left: -4px;
+}
+
+.oc-agent-dot--claude {
+  background: var(--oc-dot-claude);
+}
+
+.oc-agent-dot--openai {
+  background: var(--oc-dot-openai);
+}
+
+.oc-agent-dot--gemini {
+  background: var(--oc-dot-gemini);
+}
+
+.oc-agents-body {
+  border-top: 1px solid var(--oc-hairline);
+}
+
+.oc-agents-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--oc-ink-2);
+  border-bottom: 1px solid var(--oc-row-hairline);
+  user-select: text;
+}
+
+.oc-agents-row:last-child {
+  border-bottom: none;
+}
+
+.oc-agents-row-lead {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.oc-agents-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px 3px;
+  font-size: 11.5px;
+}
+
+.oc-agents-foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  color: var(--oc-ink-3);
+  text-decoration: none;
+}
+
+.oc-agents-foot-link:hover,
+.oc-agents-foot-link:focus-visible {
+  color: var(--oc-ink-1);
+  outline: none;
+}
+
+.oc-agents-foot-muted {
+  color: var(--oc-ink-4);
+}
+
+.oc-chevron {
+  color: var(--oc-ink-5);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.oc-agents-tray[data-expanded="true"] .oc-chevron,
+.oc-criteria-wrap[data-expanded="true"] .oc-chevron {
+  transform: rotate(90deg);
+}
+
+/* Part 4 — Classic airy hairline Sources list */
+.oc-sources-sec {
+  display: flex;
+  flex-direction: column;
+}
+
+.oc-sources-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--oc-hairline);
+}
+
+.oc-sources-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oc-ink-4);
+}
+
+.oc-sources-count {
+  font-size: 11.5px;
+  color: var(--oc-ink-5);
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-source-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--oc-row-hairline);
+  text-decoration: none;
+  color: inherit;
+  border-radius: 5px;
+  transition: background-color 100ms ease, box-shadow 180ms ease;
+}
+
+.oc-source-row:last-child {
+  border-bottom: none;
+}
+
+.oc-source-row:hover,
+.oc-source-row:focus-visible {
+  background: var(--oc-hover-bg);
+  outline: none;
+}
+
+.oc-source-row[data-flash="true"] {
+  box-shadow: 0 0 0 2px var(--oc-flash-ring);
+}
+
+.oc-source-row-icon {
+  color: var(--oc-ink-5);
+  flex-shrink: 0;
+}
+
+.oc-source-row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--oc-ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-source-row-host {
+  font-size: 11.5px;
+  color: var(--oc-ink-4);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.oc-source-row-date {
+  font-size: 11.5px;
+  color: var(--oc-ink-4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 56px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.oc-source-row-arrow {
+  color: var(--oc-ink-5);
+  flex-shrink: 0;
+}
+
+/* Part 5 — Quiet Criteria & Provenance Footer */
+.oc-foot-meta {
+  border-top: 1px solid var(--oc-hairline);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.oc-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.oc-criteria-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oc-ink-3);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 100ms ease;
+}
+
+.oc-criteria-btn:hover,
+.oc-criteria-btn:focus-visible {
+  color: var(--oc-ink-1);
+  outline: none;
+}
+
+.oc-criteria-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--oc-focus);
+}
+
+.oc-criteria-body {
+  padding-left: 19px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--oc-ink-3);
+  user-select: text;
+}
+
+.oc-foot-provenance {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--oc-ink-4);
+}
+
+.oc-foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--oc-ink-4);
+  text-decoration: none;
+  transition: color 100ms ease;
+}
+
+.oc-foot-link:hover,
+.oc-foot-link:focus-visible {
+  color: var(--oc-ink-1);
+  outline: none;
+}
+
+/* Part 6 — Bottom receipt pager */
+.oc-receipt-nav {
+  margin-top: auto;
+  padding-top: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 11.5px;
+  color: var(--oc-ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-receipt-next {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 65%;
+  color: var(--oc-ink-3);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 100ms ease;
+}
+
+.oc-receipt-next:hover,
+.oc-receipt-next:focus-visible {
+  color: var(--oc-ink-1);
+  outline: none;
+}
+
+.oc-receipt-next:focus-visible {
+  box-shadow: 0 0 0 2px var(--oc-focus);
+}
+
+.oc-receipt-next-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 760px) {
@@ -1347,10 +1514,10 @@ const DEEP_VIEW_STYLES = `
     border-bottom: 1px solid var(--oc-border);
   }
   .oc-canvas-body {
-    padding: 18px 20px 24px;
+    padding: 18px 20px 20px;
   }
-  .oc-evidence-grid {
-    grid-template-columns: 1fr;
+  .oc-source-row-host {
+    display: none;
   }
 }
 `;
@@ -1394,6 +1561,7 @@ export class DeepViewController {
   private searchOpen = false;
   private searchQuery = '';
   private criteriaExpanded = false;
+  private checksExpanded = false;
   private loadingDetail = false;
   private offlineError = false;
   private restoreFocusTo: HTMLElement | null = null;
@@ -1531,6 +1699,7 @@ export class DeepViewController {
         const focusKey = this.focusedKey();
         this.selectedClaimId = nextClaim.id;
         this.criteriaExpanded = false;
+        this.checksExpanded = false;
         this.render();
         // Keep keyboard focus on the claim the arrows moved to.
         if (focusKey === null || focusKey === 'window' || focusKey.startsWith('claim:')) {
@@ -1674,6 +1843,7 @@ export class DeepViewController {
     this.searchOpen = false;
     this.searchQuery = '';
     this.criteriaExpanded = false;
+    this.checksExpanded = false;
     this.offlineError = false;
     this.loadingDetail = !cached;
     this.restoreFocusTo = options.restoreFocusTo ?? null;
@@ -1816,14 +1986,12 @@ export class DeepViewController {
     });
   }
 
-  private buildAvatar(subject: Subject, size: 'sm' | 'md' | 'default' = 'default'): HTMLDivElement {
+  private buildAvatar(
+    subject: Subject,
+    size: 'xs' | 'sm' | 'md' | 'lg' | 'default' = 'default',
+  ): HTMLDivElement {
     const wrap = document.createElement('div');
-    wrap.className =
-      size === 'sm'
-        ? 'oc-avatar oc-avatar--sm'
-        : size === 'md'
-          ? 'oc-avatar oc-avatar--md'
-          : 'oc-avatar';
+    wrap.className = size === 'default' ? 'oc-avatar' : `oc-avatar oc-avatar--${size}`;
     const src = resolveAssetUrl(subject.avatar);
     if (src) {
       // The one request the page itself makes for the extension: the person's picture, from
@@ -2005,6 +2173,7 @@ export class DeepViewController {
         row.addEventListener('click', () => {
           this.selectedCategory = isActive ? null : item.key;
           this.criteriaExpanded = false;
+          this.checksExpanded = false;
           this.render();
         });
 
@@ -2052,10 +2221,10 @@ export class DeepViewController {
     }
     sidebar.appendChild(sbFoot);
 
-    // --- RIGHT CHECK CANVAS (V1 Lightbound craft + embedded source card + real properties) ---
+    // --- RIGHT CHECK CANVAS (Clean · 1 / 2 / 3 unified layout) ---
     const canvas = document.createElement('section');
     canvas.className = 'oc-canvas';
-    this.populateCanvas(canvas, subject, activeClaim);
+    this.populateCanvas(canvas, subject, activeClaim, filteredClaims);
 
     this.windowEl.appendChild(sidebar);
     this.windowEl.appendChild(canvas);
@@ -2078,7 +2247,7 @@ export class DeepViewController {
     listEl.replaceChildren();
     this.populateClaimList(listEl, filteredClaims);
     canvasEl.replaceChildren();
-    this.populateCanvas(canvasEl, this.subject, activeClaim);
+    this.populateCanvas(canvasEl, this.subject, activeClaim, filteredClaims);
   }
 
   private populateClaimList(listEl: HTMLDivElement, claims: Claim[]): void {
@@ -2145,6 +2314,7 @@ export class DeepViewController {
         if (this.selectedClaimId === claim.id) return;
         this.selectedClaimId = claim.id;
         this.criteriaExpanded = false;
+        this.checksExpanded = false;
         this.render();
       });
 
@@ -2188,7 +2358,12 @@ export class DeepViewController {
     }
   }
 
-  private populateCanvas(canvas: HTMLElement, subject: Subject, claim: Claim | null): void {
+  private populateCanvas(
+    canvas: HTMLElement,
+    subject: Subject,
+    claim: Claim | null,
+    filteredClaims: Claim[],
+  ): void {
     // Top breadcrumb + icon-only expand & close controls
     const topBar = document.createElement('div');
     topBar.className = 'oc-canvas-top';
@@ -2289,219 +2464,80 @@ export class DeepViewController {
       return;
     }
 
-    // 1. Embedded original source card (X post card or clean source card)
-    inner.appendChild(this.buildSourceCard(subject, claim));
+    const stack = document.createElement('div');
+    stack.className = 'oc-canvas-stack';
 
-    // 2. What happened (rationale bullets with inline numbered citation chips)
-    const bullets = parseRationaleBullets(claim.rationale);
-    if (bullets.length > 0) {
-      const sec = document.createElement('div');
-      const head = document.createElement('div');
-      head.className = 'oc-sec-head';
-      const title = document.createElement('span');
-      title.className = 'oc-sec-title';
-      title.textContent = 'What happened';
-      head.appendChild(title);
-      sec.appendChild(head);
+    // Part 1: Recessed claim tray (X/Bluesky post card or non-social quote card; zero opencred chrome inside)
+    stack.appendChild(this.buildClaimTray(subject, claim));
 
-      const ul = document.createElement('ul');
-      ul.className = 'oc-bullets';
-      for (const b of bullets) {
-        const li = document.createElement('li');
-        li.className = 'oc-bullet';
+    // Part 2: Open verdict header + Check with your agent CTA + plainspoken explanation
+    stack.appendChild(this.buildVerdictSection(claim));
 
-        const main = document.createElement('div');
-        main.className = 'oc-bullet-main';
-        const dot = document.createElement('span');
-        dot.className = 'oc-bullet-dot';
-        const txt = document.createElement('span');
-        txt.textContent = b.text;
-        main.appendChild(dot);
-        main.appendChild(txt);
-        li.appendChild(main);
-
-        if (b.citations.length > 0) {
-          const cites = document.createElement('span');
-          cites.className = 'oc-cite-group';
-          for (const num of b.citations) {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'oc-cite-chip';
-            chip.setAttribute('aria-label', `Jump to source ${num}`);
-            chip.textContent = String(num);
-            chip.title = `Jump to source ${num}`;
-            chip.addEventListener('click', () => this.flashEvidenceCard(num));
-            cites.appendChild(chip);
-          }
-          li.appendChild(cites);
-        }
-
-        ul.appendChild(li);
-      }
-      sec.appendChild(ul);
-      inner.appendChild(sec);
+    // Part 3: Calm expandable agent consensus row (shown only when the record reports checks/disagreement)
+    const agentsTray = this.buildAgentsTray(subject, claim);
+    if (agentsTray) {
+      stack.appendChild(agentsTray);
     }
 
-    // 3. Resolution criteria (collapsible chevron row)
-    const criteria = summarizeCriteria(claim.resolution_criteria);
-    if (criteria.summary) {
-      const wrap = document.createElement('div');
-      wrap.className = 'oc-criteria';
-      wrap.setAttribute('data-expanded', String(this.criteriaExpanded));
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'oc-criteria-btn';
-      btn.setAttribute('data-oc-focus', 'criteria');
-      btn.setAttribute('aria-expanded', String(this.criteriaExpanded));
-
-      const head = document.createElement('div');
-      head.className = 'oc-criteria-head';
-
-      const left = document.createElement('span');
-      left.className = 'oc-criteria-left';
-      left.appendChild(createChevronRightSvg(12));
-      const label = document.createElement('span');
-      label.textContent = 'Resolution criteria';
-      left.appendChild(label);
-      head.appendChild(left);
-
-      const textEl = document.createElement('div');
-      textEl.className = 'oc-criteria-text';
-      textEl.textContent = this.criteriaExpanded ? criteria.full : criteria.summary;
-
-      btn.appendChild(head);
-      btn.appendChild(textEl);
-      btn.addEventListener('click', () => {
-        this.criteriaExpanded = !this.criteriaExpanded;
-        wrap.setAttribute('data-expanded', String(this.criteriaExpanded));
-        btn.setAttribute('aria-expanded', String(this.criteriaExpanded));
-        textEl.textContent = this.criteriaExpanded ? criteria.full : criteria.summary;
-      });
-
-      wrap.appendChild(btn);
-      inner.appendChild(wrap);
+    // Part 4: Classic airy hairline Sources list
+    const sourcesSec = this.buildSourcesSection(claim);
+    if (sourcesSec) {
+      stack.appendChild(sourcesSec);
     }
 
-    // 4. Evidence cards: the sources the record lists for this claim. The count is the number
-    //    listed; the record has no field saying a source was verified, so none is claimed.
-    const evidence = (claim.evidence ?? []).filter((item) => Boolean(item?.title && isSafeHttpUrl(item.url)));
-    if (evidence.length > 0) {
-      const sec = document.createElement('div');
-      const head = document.createElement('div');
-      head.className = 'oc-sec-head';
-      const title = document.createElement('span');
-      title.className = 'oc-sec-title';
-      title.textContent = 'Evidence';
-      const count = document.createElement('span');
-      count.className = 'oc-sec-meta';
-      count.textContent = `${evidence.length} ${evidence.length === 1 ? 'source' : 'sources'}`;
-      head.appendChild(title);
-      head.appendChild(count);
-      sec.appendChild(head);
-
-      const grid = document.createElement('div');
-      grid.className = 'oc-evidence-grid';
-
-      evidence.forEach((item, idx) => {
-        const safeUrl = isSafeHttpUrl(item.url);
-        if (!safeUrl) return;
-        const num = idx + 1;
-
-        const card = document.createElement('a');
-        card.className = 'oc-evidence-card';
-        card.href = safeUrl;
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer';
-        card.setAttribute('data-oc-evidence', String(num));
-        card.setAttribute('data-oc-focus', `evidence:${num}`);
-
-        const band = document.createElement('div');
-        band.className = 'oc-evidence-band';
-        band.appendChild(num % 2 === 0 ? createChartSvg(14) : createDocSvg(14));
-        card.appendChild(band);
-
-        const cBody = document.createElement('div');
-        cBody.className = 'oc-evidence-body';
-
-        const badge = document.createElement('span');
-        badge.className = 'oc-evidence-num';
-        badge.textContent = String(num);
-        cBody.appendChild(badge);
-
-        const metaWrap = document.createElement('div');
-        metaWrap.className = 'oc-evidence-meta-wrap';
-
-        const cTitle = document.createElement('div');
-        cTitle.className = 'oc-evidence-title';
-        cTitle.textContent = item.title;
-        metaWrap.appendChild(cTitle);
-
-        const hostLabel = extractHostLabel(safeUrl);
-        const pubDate = formatDateMonthYear(item.published);
-        const subParts = [hostLabel, pubDate].filter(Boolean).join(', ');
-        if (subParts) {
-          const cSub = document.createElement('div');
-          cSub.className = 'oc-evidence-sub';
-          cSub.textContent = subParts;
-          metaWrap.appendChild(cSub);
-        }
-
-        cBody.appendChild(metaWrap);
-        card.appendChild(cBody);
-        grid.appendChild(card);
-      });
-
-      sec.appendChild(grid);
-      inner.appendChild(sec);
+    // Part 5: Quiet collapsible resolution criteria & provenance footer
+    const footMeta = this.buildFooterMeta(subject, claim);
+    if (footMeta) {
+      stack.appendChild(footMeta);
     }
 
-    // 5. How the claim was checked: the record's own words (claim.checked.text), nothing added.
-    inner.appendChild(this.buildChecksTray(subject, claim));
+    inner.appendChild(stack);
+
+    // Part 6: Pinned bottom receipt pager
+    if (filteredClaims.length > 1) {
+      inner.appendChild(this.buildReceiptNav(filteredClaims, claim));
+    }
 
     body.appendChild(inner);
     canvas.appendChild(body);
   }
 
-  private buildSourceCard(subject: Subject, claim: Claim): HTMLDivElement {
-    const card = document.createElement('div');
-    card.className = 'oc-source-card';
+  private buildClaimTray(subject: Subject, claim: Claim): HTMLDivElement {
+    const tray = document.createElement('div');
+    tray.className = 'oc-claim-tray';
 
     const sourceKind = detectSourceKind(claim.source_url);
     const safeSourceUrl = isSafeHttpUrl(claim.source_url);
     const hostLabel = extractHostLabel(safeSourceUrl);
     const dateLabel = formatDateHuman(claim.said_on);
-    const meta = outcomeMeta(claim.outcome, this.surface);
-    const outcomeTone = (() => {
-      const k = (claim.outcome ?? '').toLowerCase();
-      if (k === 'true' || k === 'mostly_true') return 'good';
-      if (k === 'false' || k === 'mostly_false') return 'bad';
-      return 'neutral';
-    })();
     const isSocial = sourceKind === 'x' || sourceKind === 'bluesky';
+    const rawText = (claim.quote || claim.proposition || '').trim();
 
-    const main = document.createElement('div');
-    main.className = 'oc-source-main';
+    const card = document.createElement('div');
+    card.className = isSocial ? 'oc-claim-card' : 'oc-claim-card oc-claim-card--quote';
 
-    const head = document.createElement('div');
-    head.className = 'oc-source-head';
+    const foot = document.createElement('div');
+    foot.className = 'oc-claim-foot';
 
-    const author = document.createElement('div');
-    author.className = isSocial ? 'oc-source-author oc-source-author--social' : 'oc-source-author';
+    const footLeft = document.createElement('div');
+    footLeft.className = 'oc-claim-foot-left';
 
     if (isSocial) {
-      author.appendChild(this.buildAvatar(subject, 'md'));
+      const head = document.createElement('div');
+      head.className = 'oc-x-head';
 
-      const lines = document.createElement('div');
-      lines.className = 'oc-source-lines';
+      const author = document.createElement('div');
+      author.className = 'oc-x-author';
+      author.appendChild(this.buildAvatar(subject, 'lg'));
+
+      const names = document.createElement('div');
+      names.className = 'oc-x-names';
 
       const nameEl = document.createElement('span');
-      nameEl.className = 'oc-source-name';
+      nameEl.className = 'oc-x-name';
       nameEl.textContent = subject.name;
-      lines.appendChild(nameEl);
+      names.appendChild(nameEl);
 
-      const sub = document.createElement('div');
-      sub.className = 'oc-source-sub';
       const handleStr =
         sourceKind === 'x' && subject.x_handle
           ? `@${subject.x_handle}`
@@ -2509,214 +2545,508 @@ export class DeepViewController {
             ? `@${subject.bluesky_handle}`
             : hostLabel;
       if (handleStr) {
-        const hEl = document.createElement('span');
-        hEl.textContent = handleStr;
-        sub.appendChild(hEl);
-      }
-      if (handleStr && dateLabel) {
-        const dot = document.createElement('span');
-        dot.className = 'oc-source-sub-dot';
-        dot.textContent = '·';
-        sub.appendChild(dot);
-      }
-      if (dateLabel) {
-        const dEl = document.createElement('span');
-        dEl.textContent = dateLabel;
-        sub.appendChild(dEl);
-      }
-      if (sub.childNodes.length > 0) {
-        lines.appendChild(sub);
+        const handleEl = document.createElement('span');
+        handleEl.className = 'oc-x-handle';
+        handleEl.textContent = handleStr;
+        names.appendChild(handleEl);
       }
 
-      author.appendChild(lines);
+      author.appendChild(names);
+      head.appendChild(author);
+
+      if (sourceKind === 'x') {
+        const logoWrap = document.createElement('span');
+        logoWrap.className = 'oc-x-logo';
+        logoWrap.appendChild(createXLogoSvg(18));
+        head.appendChild(logoWrap);
+      }
+
+      card.appendChild(head);
+
+      const postBody = document.createElement('p');
+      postBody.className = 'oc-x-body';
+      postBody.textContent = rawText;
+      card.appendChild(postBody);
+
+      const postKind = document.createElement('span');
+      postKind.textContent = sourceKind === 'x' ? 'Post on X' : 'Post on Bluesky';
+      footLeft.appendChild(postKind);
+
+      if (handleStr) {
+        const handleMeta = document.createElement('span');
+        handleMeta.className = 'oc-claim-foot-source';
+        handleMeta.textContent = handleStr;
+        footLeft.appendChild(handleMeta);
+      }
     } else {
-      const tile = document.createElement('div');
-      tile.className = 'oc-source-tile';
-      const isVideo =
-        hostLabel === 'youtube.com' || hostLabel === 'youtu.be' || hostLabel === 'vimeo.com';
+      const stripped = rawText.replace(/^[“"]|[”"]$/g, '').trim();
+      const quoteBody = document.createElement('p');
+      quoteBody.className = 'oc-quote-body';
+      quoteBody.textContent = stripped ? `\u201C${stripped}\u201D` : '';
+      card.appendChild(quoteBody);
+
       const isAudio =
         hostLabel.includes('spotify.com') ||
         hostLabel.includes('podcasts.apple.com') ||
         /\bpodcast\b/i.test(claim.source_title ?? '');
-      tile.appendChild(isVideo ? createPlaySvg(13) : isAudio ? createMicSvg(13) : createDocSvg(14));
-      author.appendChild(tile);
-
-      const lines = document.createElement('div');
-      lines.className = 'oc-source-lines';
-
-      const titleEl = document.createElement('span');
-      titleEl.className = 'oc-source-name';
-      titleEl.textContent = claim.source_title || hostLabel || 'Original source';
-      lines.appendChild(titleEl);
-
-      const sub = document.createElement('div');
-      sub.className = 'oc-source-sub';
-      if (hostLabel) {
-        const hEl = document.createElement('span');
-        hEl.textContent = hostLabel;
-        sub.appendChild(hEl);
-      }
-      if (hostLabel && dateLabel) {
-        const dot = document.createElement('span');
-        dot.className = 'oc-source-sub-dot';
-        dot.textContent = '·';
-        sub.appendChild(dot);
-      }
-      if (dateLabel) {
-        const dEl = document.createElement('span');
-        dEl.textContent = dateLabel;
-        sub.appendChild(dEl);
-      }
-      if (sub.childNodes.length > 0) {
-        lines.appendChild(sub);
+      if (isAudio) {
+        footLeft.appendChild(createWaveformSvg(14));
+      } else {
+        footLeft.appendChild(this.buildAvatar(subject, 'xs'));
       }
 
-      author.appendChild(lines);
+      const speaker = document.createElement('span');
+      speaker.className = 'oc-claim-foot-speaker';
+      speaker.textContent = subject.name;
+      footLeft.appendChild(speaker);
+
+      const sourceLabel = claim.source_title || hostLabel;
+      if (sourceLabel) {
+        const sourceMeta = document.createElement('span');
+        sourceMeta.className = 'oc-claim-foot-source';
+        sourceMeta.textContent = sourceLabel;
+        footLeft.appendChild(sourceMeta);
+      }
     }
 
-    head.appendChild(author);
+    tray.appendChild(card);
+    foot.appendChild(footLeft);
 
     if (safeSourceUrl) {
-      const ext = document.createElement('a');
-      ext.className = 'oc-source-ext';
-      ext.setAttribute('data-oc-focus', 'source');
-      ext.href = safeSourceUrl;
-      ext.target = '_blank';
-      ext.rel = 'noopener noreferrer';
-      ext.setAttribute('aria-label', 'Open original source');
-      ext.title = 'Open original source';
-      ext.appendChild(sourceKind === 'x' ? createXLogoSvg(13) : createArrowUpRightSvg(13));
-      head.appendChild(ext);
+      const link = document.createElement('a');
+      link.className = 'oc-claim-foot-link';
+      link.setAttribute('data-oc-focus', 'source');
+      link.href = safeSourceUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', 'Open original source');
+      link.appendChild(
+        document.createTextNode(dateLabel || (isSocial ? 'Original post' : 'Original source')),
+      );
+      link.appendChild(createArrowUpRightSvg(11));
+      foot.appendChild(link);
+    } else if (dateLabel) {
+      const dateEl = document.createElement('span');
+      dateEl.className = 'oc-claim-foot-date';
+      dateEl.textContent = dateLabel;
+      foot.appendChild(dateEl);
     }
 
-    main.appendChild(head);
+    tray.appendChild(foot);
+    return tray;
+  }
 
-    const quote = document.createElement('p');
-    quote.className = isSocial ? 'oc-source-quote' : 'oc-source-quote oc-source-quote--excerpt';
-    quote.textContent = claim.quote || claim.proposition || '';
-    main.appendChild(quote);
+  private buildVerdictSection(claim: Claim): HTMLDivElement {
+    const sec = document.createElement('div');
+    sec.className = 'oc-verdict-sec';
 
-    card.appendChild(main);
+    const meta = outcomeMeta(claim.outcome, this.surface);
 
-    const foot = document.createElement('div');
-    foot.className = 'oc-source-foot';
+    const head = document.createElement('div');
+    head.className = 'oc-verdict-head';
 
-    const footLeft = document.createElement('div');
-    footLeft.className = 'oc-source-foot-left';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'oc-verdict-title-wrap';
+    titleWrap.appendChild(createOutcomeMarkSvg(claim.outcome, 15, this.surface));
 
-    const verdictPill = document.createElement('span');
-    verdictPill.className = 'oc-verdict-pill';
-    verdictPill.setAttribute('data-tone', outcomeTone);
-    verdictPill.style.color = meta.textColor;
-    const vDot = document.createElement('span');
-    vDot.className = 'oc-dot';
-    vDot.style.backgroundColor = meta.dotColor;
-    verdictPill.appendChild(vDot);
-    verdictPill.appendChild(document.createTextNode(meta.label));
-    footLeft.appendChild(verdictPill);
+    const title = document.createElement('span');
+    title.className = 'oc-verdict-title';
+    title.textContent = meta.label;
+    titleWrap.appendChild(title);
+    head.appendChild(titleWrap);
+
+    const cta = document.createElement('a');
+    cta.className = 'oc-agent-cta';
+    cta.setAttribute('data-oc-focus', 'connect');
+    cta.href = 'https://opencred.ai/about#contribute';
+    cta.target = '_blank';
+    cta.rel = 'noopener noreferrer';
+    cta.appendChild(document.createTextNode('Check with your agent'));
+    cta.appendChild(createArrowUpRightSvg(11));
+    head.appendChild(cta);
+
+    sec.appendChild(head);
+
+    const parts = parseRationaleParts(claim.rationale);
+    if (parts.length > 0) {
+      const p = document.createElement('p');
+      p.className = 'oc-rationale';
+      for (const part of parts) {
+        if (part.kind === 'text') {
+          p.appendChild(document.createTextNode(part.text));
+        } else {
+          for (const num of part.nums) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'oc-inline-cite';
+            btn.setAttribute('aria-label', `Jump to source ${num}`);
+            btn.title = `Jump to source ${num}`;
+            btn.textContent = `[${num}]`;
+            btn.addEventListener('click', () => this.flashEvidenceCard(num));
+            p.appendChild(btn);
+          }
+        }
+      }
+      sec.appendChild(p);
+    }
+
+    return sec;
+  }
+
+  private buildAgentsTray(subject: Subject, claim: Claim): HTMLDivElement | null {
+    // Only render when the record actually reports verdicts, provenance, or disagreement.
+    if (!claim.checked && claim.judges_disagree !== true && !claim.disagreement_note) {
+      return null;
+    }
+
+    const primaryText = judgesLabel(claim) || claim.checked?.text || '';
+    if (!primaryText && !claim.disagreement_note) {
+      return null;
+    }
+
+    const families = claim.checked?.model_families ?? [];
+    const isImportedWithoutModels =
+      claim.checked?.source === 'etak_import' && families.length === 0;
+
+    const tray = document.createElement('div');
+    tray.className = 'oc-agents-tray';
+    tray.setAttribute('data-expanded', String(this.checksExpanded));
+
+    const card = document.createElement('div');
+    card.className = 'oc-agents-card';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'oc-agents-btn';
+    btn.setAttribute('data-oc-focus', 'checks-toggle');
+    btn.setAttribute('aria-expanded', String(this.checksExpanded));
+
+    const left = document.createElement('span');
+    left.className = 'oc-agents-btn-left';
+    left.appendChild(isImportedWithoutModels ? createOpencredMarkSvg(15) : createAgentClusterEl());
+
+    const primary = document.createElement('span');
+    primary.className = 'oc-agents-primary';
+    primary.textContent = primaryText;
+    left.appendChild(primary);
+    btn.appendChild(left);
+
+    const right = document.createElement('span');
+    right.className = 'oc-agents-btn-right';
+    if (families.length > 0) {
+      const modelsEl = document.createElement('span');
+      modelsEl.className = 'oc-agents-models';
+      for (const family of families) {
+        const famEl = document.createElement('span');
+        famEl.textContent = family;
+        modelsEl.appendChild(famEl);
+      }
+      right.appendChild(modelsEl);
+    }
+    right.appendChild(createChevronRightSvg(12));
+    btn.appendChild(right);
+
+    btn.addEventListener('click', () => {
+      this.checksExpanded = !this.checksExpanded;
+      this.render();
+    });
+
+    card.appendChild(btn);
+
+    if (this.checksExpanded) {
+      const body = document.createElement('div');
+      body.className = 'oc-agents-body';
+
+      let rowsAdded = 0;
+
+      if (claim.checked?.text) {
+        const row = document.createElement('div');
+        row.className = 'oc-agents-row';
+
+        const lead = document.createElement('span');
+        lead.className = 'oc-agents-row-lead';
+        lead.appendChild(createOutcomeMarkSvg(claim.outcome, 12, this.surface));
+        const txt = document.createElement('span');
+        txt.textContent = claim.checked.text;
+        lead.appendChild(txt);
+        row.appendChild(lead);
+
+        body.appendChild(row);
+        rowsAdded += 1;
+      }
+
+      if (claim.disagreement_note) {
+        const noteRow = document.createElement('div');
+        noteRow.className = 'oc-agents-row';
+
+        const lead = document.createElement('span');
+        lead.className = 'oc-agents-row-lead';
+        lead.appendChild(createOutcomeMarkSvg('unresolvable', 12, this.surface));
+        const txt = document.createElement('span');
+        txt.textContent = claim.disagreement_note;
+        lead.appendChild(txt);
+        noteRow.appendChild(lead);
+
+        body.appendChild(noteRow);
+        rowsAdded += 1;
+      }
+
+      if (rowsAdded === 0) {
+        const fallbackRow = document.createElement('div');
+        fallbackRow.className = 'oc-agents-row';
+        fallbackRow.textContent = primaryText;
+        body.appendChild(fallbackRow);
+      }
+
+      card.appendChild(body);
+    }
+
+    tray.appendChild(card);
+
+    if (this.checksExpanded) {
+      const foot = document.createElement('div');
+      foot.className = 'oc-agents-foot';
+
+      const fullLink = document.createElement('a');
+      fullLink.className = 'oc-agents-foot-link';
+      fullLink.setAttribute('data-oc-focus', 'all-claims');
+      fullLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
+      fullLink.target = '_blank';
+      fullLink.rel = 'noopener noreferrer';
+      fullLink.appendChild(document.createTextNode('Full record on opencred.ai'));
+      fullLink.appendChild(createArrowUpRightSvg(11));
+      foot.appendChild(fullLink);
+
+      const sourceNote = document.createElement('span');
+      sourceNote.className = 'oc-agents-foot-muted';
+      sourceNote.textContent =
+        claim.checked?.source === 'etak_import' ? 'Imported record' : 'Independent checks';
+      foot.appendChild(sourceNote);
+
+      tray.appendChild(foot);
+    }
+
+    return tray;
+  }
+
+  private buildSourcesSection(claim: Claim): HTMLDivElement | null {
+    // The count is the number of sources listed; the record does not claim each source was verified.
+    const evidence = (claim.evidence ?? []).filter((item) =>
+      Boolean(item?.title && isSafeHttpUrl(item.url)),
+    );
+    if (evidence.length === 0) {
+      return null;
+    }
+
+    const sec = document.createElement('div');
+    sec.className = 'oc-sources-sec';
+
+    const head = document.createElement('div');
+    head.className = 'oc-sources-head';
+
+    const title = document.createElement('span');
+    title.className = 'oc-sources-title';
+    title.textContent = 'Sources';
+
+    const count = document.createElement('span');
+    count.className = 'oc-sources-count';
+    count.textContent = `${evidence.length} ${evidence.length === 1 ? 'source' : 'sources'}`;
+
+    head.appendChild(title);
+    head.appendChild(count);
+    sec.appendChild(head);
+
+    evidence.forEach((item, idx) => {
+      const safeUrl = isSafeHttpUrl(item.url);
+      if (!safeUrl) return;
+      const num = idx + 1;
+
+      const row = document.createElement('a');
+      row.className = 'oc-source-row';
+      row.href = safeUrl;
+      row.target = '_blank';
+      row.rel = 'noopener noreferrer';
+      row.setAttribute('data-oc-evidence', String(num));
+      row.setAttribute('data-oc-focus', `evidence:${num}`);
+
+      const icon = document.createElement('span');
+      icon.className = 'oc-source-row-icon';
+      icon.appendChild(createDocSvg(13));
+      row.appendChild(icon);
+
+      const rTitle = document.createElement('span');
+      rTitle.className = 'oc-source-row-title';
+      rTitle.textContent = item.title;
+      row.appendChild(rTitle);
+
+      const hostLabel = extractHostLabel(safeUrl);
+      if (hostLabel) {
+        const hostEl = document.createElement('span');
+        hostEl.className = 'oc-source-row-host';
+        hostEl.textContent = hostLabel;
+        row.appendChild(hostEl);
+      }
+
+      const pubDate = formatDateMonthYear(item.published);
+      if (pubDate) {
+        const dateEl = document.createElement('span');
+        dateEl.className = 'oc-source-row-date';
+        dateEl.textContent = pubDate;
+        row.appendChild(dateEl);
+      }
+
+      const arrow = document.createElement('span');
+      arrow.className = 'oc-source-row-arrow';
+      arrow.appendChild(createArrowUpRightSvg(11));
+      row.appendChild(arrow);
+
+      sec.appendChild(row);
+    });
+
+    return sec;
+  }
+
+  private buildFooterMeta(subject: Subject, claim: Claim): HTMLDivElement | null {
+    const criteria = summarizeCriteria(claim.resolution_criteria);
+    const safeArchiveUrl = isSafeHttpUrl(claim.source_archive_url);
+    const sourceKind = detectSourceKind(claim.source_url);
+    const isSocial = sourceKind === 'x' || sourceKind === 'bluesky';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'oc-foot-meta oc-criteria-wrap';
+    wrap.setAttribute('data-expanded', String(this.criteriaExpanded));
+
+    const row = document.createElement('div');
+    row.className = 'oc-foot-row';
+
+    let bodyEl: HTMLDivElement | null = null;
+
+    if (criteria.full) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'oc-criteria-btn';
+      btn.setAttribute('data-oc-focus', 'criteria');
+      btn.setAttribute('aria-expanded', String(this.criteriaExpanded));
+      btn.appendChild(createChevronRightSvg(12));
+      const label = document.createElement('span');
+      label.textContent = 'Resolution criteria';
+      btn.appendChild(label);
+
+      bodyEl = document.createElement('div');
+      bodyEl.className = 'oc-criteria-body';
+      bodyEl.textContent = criteria.full;
+      bodyEl.hidden = !this.criteriaExpanded;
+
+      btn.addEventListener('click', () => {
+        this.criteriaExpanded = !this.criteriaExpanded;
+        wrap.setAttribute('data-expanded', String(this.criteriaExpanded));
+        btn.setAttribute('aria-expanded', String(this.criteriaExpanded));
+        if (bodyEl) {
+          bodyEl.hidden = !this.criteriaExpanded;
+        }
+      });
+
+      row.appendChild(btn);
+    } else {
+      const fullLink = document.createElement('a');
+      fullLink.className = 'oc-foot-link';
+      fullLink.setAttribute('data-oc-focus', 'all-claims');
+      fullLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
+      fullLink.target = '_blank';
+      fullLink.rel = 'noopener noreferrer';
+      fullLink.appendChild(document.createTextNode('Full record on opencred.ai'));
+      fullLink.appendChild(createArrowUpRightSvg(11));
+      row.appendChild(fullLink);
+    }
+
+    const prov = document.createElement('div');
+    prov.className = 'oc-foot-provenance';
 
     if (claim.quote_verified) {
       const verified = document.createElement('span');
-      verified.className = 'oc-verified-tag';
-      const checkWrap = document.createElement('span');
-      checkWrap.className = 'oc-verified-check';
-      checkWrap.appendChild(createCheckSvg(12));
-      verified.appendChild(checkWrap);
-      verified.appendChild(document.createTextNode('Quote verified'));
-      footLeft.appendChild(verified);
+      verified.textContent = 'Quote verified';
+      prov.appendChild(verified);
     }
 
-    foot.appendChild(footLeft);
-
-    // Agreement is stated only for a claim with two or more verdicts (see judgesLabel).
-    const judgesText = judgesLabel(claim);
-    if (judgesText) {
-      const judgesTag = document.createElement('span');
-      judgesTag.className = 'oc-judges-tag';
-      judgesTag.textContent = judgesText;
-      foot.appendChild(judgesTag);
+    if (safeArchiveUrl) {
+      const archiveLink = document.createElement('a');
+      archiveLink.className = 'oc-foot-link';
+      archiveLink.setAttribute('data-oc-focus', 'archive');
+      archiveLink.href = safeArchiveUrl;
+      archiveLink.target = '_blank';
+      archiveLink.rel = 'noopener noreferrer';
+      archiveLink.appendChild(
+        document.createTextNode(isSocial ? 'Archived post' : 'Archived source'),
+      );
+      archiveLink.appendChild(createArrowUpRightSvg(11));
+      prov.appendChild(archiveLink);
+    } else if (criteria.full) {
+      const fullLink = document.createElement('a');
+      fullLink.className = 'oc-foot-link';
+      fullLink.setAttribute('data-oc-focus', 'all-claims');
+      fullLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
+      fullLink.target = '_blank';
+      fullLink.rel = 'noopener noreferrer';
+      fullLink.appendChild(document.createTextNode('Full record'));
+      fullLink.appendChild(createArrowUpRightSvg(11));
+      prov.appendChild(fullLink);
     }
 
-    card.appendChild(foot);
-    return card;
+    if (prov.childNodes.length > 0) {
+      row.appendChild(prov);
+    }
+
+    wrap.appendChild(row);
+    if (bodyEl) {
+      wrap.appendChild(bodyEl);
+    }
+
+    return wrap;
   }
 
-  private buildChecksTray(subject: Subject, claim: Claim): HTMLDivElement {
-    const sec = document.createElement('div');
+  private buildReceiptNav(filteredClaims: Claim[], activeClaim: Claim): HTMLDivElement {
+    const nav = document.createElement('div');
+    nav.className = 'oc-receipt-nav';
 
-    const head = document.createElement('div');
-    head.className = 'oc-sec-head';
-    const title = document.createElement('span');
-    title.className = 'oc-sec-title';
-    // The record says who checked a claim (volunteers' agents, or an import); the heading
-    // does not assume either.
-    title.textContent = 'How this was checked';
-    head.appendChild(title);
+    const idx = Math.max(
+      0,
+      filteredClaims.findIndex((c) => c.id === activeClaim.id),
+    );
+    const nextClaim = filteredClaims[(idx + 1) % filteredClaims.length];
 
-    if (claim.checked && claim.checked.verdicts > 0) {
-      const count = document.createElement('span');
-      count.className = 'oc-sec-meta';
-      count.textContent = `${claim.checked.verdicts} ${claim.checked.verdicts === 1 ? 'verdict' : 'verdicts'}`;
-      head.appendChild(count);
-    }
-    sec.appendChild(head);
+    const pos = document.createElement('span');
+    pos.textContent = `${idx + 1} of ${filteredClaims.length} receipts`;
+    nav.appendChild(pos);
 
-    const tray = document.createElement('div');
-    tray.className = 'oc-tray';
+    if (nextClaim) {
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'oc-receipt-next';
+      nextBtn.setAttribute('data-oc-focus', 'next-receipt');
 
-    const card = document.createElement('div');
-    card.className = 'oc-tray-card';
+      const label = document.createElement('span');
+      label.className = 'oc-receipt-next-label';
+      label.textContent = `Next: ${claimSidebarLabel(nextClaim)}`;
+      nextBtn.appendChild(label);
 
-    if (claim.checked?.text) {
-      const row = document.createElement('div');
-      row.className = 'oc-tray-row';
-      const left = document.createElement('span');
-      left.textContent = claim.checked.text;
-      row.appendChild(left);
+      const arrow = document.createElement('span');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '\u2192';
+      nextBtn.appendChild(arrow);
 
-      if (claim.checked.model_families && claim.checked.model_families.length > 0) {
-        const right = document.createElement('span');
-        right.className = 'oc-tray-muted';
-        right.textContent = claim.checked.model_families.join(', ');
-        row.appendChild(right);
-      }
-      card.appendChild(row);
-    }
+      nextBtn.addEventListener('click', () => {
+        this.selectedClaimId = nextClaim.id;
+        this.criteriaExpanded = false;
+        this.checksExpanded = false;
+        this.render();
+        const item = this.findByFocusKey(`claim:${nextClaim.id}`);
+        item?.scrollIntoView({ block: 'nearest' });
+      });
 
-    if (claim.disagreement_note) {
-      const noteRow = document.createElement('div');
-      noteRow.className = 'oc-tray-row';
-      noteRow.textContent = claim.disagreement_note;
-      card.appendChild(noteRow);
+      nav.appendChild(nextBtn);
     }
 
-    const foot = document.createElement('div');
-    foot.className = 'oc-tray-foot';
-
-    const fullLink = document.createElement('a');
-    fullLink.className = 'oc-tray-link';
-    fullLink.setAttribute('data-oc-focus', 'all-claims');
-    fullLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
-    fullLink.target = '_blank';
-    fullLink.rel = 'noopener noreferrer';
-    fullLink.textContent = 'Full record on opencred.ai';
-    foot.appendChild(fullLink);
-
-    const agentLink = document.createElement('a');
-    agentLink.className = 'oc-tray-link';
-    agentLink.setAttribute('data-oc-focus', 'connect');
-    // "How to contribute" on the About page: the line to paste into an agent, and the Connect agent button.
-    agentLink.href = 'https://opencred.ai/about#contribute';
-    agentLink.target = '_blank';
-    agentLink.rel = 'noopener noreferrer';
-    agentLink.appendChild(document.createTextNode('Check with your agent'));
-    agentLink.appendChild(createArrowUpRightSvg(11));
-    foot.appendChild(agentLink);
-
-    card.appendChild(foot);
-    tray.appendChild(card);
-    sec.appendChild(tray);
-    return sec;
+    return nav;
   }
 
   private flashEvidenceCard(num: number): void {

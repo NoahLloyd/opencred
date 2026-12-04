@@ -228,6 +228,64 @@ export function createStageMarkSvg(
   return svg;
 }
 
+/**
+ * Canonical 14×14 outcome pie-ring mark matching LightScoreRing / StageMark geometry:
+ * - true: full green inner circle
+ * - mostly_true: 75% green wedge
+ * - mixed: 50% neutral wedge
+ * - mostly_false: 25% amber wedge
+ * - false: 10% amber wedge
+ * - unresolvable / unknown: dashed neutral ring with no inner wedge
+ */
+export function createOutcomeMarkSvg(
+  outcome: string,
+  size = 15,
+  surface: SurfaceTheme = 'light',
+): SVGSVGElement {
+  const isLight = surface === 'light';
+  const key = (outcome ?? '').toLowerCase();
+  const goodColor = isLight ? '#18794E' : COLORS.goodDark;
+  const badColor = isLight ? '#C87D28' : COLORS.lowDark;
+  const neutralColor = isLight ? '#737373' : '#A0A0A8';
+  const unresolvableColor = isLight ? COLORS.unresolvableLight : COLORS.unresolvableDark;
+
+  if (key === 'true') {
+    return createStageMarkSvg(100, size, surface, 'high', goodColor);
+  }
+  if (key === 'mostly_true') {
+    return createStageMarkSvg(75, size, surface, 'high', goodColor);
+  }
+  if (key === 'mixed') {
+    return createStageMarkSvg(50, size, surface, 'high', neutralColor);
+  }
+  if (key === 'mostly_false') {
+    return createStageMarkSvg(25, size, surface, 'high', badColor);
+  }
+  if (key === 'false') {
+    return createStageMarkSvg(10, size, surface, 'high', badColor);
+  }
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 14 14');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.display = 'block';
+  svg.style.flexShrink = '0';
+
+  const ring = document.createElementNS(SVG_NS, 'circle');
+  ring.setAttribute('cx', '7');
+  ring.setAttribute('cy', '7');
+  ring.setAttribute('r', '5.5');
+  ring.setAttribute('fill', 'none');
+  ring.setAttribute('stroke', unresolvableColor);
+  ring.setAttribute('stroke-width', '1.5');
+  ring.setAttribute('stroke-dasharray', '2.5 1.8');
+  svg.appendChild(ring);
+
+  return svg;
+}
+
 function normalizeSubScoreEntry(
   raw: SubScoreValue | undefined,
 ): {
