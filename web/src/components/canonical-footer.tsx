@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { EXTENSION_INSTALL_URL, SITE_PAGES } from "@/lib/links";
 import { CANONICAL_URL, REPO_URL, SITE_URL } from "@/lib/site";
 import { AgentClusterIcons, ChromeIcon } from "@/components/opencred-icons";
 
@@ -175,7 +176,7 @@ export function CanonicalFooter() {
           {/* Action pills */}
           <div className="flex flex-wrap items-center gap-2.5">
             <a
-              href={`${REPO_URL}/tree/main/extension`}
+              href={EXTENSION_INSTALL_URL}
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-[38px] items-center gap-[9px] rounded-full bg-white pl-[13px] pr-[17px] text-[13.5px] font-medium text-[#141414] transition-all hover:bg-[#F3F4F6] active:scale-[0.98] selection:bg-[#1C1C1C]/15 selection:text-[#141414]"
@@ -234,18 +235,15 @@ export function CanonicalFooter() {
             >
               GitHub
             </a>
-            <Link
-              href="/measurement"
-              className="text-white/[0.78] transition-colors hover:text-white"
-            >
-              Measurement
-            </Link>
-            <Link
-              href="/privacy"
-              className="text-white/[0.78] transition-colors hover:text-white"
-            >
-              Privacy
-            </Link>
+            {SITE_PAGES.map((page) => (
+              <Link
+                key={page.href}
+                href={page.href}
+                className="text-white/[0.78] transition-colors hover:text-white"
+              >
+                {page.label}
+              </Link>
+            ))}
             <span className="text-[12.5px] text-white/[0.52] sm:ml-1.5">
               MIT code
             </span>

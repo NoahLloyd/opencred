@@ -2,7 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { normalizeConfidence, type SubjectGroup } from "@/lib/subjects";
+import {
+  directoryScoreLabel,
+  medianScore,
+  scoredValues,
+  wallOrder,
+} from "@/lib/directory";
+import {
+  getInitials,
+  normalizeConfidence,
+  type SubjectGroup,
+} from "@/lib/subjects";
 import {
   AgentMonoIcon,
   ChevronRightSmall,
@@ -62,6 +72,7 @@ function scoreTextColor(score: number): string {
  * Fill a cols x rows grid strictly column-first (lower score left -> higher score right)
  * using only subjects from `pool`, avoiding touching vertical/horizontal duplicates whenever
  * the pool is large enough. Scales naturally to 10K+ distinct subjects with zero changes.
+ * People with an insufficient record have no score, so `wallOrder` keeps them in the neutral middle.
  */
 function fillGridFromPool(
   pool: DirectorySubject[],
@@ -69,9 +80,7 @@ function fillGridFromPool(
   rows: number
 ): DirectorySubject[] {
   if (pool.length === 0) return [];
-  const sorted = pool
-    .slice()
-    .sort((a, b) => a.score - b.score || a.n_resolved - b.n_resolved);
+  const sorted = wallOrder(pool);
   const n = sorted.length;
   const grid: (DirectorySubject | null)[][] = Array.from({ length: cols }, () =>
     Array<DirectorySubject | null>(rows).fill(null)
@@ -160,13 +169,6 @@ function buildDistributionBars(scores: number[], bins = 16): DistributionBin[] {
   }));
 }
 
-function medianScore(scores: number[]): number {
-  if (scores.length === 0) return 0;
-  const s = scores.slice().sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
-
 function MiniHistogram({ bars }: { bars: DistributionBin[] }) {
   const width = 136;
   const height = 24;
@@ -247,14 +249,14 @@ export function IndexMosaicSection({
     };
   }, []);
 
-  const poolForGroup = useMemo(() => {
-    const filtered =
+  // Everyone in the group is on the wall: a person without a picture gets an initials tile.
+  const poolForGroup = useMemo(
+    () =>
       activeGroup === "all"
         ? subjects
-        : subjects.filter((s) => s.group === activeGroup);
-    const withAvatars = filtered.filter((s) => Boolean(s.avatar));
-    return withAvatars.length > 0 ? withAvatars : filtered;
-  }, [subjects, activeGroup]);
+        : subjects.filter((s) => s.group === activeGroup),
+    [subjects, activeGroup]
+  );
 
   const cols = isMobile ? MOBILE_COLS : DESKTOP_COLS;
   const rows = isMobile ? MOBILE_ROWS : DESKTOP_ROWS;
@@ -301,8 +303,10 @@ export function IndexMosaicSection({
 
     return defs.map((def) => {
       const members = subjects.filter(def.match);
-      const scores = members.map((m) => m.score);
-      const med = Math.round(medianScore(scores));
+      // The count is everyone in the group; the median and distribution use only people with a score.
+      const scores = scoredValues(members);
+      const median = medianScore(scores);
+      const med = median === null ? null : Math.round(median);
       const avatars = members
         .filter((m) => Boolean(m.avatar))
         .slice(0, 3);
@@ -370,7 +374,7 @@ export function IndexMosaicSection({
   }
 
   const hoveredSubScores = useMemo(() => {
-    if (!hovered) return [];
+    if (!hovered || hovered.subject.insufficientRecord) return [];
     const s = hovered.subject;
     const items: { label: string; score: number }[] = [];
     if (s.factualScore !== null) {
@@ -398,8 +402,9 @@ export function IndexMosaicSection({
         <div className="mx-auto max-w-[700px] pt-2 pb-24 text-center">
           <p className="text-balance text-[21px] font-normal leading-[32px] tracking-[-0.022em] text-[#1C1C1C] sm:text-[24px] sm:leading-[36px]">
             You can be wrong in public for years and never lose your audience,
-            because nobody keeps track. When track records are open, you know
-            who to listen to, and people have a reason to get it right.
+            because nobody keeps track. When track records are open, anyone can
+            see how a statement turned out, and people have a reason to get it
+            right.
           </p>
         </div>
 
@@ -478,7 +483,7 @@ export function IndexMosaicSection({
                   <Link
                     key={tileKey}
                     href={`/${subject.slug}`}
-                    aria-label={`${subject.name}, score ${Math.round(subject.score)}`}
+                    aria-label={directoryScoreLabel(subject)}
                     onMouseEnter={(event) =>
                       handleTileEnter(tileKey, subject, event.currentTarget)
                     }
@@ -512,8 +517,11 @@ export function IndexMosaicSection({
                         }`}
                       />
                     ) : (
-                      <span className="flex h-full w-full items-center justify-center bg-[#F3F4F6] text-[11px] font-medium text-[#6B6B6B]">
-                        {subject.name.slice(0, 2).toUpperCase()}
+                      <span
+                        aria-hidden="true"
+                        className="flex h-full w-full items-center justify-center bg-[#F3F4F6] text-[11px] font-medium text-[#6B6B6B]"
+                      >
+                        {getInitials(subject.name)}
                       </span>
                     )}
                   </Link>
@@ -542,28 +550,35 @@ export function IndexMosaicSection({
                       {hovered.subject.role}
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-[5px]">
-                    <LightScoreRing
-                      score={Math.round(hovered.subject.score)}
-                      confidence={normalizeConfidence(
-                        hovered.subject.confidence
-                      )}
-                      size={14}
-                    />
-                    <span
-                      className="text-[14px] font-semibold tabular-nums"
-                      style={{
-                        color: scoreTextColor(
-                          Math.round(hovered.subject.score)
-                        ),
-                      }}
-                    >
-                      {Math.round(hovered.subject.score)}
+                  {!hovered.subject.insufficientRecord && (
+                    <span className="inline-flex shrink-0 items-center gap-[5px]">
+                      <LightScoreRing
+                        score={Math.round(hovered.subject.score)}
+                        confidence={normalizeConfidence(
+                          hovered.subject.confidence
+                        )}
+                        size={14}
+                      />
+                      <span
+                        className="text-[14px] font-semibold tabular-nums"
+                        style={{
+                          color: scoreTextColor(
+                            Math.round(hovered.subject.score)
+                          ),
+                        }}
+                      >
+                        {Math.round(hovered.subject.score)}
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-[5px] px-[12px] pt-[8px] pb-[10px]">
+                  {hovered.subject.insufficientRecord && (
+                    <div className="text-[12px] leading-[16px] text-[#6B6B6B]">
+                      Insufficient record
+                    </div>
+                  )}
                   {hoveredSubScores.map((item) => (
                     <div
                       key={item.label}
@@ -581,7 +596,8 @@ export function IndexMosaicSection({
 
                   <div className="mt-[4px] flex items-center justify-between border-t border-[#F2F2F2] pt-[6px] text-[11px] text-[#8A8A8A]">
                     <span className="tabular-nums">
-                      {hovered.subject.n_resolved} claims
+                      {hovered.subject.n_resolved}{" "}
+                      {hovered.subject.n_resolved === 1 ? "claim" : "claims"}
                     </span>
                     <span className="inline-flex items-center gap-[2px] font-medium text-[#1C1C1C]">
                       <span>Open</span>
@@ -646,15 +662,21 @@ export function IndexMosaicSection({
                         ))}
                       </span>
 
-                      <span className="inline-flex items-center gap-[5px] text-[12px]">
-                        <LightScoreRing score={card.median} size={12} />
-                        <span
-                          className="font-medium tabular-nums"
-                          style={{ color: scoreTextColor(card.median) }}
-                        >
-                          {card.median}
+                      {card.median === null ? (
+                        <span className="text-[12px] text-[#8A8A8A]">
+                          Insufficient record
                         </span>
-                      </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-[5px] text-[12px]">
+                          <LightScoreRing score={card.median} size={12} />
+                          <span
+                            className="font-medium tabular-nums"
+                            style={{ color: scoreTextColor(card.median) }}
+                          >
+                            {card.median}
+                          </span>
+                        </span>
+                      )}
                     </div>
                   </button>
                 ))}

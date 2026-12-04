@@ -31,6 +31,9 @@ const GROUP_LABELS: Record<SubjectGroup, string> = {
   orgs: "Orgs",
 };
 
+const FOCUSABLE_SELECTOR =
+  'input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
 function matchesAllTokens(haystack: string, tokens: string[]): boolean {
   for (const token of tokens) {
     if (!haystack.includes(token)) return false;
@@ -64,6 +67,7 @@ function SearchCommandModalInner({
   subjects,
 }: SearchCommandModalProps) {
   const router = useRouter();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [query, setQuery] = useState("");
@@ -109,11 +113,20 @@ function SearchCommandModalInner({
       ? 0
       : Math.min(selectedIndex, matchedSubjects.length - 1);
 
+  // Focus moves into the dialog when it opens and returns to whatever had it when the dialog closes.
   useEffect(() => {
+    const opener =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+        ? document.activeElement
+        : null;
     const frame = requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (opener?.isConnected) opener.focus();
+    };
   }, []);
 
   useEffect(() => {
@@ -121,6 +134,30 @@ function SearchCommandModalInner({
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();
+        return;
+      }
+      if (event.key === "Tab") {
+        // Keep Tab and Shift+Tab inside the dialog, wrapping at either end.
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const focusable = Array.from(
+          dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        );
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!first || !last) {
+          event.preventDefault();
+          return;
+        }
+        const active = document.activeElement;
+        const inside = active instanceof Node && dialog.contains(active);
+        if (event.shiftKey && (!inside || active === first)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (!inside || active === last)) {
+          event.preventDefault();
+          first.focus();
+        }
         return;
       }
       if (event.key === "ArrowDown") {
@@ -163,6 +200,7 @@ function SearchCommandModalInner({
 
   return (
     <div
+      ref={dialogRef}
       className="opencred-search-backdrop fixed inset-0 z-50 flex items-start justify-center bg-black/[0.12] px-4 pt-[14vh] backdrop-blur-[3px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();

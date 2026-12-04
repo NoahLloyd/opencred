@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SITE_PAGES } from "@/lib/links";
 import { PROTOCOL_DOC_URL, REPO_URL } from "@/lib/site";
 import { StageMark } from "@/components/stage-mark";
 
@@ -16,12 +17,15 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#8F95A0]">
-          <Link
-            href="/measurement"
-            className="transition-colors hover:text-[#F7F8F8]"
-          >
-            Measurement
-          </Link>
+          {SITE_PAGES.map((page) => (
+            <Link
+              key={page.href}
+              href={page.href}
+              className="transition-colors hover:text-[#F7F8F8]"
+            >
+              {page.label}
+            </Link>
+          ))}
           <a
             href={PROTOCOL_DOC_URL}
             target="_blank"
@@ -38,30 +42,26 @@ export function SiteFooter() {
           >
             GitHub
           </a>
-          <Link
-            href="/privacy"
-            className="transition-colors hover:text-[#F7F8F8]"
-          >
-            Privacy
-          </Link>
-          <Link
+          {/* These serve text and data, not pages, so nothing is fetched before the click. */}
+          <a
             href="/run.txt"
             className="font-mono text-[12px] transition-colors hover:text-[#F7F8F8]"
           >
             /run.txt
-          </Link>
+          </a>
           <Link
             href="/api/subjects"
+            prefetch={false}
             className="font-mono text-[12px] transition-colors hover:text-[#F7F8F8]"
           >
             /api/subjects
           </Link>
-          <Link
+          <a
             href="/llms.txt"
             className="font-mono text-[12px] transition-colors hover:text-[#F7F8F8]"
           >
             /llms.txt
-          </Link>
+          </a>
         </div>
       </div>
     </footer>
