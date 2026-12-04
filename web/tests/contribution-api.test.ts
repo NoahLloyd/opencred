@@ -24,7 +24,7 @@ import {
   handleWhoAmIGet,
   handleWorkGet,
 } from "../src/lib/contributions/handlers";
-import { accountFlags, maintainerKeysFromEnvironment, runSpotChecks } from "../src/lib/contributions/oversight";
+import { accountFlags, maintainerKeysFromEnvironment, runSpotChecks, trustedContributorsFromEnvironment } from "../src/lib/contributions/oversight";
 import { getLiveSlimSubjects, getLiveSubjects, IMPORTED_RATIONALE_NOT_SHOWN, NOT_YET_COUNTED_NOTE, resolveLiveSubjectParam } from "../src/lib/live-subjects";
 import { getAllSubjects, getSlimSubjects, type Subject } from "../src/lib/subjects";
 import { IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL, loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
@@ -828,6 +828,15 @@ describe("spot checks, dispute flags and abuse detection", () => {
     const limited = await submit(context, extraction("zoe", "single_submission", [PROMISE]));
     expect(limited.status).toBe(429);
     expect((await submit(context, extraction("yan", "single_submission", [PROMISE]))).status).toBe(201);
+  });
+
+  it("lets trusted contributors submit without an hourly limit, and keeps it for everyone else", async () => {
+    expect([...trustedContributorsFromEnvironment({ OPENCRED_TRUSTED_CONTRIBUTORS: " Zoe, @Yan ,," })]).toEqual(["zoe", "yan"]);
+    expect(trustedContributorsFromEnvironment({}).size).toBe(0);
+    const context: ApiContext = { ...makeContext(), rateLimitPerHour: 1, trustedContributors: trustedContributorsFromEnvironment({ OPENCRED_TRUSTED_CONTRIBUTORS: "ZOE" }) };
+    for (let i = 0; i < 3; i++) expect((await submit(context, extraction("zoe", "single_submission", [PROMISE]))).status).toBe(201);
+    expect((await submit(context, extraction("yan", "single_submission", [PROMISE]))).status).toBe(201);
+    expect((await submit(context, extraction("yan", "single_submission", [PROMISE]))).status).toBe(429);
   });
 
   it("flags accounts mechanically: failed quotes, floods and a disagreement rate far above the baseline", () => {

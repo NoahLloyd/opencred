@@ -615,12 +615,18 @@ export function ContributorProfileView({ initialProfile }: ContributorProfileVie
                 <div className="grid grid-cols-[140px_1fr_auto] items-center gap-3 px-5 py-3.5">
                   <span className="text-[#8A8A8A]">Hourly rate limit</span>
                   <span className="text-[#1C1C1C] tabular-nums">
-                    {session.hourly_submissions} / {session.rate_limit_per_hour} submissions
+                    {session.rate_limit_per_hour === null
+                      ? `${session.hourly_submissions} submissions, no hourly limit (trusted)`
+                      : `${session.hourly_submissions} / ${session.rate_limit_per_hour} submissions`}
                   </span>
-                  <RateLimitMeter
-                    used={session.hourly_submissions}
-                    limit={session.rate_limit_per_hour}
-                  />
+                  {session.rate_limit_per_hour === null ? (
+                    <span />
+                  ) : (
+                    <RateLimitMeter
+                      used={session.hourly_submissions}
+                      limit={session.rate_limit_per_hour}
+                    />
+                  )}
                 </div>
               </div>
             </div>

@@ -22,7 +22,7 @@ import { ContributionVerifier, sha256Text, type ArchiveStore, type PageArchiver,
 import { accountKeyOf, bearerToken, resolveContributor, type ContributorIdentity } from "./auth";
 import type { GitHubSignIn } from "./github-sign-in";
 import { checkContribution, StateVerifierRecords, workedOnClaim } from "./checks";
-import { DEFAULT_RATE_LIMIT_PER_HOUR, loadDisputes, maintainerOf, maintainerView, openSpotCheckTasks, submissionsInLastHour } from "./oversight";
+import { hourlyLimitFor, loadDisputes, maintainerOf, maintainerView, openSpotCheckTasks, submissionsInLastHour } from "./oversight";
 import type { SeedRecords } from "./seed";
 import { CANONICAL_URL } from "../site";
 import { cleanSubjectParam, isReservedSlug, resolveSubjectParam } from "../subjects";
@@ -75,6 +75,8 @@ export interface ApiContext {
   maintainerKeys?: ReadonlyMap<string, string>;
   /** Most contributions one account may submit in a rolling hour. Defaults to DEFAULT_RATE_LIMIT_PER_HOUR. */
   rateLimitPerHour?: number;
+  /** GitHub logins, in lower case, whose accounts have no hourly limit (see trustedContributorsFromEnvironment). */
+  trustedContributors?: ReadonlySet<string>;
   /** The GitHub App contributors sign in through, or null when it is not configured. */
   github: GitHubSignIn | null;
   clock: VerifierClock;
@@ -479,10 +481,10 @@ export async function submitContribution(context: ApiContext, request: Request, 
   // The loaded state is shared between requests; this request adds the records it writes to its own copy.
   const state = forkState(await loadState(context.store, await context.seed()));
   // Abuse detection is mechanical and separate from the checks: a plain rate limit per account.
-  const rateLimit = context.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR;
+  const rateLimit = hourlyLimitFor({ role: contributor.role, login: contributor.contributor }, context);
   const overRateLimit: ApiResult = { status: 429, body: { error: "This account has submitted " + rateLimit + " contributions in the last hour, the most allowed. Try again later." } };
   const account = accountKeyOf(contributor.contributor, contributor.identity);
-  if (contributor.role !== "auditor" && submissionsInLastHour(state, account, now) >= rateLimit) return overRateLimit;
+  if (rateLimit !== null && submissionsInLastHour(state, account, now) >= rateLimit) return overRateLimit;
   const missing = missingReferences(validation.data, state);
   if (missing.length > 0) return { status: 422, body: { error: "Contribution refers to records that do not exist", errors: missing } };
   const address = personAddressErrors(validation.data, state);
@@ -507,7 +509,7 @@ export async function submitContribution(context: ApiContext, request: Request, 
   }
   // The count above read state from before this request's checks, so requests arriving together all
   // pass it. The reservation is atomic: only as many as the limit allows are stored in any hour.
-  if (contributor.role !== "auditor" && !(await reserveHourlySubmission(context.store, account, rateLimit, now, verification.contribution.id))) {
+  if (rateLimit !== null && !(await reserveHourlySubmission(context.store, account, rateLimit, now, verification.contribution.id))) {
     return overRateLimit;
   }
 
