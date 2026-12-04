@@ -117,5 +117,6 @@ The site starts from records imported from Etak Labs' reliability dataset. Impor
 
 - **How many more judges** to assign on an opposite-side split (three are requested today).
 - **Whether and how reputation is weighted** in the publication rule, based on a contributor's spot-check record. No weighting exists today.
+- **How new people are onboarded and how person metadata and social links are verified, edited, or reverted** (including multiple handles per platform and randomly assigned independent review to revert mismatched or squatted records).
 
 Questions waiting on Alex and Noah, with their options and current defaults, are listed in [open-questions.md](open-questions.md). Settled questions are logged in [decisions.md](decisions.md).
