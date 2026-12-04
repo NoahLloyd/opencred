@@ -70,6 +70,14 @@ function CopyGlyph({ copied }: { copied: boolean }) {
   );
 }
 
+const PRIMARY_FOOTER_HREFS = new Set(["/about", "/measurement", "/corrections"]);
+const PRIMARY_SITE_PAGES = SITE_PAGES.filter((page) =>
+  PRIMARY_FOOTER_HREFS.has(page.href)
+);
+const LEGAL_SITE_PAGES = SITE_PAGES.filter(
+  (page) => !PRIMARY_FOOTER_HREFS.has(page.href)
+);
+
 const FOOTER_HORIZON_BG = "#151C25";
 
 export function CanonicalFooter() {
@@ -225,39 +233,48 @@ export function CanonicalFooter() {
             </button>
           </div>
 
-          {/* Quiet utility links and open licenses */}
+          {/* Quiet 2-tier utility links and open licenses (V7C) */}
           <div className="flex flex-col items-start gap-2 lg:items-end">
             <nav
               aria-label="Footer"
-              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] leading-[18px] lg:justify-end"
+              className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[13px] leading-[18px] lg:justify-end"
             >
-              <a
-                href={REPO_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="text-white/[0.78] transition-colors hover:text-white"
-              >
-                GitHub
-              </a>
               <Link
                 href="/contributors"
-                className="text-white/[0.78] transition-colors hover:text-white"
+                className="text-white/[0.82] transition-colors hover:text-white"
               >
                 Contributors
               </Link>
-              {SITE_PAGES.map((page) => (
+              {PRIMARY_SITE_PAGES.map((page) => (
                 <Link
                   key={page.href}
                   href={page.href}
-                  className="text-white/[0.78] transition-colors hover:text-white"
+                  className="text-white/[0.82] transition-colors hover:text-white"
                 >
                   {page.label}
                 </Link>
               ))}
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-white/[0.82] transition-colors hover:text-white"
+              >
+                GitHub
+              </a>
             </nav>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[16px] text-white/[0.48] lg:justify-end">
-              <span>MIT code</span>
-              <span>CC BY 4.0 data</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[16px] lg:justify-end">
+              {LEGAL_SITE_PAGES.map((page) => (
+                <Link
+                  key={page.href}
+                  href={page.href}
+                  className="text-white/[0.62] transition-colors hover:text-white"
+                >
+                  {page.label}
+                </Link>
+              ))}
+              <span className="text-white/[0.44]">MIT code</span>
+              <span className="text-white/[0.44]">CC BY 4.0 data</span>
             </div>
           </div>
         </div>
