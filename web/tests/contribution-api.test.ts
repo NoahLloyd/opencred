@@ -1028,7 +1028,7 @@ describe("Etak Labs' imported work", () => {
     expect(imported.publication).toMatchObject({
       status: "published",
       grade: "true",
-      label: { verdicts: 1, contributors: 1, model_families: [], verdicts_without_known_family: 1, text: "1 verdict from 1 contributor, model family not recognised" },
+      label: { verdicts: 1, contributors: 1, model_families: [], verdicts_without_known_family: 1, text: "1 verdict from 1 contributor, model not recorded" },
     });
     expect(imported.provenance).toMatchObject({
       steps: { extraction: [IMPORTED_CONTRIBUTOR], criteria: [IMPORTED_CONTRIBUTOR], research: [], verdict: [IMPORTED_CONTRIBUTOR] },
@@ -1057,7 +1057,7 @@ describe("Etak Labs' imported work", () => {
     expect(verdict.body.contribution.check_results.status).toBe("passed");
     const joined = (await (await handleClaimEvidenceGet(context, "c_judged")).json()) as any;
     expect(joined.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
-    expect(joined.publication.label.text).toBe("2 verdicts from 2 contributors, 1 model family (openai)");
+    expect(joined.publication.label.text).toBe("2 verdicts from 2 contributors, 1 model family (openai), model name as declared by the contributor");
     expect(joined.provenance.steps).toEqual({ extraction: [IMPORTED_CONTRIBUTOR], criteria: [IMPORTED_CONTRIBUTOR], research: ["frank"], verdict: [IMPORTED_CONTRIBUTOR, "henry"] });
 
     // Only stored contributions are drawn for spot checks: the imported records never are.
@@ -1082,7 +1082,7 @@ describe("Etak Labs' imported work", () => {
         model_families: ["openai"],
         one_contributor_did_every_step: false,
         source: "contributions",
-        text: "2 verdicts from 2 contributors, 1 model family (openai), including 1 verdict imported from Etak Labs' pipeline",
+        text: "2 verdicts from 2 contributors, 1 model family (openai), model name as declared by the contributor, including 1 verdict imported from Etak Labs' pipeline",
       },
     });
     expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
@@ -1167,7 +1167,7 @@ describe("Etak Labs' imported work", () => {
       expect(verdict.body.contribution.check_results.status).toBe("passed");
     };
     const subjectNow = async () => (await resolveLiveSubjectParam(before.slug, sources))!.subject;
-    const label = "2 verdicts from 2 contributors, 1 model family (anthropic), including 1 verdict imported from Etak Labs' pipeline";
+    const label = "2 verdicts from 2 contributors, 1 model family (anthropic), model name as declared by the contributor, including 1 verdict imported from Etak Labs' pipeline";
 
     // A verdict one grade below Etak's: the panel publishes the grade nearer mixed, and the score follows.
     await judge(lowered!.id, "mostly_true");
@@ -1228,7 +1228,7 @@ describe("Etak Labs' imported work", () => {
     expect(subject.claims[0]!.rationale).not.toMatch(/\bE\d+\b/);
     expect(subject.claims[0]!.disagreement_note).toContain("insufficient");
     expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
-    expect(subject.claims[0]!.checked).toMatchObject({ verdicts: 2, text: "2 verdicts from 2 contributors, 1 model family (anthropic), including 1 verdict imported from Etak Labs' pipeline" });
+    expect(subject.claims[0]!.checked).toMatchObject({ verdicts: 2, text: "2 verdicts from 2 contributors, 1 model family (anthropic), model name as declared by the contributor, including 1 verdict imported from Etak Labs' pipeline" });
   });
 });
 

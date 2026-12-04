@@ -151,6 +151,8 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
       claim_type: claim.claim_type,
       grade: decision.grade,
       verdicts: label.verdicts,
+      // Several verdicts from one contributor count once towards how well checked the claim is.
+      contributors: label.contributors,
       model_families: label.model_families,
       spot_checks_passed: passedSpotChecks.get(claimId) ?? 0,
     };

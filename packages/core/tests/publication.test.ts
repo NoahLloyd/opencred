@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  MODEL_NOT_RECORDED,
   type Claim,
   decidePublication,
   publicationLabel,
@@ -413,6 +414,15 @@ describe("decidePublication: first verdict, label, and optional gates", () => {
     expect(d.label.text).toBe("1 verdict from 1 contributor, model family not recognised, model name as declared by the contributor");
     expect(d.label.verdicts_without_known_family).toBe(1);
     expect(d.label.counted_model_families).toBe(0);
+  });
+
+  it("says the model was not recorded for a verdict whose source names none", () => {
+    const imported = { contributor: "etak-labs", model: MODEL_NOT_RECORDED };
+    expect(modelFamilyOf(MODEL_NOT_RECORDED)).toBeNull();
+    expect(publicationLabel([imported]).text).toBe("1 verdict from 1 contributor, model not recorded");
+    expect(publicationLabel([imported, { contributor: "a", model: "claude-opus-4-6" }]).text).toBe(
+      "2 verdicts from 2 contributors, 1 model family (anthropic), model name as declared by the contributor",
+    );
   });
 
   it("records every verdict, and counts how well checked a claim is by contributors", () => {

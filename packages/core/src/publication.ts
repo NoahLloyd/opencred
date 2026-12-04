@@ -68,6 +68,12 @@ export const MODEL_FAMILY_PROVIDERS: Readonly<Record<string, string>> = {
   microsoft: "microsoft",
 };
 
+/**
+ * The model on a verdict whose source did not record one: Etak Labs' imported verdicts. It matches no
+ * model family, and the label says the model was not recorded instead of calling the name declared.
+ */
+export const MODEL_NOT_RECORDED = "not recorded";
+
 /** The family (training lab) of a model id, or null when it is not recognised. */
 export function modelFamilyOf(model: string): string | null {
   const id = model.trim().toLowerCase();
@@ -241,7 +247,8 @@ function plural(n: number, word: string): string {
  * checked a claim is (counted_verdicts and counted_model_families; see claimCheckCount in
  * score-ranges.ts) is the number of distinct contributors who judged: several verdicts from one
  * contributor count once, and model families count at most one per contributor. The text says that
- * model names are as declared.
+ * model names are as declared, or that the model was not recorded when no verdict names one
+ * (MODEL_NOT_RECORDED).
  */
 export function publicationLabel(judgements: readonly Pick<PublicationJudgement, "contributor" | "model">[]): PublicationLabel {
   const families = [...new Set(judgements.map((j) => modelFamilyOf(j.model)).filter((family): family is string => family !== null))].sort(compareStrings);
@@ -252,8 +259,13 @@ export function publicationLabel(judgements: readonly Pick<PublicationJudgement,
       ? "model family not recognised"
       : families.length + (families.length === 1 ? " model family" : " model families") + " (" + families.join(", ") + ")";
   const countedText = judgements.length > contributors ? " (counted as " + contributors + ")" : "";
-  const declaredText =
-    (judgements.length === 1 ? "model name" : "model names") + " as declared by the " + (contributors === 1 ? "contributor" : "contributors");
+  // Verdicts whose model was recorded: the names are their contributors' own declarations.
+  const declared = judgements.filter((j) => j.model.trim().toLowerCase() !== MODEL_NOT_RECORDED);
+  const declarers = new Set(declared.map((j) => j.contributor)).size;
+  const modelText =
+    declared.length === 0
+      ? "model not recorded"
+      : familyText + ", " + (declared.length === 1 ? "model name" : "model names") + " as declared by the " + (declarers === 1 ? "contributor" : "contributors");
   return {
     verdicts: judgements.length,
     contributors,
@@ -264,7 +276,7 @@ export function publicationLabel(judgements: readonly Pick<PublicationJudgement,
     text:
       judgements.length === 0
         ? "no verdicts yet"
-        : plural(judgements.length, "verdict") + " from " + plural(contributors, "contributor") + countedText + ", " + familyText + ", " + declaredText,
+        : plural(judgements.length, "verdict") + " from " + plural(contributors, "contributor") + countedText + ", " + modelText,
   };
 }
 

@@ -839,3 +839,45 @@ D
 - **Why:** Contributors asking at the same moment were all handed the same first 20 items.
 - **Limits:** Two contributors can still draw the same item by chance; nothing is reserved except judging assignments.
 - **Date:** 2026-12-04
+
+## Publish the median verdict
+- **What:** With three or more committed verdicts the published grade is the median; for an even count, the middle grade nearer mixed, or mixed when the two middle grades sit on opposite sides. One or two committed verdicts publish as before. Unresolvable is published when a strict majority of the panel abstains. The status is not yet due only when every verdict says so. Committed verdicts on both sides always flag an opposite-side split.
+- **Why:** Under the earlier rule one verdict could move or take down a grade that many others supported. The median moves only when the rest of the panel is evenly divided.
+- **Limits:** One account declaring several models still casts one vote per model. The judge and family gates count verdicts and declared families, not contributors.
+- **Date:** 2026-12-04
+
+## Count contributors, not verdicts, in labels and score ranges
+- **What:** The publication label and the score-range check count each contributor once and at most one model family per contributor. The label says model names are as declared by the contributors, and "model not recorded" for a verdict whose source names no model (Etak Labs' imported verdicts).
+- **Why:** Several verdicts from one account are not independent checks, and model names are not verified.
+- **Limits:** Single-account claims still count towards the midpoint.
+- **Date:** 2026-12-04
+
+## Quotes match on word boundaries and need three words
+- **What:** A quote verifies only where it starts and ends at whole words and numbers, and a quote of fewer than three words never verifies (checker qc-2.0.0; scripts written without spaces are exempt from the word count). The input schema enforces the minimum.
+- **Why:** One or two words, or a fragment of a longer word or number, can be found on almost any page and say nothing about what the page states.
+- **Limits:** 150 imported claim quotes and 68 imported evidence quotes are under three words and were not migrated. A hyphen counts as a boundary, so "binding agreement" matches inside "non-binding agreement".
+- **Date:** 2026-12-04
+
+## Archive only the main post from X
+- **What:** For an X status URL the archived text is the post at that URL, taken from the page's own title and description metadata, and from its first heading when that metadata is truncated. The record says the text is the main post only and whether it is truncated. Other X pages are refused.
+- **Why:** The page also shows replies and other posts, which are not the cited person's statement.
+- **Limits:** Long posts are cut at about 280 to 300 characters in the metadata; when the heading does not confirm the full text, the stored text is truncated and marked so. Mirrors are not handled, and existing whole-page X archives are not migrated.
+- **Date:** 2026-12-04
+
+## Sign-in walls and robot checks are failed archive attempts
+- **What:** An HTTP 200 answer is refused, with nothing stored, when it has fewer than three words of text, when it redirected to a sign-in path the cited URL lacks, or when it is an HTML page under 2,000 characters carrying one of 20 fixed robot-check or sign-in phrases.
+- **Why:** Such a page is not the document, and once stored it would become the permanent text that quotes are checked against.
+- **Limits:** The phrase list is fixed and English only; longer or differently worded walls pass. Refused documents stay pending and are retried on every run. Wall pages stored earlier are not migrated.
+- **Date:** 2026-12-04
+
+## Limits on contribution size and checking cost
+- **What:** Contribution inputs carry maximum list lengths and text lengths (for example 20 sources, 400 claims, 20 evidence items, quotes of at most 1,000 characters) and a 1,000,000-character cap on the whole contribution. Each URL is fetched once, four at a time, and the quote checks of one contribution share a fixed budget.
+- **Why:** One contribution could otherwise trigger unbounded fetches and checking time.
+- **Limits:** Stored-record schemas have no such limits. The request body is not yet capped before parsing. A quote can go unverified when the budget runs out on a hostile page.
+- **Date:** 2026-12-04
+
+## An empty full extraction does not complete a document alone
+- **What:** A document is complete when an extraction is marked complete, when one full extraction produced a claim, or when two different contributors each submitted a full extraction with no claims.
+- **Why:** One contributor returning nothing could otherwise close a document that has checkable claims.
+- **Limits:** A stored completion flag set under the earlier rule is not recomputed. Two accounts run by one person can still close a document.
+- **Date:** 2026-12-04

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
-import type { Claim, Criteria, Document, Person, Verdict } from "@opencred/core";
+import { MODEL_NOT_RECORDED, type Claim, type Criteria, type Document, type Person, type Verdict } from "@opencred/core";
 
 /**
  * Records the API starts from before any contribution: the converted Etak Labs records in data/etak/.
@@ -30,7 +30,7 @@ export const IMPORTED_CONTRIBUTOR = "etak-labs";
  * matches no model family (modelFamilyOf returns null), so an imported verdict counts as one verdict
  * with no known family.
  */
-export const IMPORTED_VERDICT_MODEL = "not recorded";
+export const IMPORTED_VERDICT_MODEL = MODEL_NOT_RECORDED;
 
 const gunzipAsync = promisify(gunzip);
 
