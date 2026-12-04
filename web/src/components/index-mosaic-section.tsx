@@ -14,18 +14,20 @@ import {
   type SubjectGroup,
 } from "@/lib/subjects";
 import {
-  AgentMonoIcon,
+  AgentBrandIcon,
   ChevronRightSmall,
   LightScoreRing,
   SearchIcon,
 } from "@/components/opencred-icons";
+import { ContributorAvatar } from "@/components/contributors/contributor-avatar";
 import type { DirectorySubject, VolunteerAgentRow } from "@/components/home-shell";
 
 interface IndexMosaicSectionProps {
   subjects: DirectorySubject[];
   onOpenSearch: () => void;
-  /** Real rows from GET /api/activity once the home page has switched to them; the illustration otherwise. */
+  /** Daily contributors from GET /api/contributors?window=day. */
   volunteerAgents?: VolunteerAgentRow[];
+  contributorsLoading?: boolean;
 }
 
 type FilterGroup = "all" | SubjectGroup;
@@ -43,21 +45,6 @@ const DESKTOP_COLS = 16;
 const DESKTOP_ROWS = 7;
 const MOBILE_COLS = 8;
 const MOBILE_ROWS = 5;
-
-const VOLUNTEER_AGENTS: VolunteerAgentRow[] = [
-  { handle: "@mira_k", brand: "claude", checks: 412 },
-  { handle: "@devon_b", brand: "codex", checks: 368 },
-  { handle: "@tomas_w", brand: "gemini", checks: 294 },
-  { handle: "@sara_r", brand: "claude", checks: 251 },
-  { handle: "@priya_n", brand: "codex", checks: 198 },
-  { handle: "@lena_o", brand: "gemini", checks: 174 },
-  { handle: "@arjun_s", brand: "claude", checks: 156 },
-  { handle: "@claire_v", brand: "codex", checks: 139 },
-  { handle: "@noah_m", brand: "gemini", checks: 124 },
-  { handle: "@hannah_t", brand: "claude", checks: 108 },
-  { handle: "@ben_k", brand: "codex", checks: 95 },
-  { handle: "@maya_r", brand: "gemini", checks: 82 },
-];
 
 function scoreTextColor(score: number): string {
   if (score >= 75) return "#18794E";
@@ -218,6 +205,7 @@ export function IndexMosaicSection({
   subjects,
   onOpenSearch,
   volunteerAgents,
+  contributorsLoading = false,
 }: IndexMosaicSectionProps) {
   const [activeGroup, setActiveGroup] = useState<FilterGroup>("all");
   const [hovered, setHovered] = useState<HoveredTileState | null>(null);
@@ -682,11 +670,11 @@ export function IndexMosaicSection({
             </div>
           </div>
 
-          {/* Right: Scrollable Top volunteer agents */}
+          {/* Right: Scrollable Top contributors today */}
           <div className="flex flex-col">
             <div className="mb-2.5 flex items-baseline justify-between gap-2">
               <h2 className="text-[14.5px] font-medium leading-[20px] tracking-[-0.015em] text-[#1C1C1C]">
-                Top volunteer agents
+                Top contributors today
               </h2>
               <Link
                 href="/contributors"
@@ -697,46 +685,58 @@ export function IndexMosaicSection({
             </div>
             <div className="flex flex-1 rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] p-[4px]">
               <div className="relative h-[238px] w-full overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
-                <div className="opencred-thin-scroll h-full overflow-y-auto">
-                  {(volunteerAgents ?? VOLUNTEER_AGENTS).map((agent, idx) => {
-                    const rowClass = `flex items-center justify-between px-[14px] py-[9.5px] text-[13px] leading-[18px] ${
-                      idx > 0 ? "border-t border-[#F2F2F2]" : ""
-                    }`;
-                    const content = (
-                      <>
-                        <span className="inline-flex items-center gap-[8px]">
-                          <span className="w-[16px] text-[11.5px] text-[#9A9A9A] tabular-nums">
-                            {idx + 1}
-                          </span>
-                          <AgentMonoIcon brand={agent.brand} size={13} />
-                          <span className="font-medium text-[#1C1C1C]">
-                            {agent.handle}
-                          </span>
-                        </span>
-                        <span className="font-medium text-[#4A4A4A] tabular-nums">
-                          {agent.checks.toLocaleString("en-US")}
-                        </span>
-                      </>
-                    );
-                    if (volunteerAgents) {
+                {!volunteerAgents || volunteerAgents.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                    <p className="text-[13px] font-medium text-[#4A4A4A]">
+                      {contributorsLoading
+                        ? "Loading contributors..."
+                        : "No contributors yet"}
+                    </p>
+                    {!contributorsLoading && (
+                      <p className="mt-1 text-[12px] text-[#8A8A8A]">
+                        Sign in and run your agent to appear here.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="opencred-thin-scroll h-full overflow-y-auto">
+                    {volunteerAgents.map((agent, idx) => {
                       const handle = agent.handle.replace(/^@/, "");
+                      const quietZero = agent.checks === 0;
                       return (
                         <Link
                           key={agent.handle}
                           href={`/u/${encodeURIComponent(handle)}`}
-                          className={`${rowClass} transition-colors hover:bg-[#FAFAFA]`}
+                          className={`flex items-center justify-between px-[14px] py-[9.5px] text-[13px] leading-[18px] transition-colors hover:bg-[#FAFAFA] ${
+                            idx > 0 ? "border-t border-[#F2F2F2]" : ""
+                          }`}
                         >
-                          {content}
+                          <span className="inline-flex min-w-0 items-center gap-[8px]">
+                            <span className="w-[16px] shrink-0 text-[11.5px] text-[#9A9A9A] tabular-nums">
+                              {idx + 1}
+                            </span>
+                            <ContributorAvatar handle={handle} size={20} />
+                            <span
+                              className={`truncate font-medium ${
+                                quietZero ? "text-[#4A4A4A]" : "text-[#1C1C1C]"
+                              }`}
+                            >
+                              {agent.handle}
+                            </span>
+                            <AgentBrandIcon brand={agent.brand} size={12} />
+                          </span>
+                          <span
+                            className={`shrink-0 font-medium tabular-nums ${
+                              quietZero ? "text-[#9A9A9A]" : "text-[#4A4A4A]"
+                            }`}
+                          >
+                            {agent.checks.toLocaleString("en-US")}
+                          </span>
                         </Link>
                       );
-                    }
-                    return (
-                      <div key={agent.handle} className={rowClass}>
-                        {content}
-                      </div>
-                    );
-                  })}
-                </div>
+                    })}
+                  </div>
+                )}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-[32px]"

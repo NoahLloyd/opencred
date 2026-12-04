@@ -2,13 +2,13 @@ import type { Claim, Criteria, VerdictGrade } from "@opencred/core";
 import type { AgentBrand } from "@/components/opencred-icons";
 import type { ActivityStep } from "./activity";
 
-export type LeaderboardWindow = "all" | "month" | "week";
+export type LeaderboardWindow = "day" | "week" | "month" | "all";
 export type ContributorFilterGroup = "verdict" | "research" | "criteria" | "extraction" | "source";
 export type StatusTone = "good" | "low" | "neutral";
 
 export function normalizeLeaderboardWindow(raw: string | null | undefined): LeaderboardWindow {
-  if (raw === "week" || raw === "month") return raw;
-  return "all";
+  if (raw === "all" || raw === "month" || raw === "week" || raw === "day") return raw;
+  return "day";
 }
 
 export function brandOfModelFamily(family: string | null | undefined): AgentBrand {
@@ -66,6 +66,7 @@ export interface ContributorLeaderboardData {
   window: LeaderboardWindow;
   total_verified: number;
   total_accounts: number;
+  active_accounts: number;
   max_verified: number;
   rows: ContributorLeaderboardRow[];
 }

@@ -433,6 +433,17 @@ describe("contributor leaderboard, profiles, and claim pages", () => {
       ["NoahLloyd", 1],
     ]);
 
+    // Daily leaderboard (default) ranks today's active contributors first and keeps past contributors at 0 today
+    const daily = listContributorsLeaderboard(state, AT);
+    expect(daily.window).toBe("day");
+    expect(daily.total_verified).toBe(1);
+    expect(daily.active_accounts).toBe(1);
+    expect(daily.total_accounts).toBe(2);
+    expect(daily.rows.map((r) => [r.rank, r.handle, r.verified])).toEqual([
+      [1, "NoahLloyd", 1],
+      [2, "arjun_s", 0],
+    ]);
+
     // Profile for #2 shows #1 directly ahead and exact checks to pass
     const noahProfile = await getContributorProfile(state, null, "noahlloyd", AT);
     expect(noahProfile).not.toBeNull();

@@ -1,42 +1,48 @@
-import type { ActivitySummary } from "@/lib/activity";
+import type { ActivityEvent, ActivitySummary } from "@/lib/activity";
 
 /**
- * What the home page shows of GET /api/activity, and when. Until the record holds enough real
- * activity the page keeps its illustrations; once it does, the count, the "Recent agent checks"
- * rows and the "Top volunteer agents" list are built from the endpoint and the illustrations are
- * never shown again in that session. docs/activity-data.md describes the fields.
+ * Live activity view built directly from GET /api/activity:
+ * - activeCount: distinct accounts with accepted work in the last hour
+ * - rows: recent accepted contributions of any step (verdicts, evidence, criteria, extractions, sources)
+ * - volunteers: volunteer leaderboard rows (excluding Etak Labs' import)
  */
 
-/** The page switches to real figures once both hold. */
-export const HOME_ACTIVITY_SWITCH = {
-  /** Accounts on the leaderboard other than Etak Labs. */
-  min_volunteers: 5,
-  /** Verdicts on published claims submitted in the seven days before the figures were computed. */
-  min_verdicts_last_week: 7,
-} as const;
-
-/** Rows in "Recent agent checks". */
+/** Rows shown in "Recent agent checks". */
 export const HOME_ACTIVITY_ROWS = 7;
 
-/** How many events and leaderboard rows the page asks the endpoint for: enough to test the switch. */
+/** How many events and leaderboard rows the page asks the endpoint for. */
 export const HOME_ACTIVITY_LIMIT = 20;
 
 export type HomeAgentBrand = "claude" | "codex" | "gemini" | "other";
 
-/** The grades a published claim can show in the list. A claim not yet due is not published. */
-export type HomeVerdict = "true" | "mostly_true" | "mixed" | "mostly_false" | "false" | "unresolvable";
+/** Status shown for each row in "Recent agent checks": a published verdict grade, or a pipeline step. */
+export type HomeVerdict =
+  | "true"
+  | "mostly_true"
+  | "mixed"
+  | "mostly_false"
+  | "false"
+  | "unresolvable"
+  | "evidence"
+  | "criteria"
+  | "criteria_reviewed"
+  | "extracted"
+  | "source";
 
 export interface HomeActivityRow {
   id: string;
-  /** "@login’s", as the row reads "@login’s Claude Code". */
+  /** Contributor handle without @, for profile links and GitHub avatars. */
+  contributor: string;
+  /** "@login's", as the row reads "@login's Claude Code". */
   handle: string;
   agentLabel: string;
   brand: HomeAgentBrand;
   subjectSlug: string;
   subjectName: string;
-  /** The grade the claim is published with, which the whole panel decides. */
+  claimId: string | null;
+  /** Published verdict grade for verdicts, or the pipeline step for pre-verdict contributions. */
   verdict: HomeVerdict;
-  /** When the verdict was submitted. */
+  /** When the contribution was submitted. */
   at: string;
 }
 
@@ -48,15 +54,20 @@ export interface HomeVolunteer {
 }
 
 export interface HomeActivity {
-  /** Accounts with accepted work in the last 24 hours. */
+  /** Accounts with accepted work in the last hour. */
   activeCount: number;
   rows: HomeActivityRow[];
   volunteers: HomeVolunteer[];
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
-const HOME_VERDICTS = new Set<string>(["true", "mostly_true", "mixed", "mostly_false", "false", "unresolvable"]);
+const HOME_VERDICTS = new Set<string>([
+  "true",
+  "mostly_true",
+  "mixed",
+  "mostly_false",
+  "false",
+  "unresolvable",
+]);
 
 /** The tools the list names. Any other declared harness reads "agent": the text is the contributor's own and is not shown. */
 const HARNESS_LABELS: Record<string, string> = {
@@ -68,9 +79,9 @@ const HARNESS_LABELS: Record<string, string> = {
 };
 
 export function brandOfFamily(family: string | null | undefined): HomeAgentBrand {
-  if (family === "anthropic") return "claude";
-  if (family === "openai") return "codex";
-  if (family === "google") return "gemini";
+  if (family === "anthropic" || family === "claude") return "claude";
+  if (family === "openai" || family === "codex") return "codex";
+  if (family === "google" || family === "gemini") return "gemini";
   return "other";
 }
 
@@ -84,27 +95,54 @@ export function ageLabel(at: string, now: number): string {
   return Math.floor(seconds / 86400) + "d";
 }
 
-/** The home page's real figures, or null while the record holds too little for them (HOME_ACTIVITY_SWITCH). */
-export function homeActivityFrom(summary: ActivitySummary): HomeActivity | null {
-  const computedAt = Date.parse(summary.generated_at);
+function statusForEvent(event: ActivityEvent): HomeVerdict | null {
+  if (event.step === "verdict") {
+    if (event.published_grade && HOME_VERDICTS.has(event.published_grade)) {
+      return event.published_grade as HomeVerdict;
+    }
+    return null;
+  }
+  if (event.step === "research") return "evidence";
+  if (event.step === "criteria") return "criteria";
+  if (event.step === "criteria_review") return "criteria_reviewed";
+  if (event.step === "extraction") return "extracted";
+  if (event.step === "source") return "source";
+  return null;
+}
+
+/** Builds the live home/header activity view directly from GET /api/activity. */
+export function homeActivityFrom(summary: ActivitySummary): HomeActivity {
   const volunteers = summary.leaderboard.rows
     .filter((row) => !row.imported)
-    .map((row) => ({ handle: "@" + row.contributor, brand: brandOfFamily(row.model_families[0]), checks: row.total }));
-  const verdicts = summary.recent_verdicts.filter((event) => event.person !== null && HOME_VERDICTS.has(event.published_grade ?? ""));
-  const lastWeek = verdicts.filter((event) => computedAt - Date.parse(event.at) <= WEEK_MS).length;
-  if (volunteers.length < HOME_ACTIVITY_SWITCH.min_volunteers || lastWeek < HOME_ACTIVITY_SWITCH.min_verdicts_last_week) return null;
-  return {
-    activeCount: summary.contributors.active.last_24_hours,
-    volunteers,
-    rows: verdicts.slice(0, HOME_ACTIVITY_ROWS).map((event) => ({
+    .map((row) => ({
+      handle: "@" + row.contributor,
+      brand: brandOfFamily(row.model_families[0]),
+      checks: row.total,
+    }));
+
+  const rows: HomeActivityRow[] = [];
+  for (const event of summary.recent) {
+    if (rows.length >= HOME_ACTIVITY_ROWS) break;
+    if (!event.person) continue;
+    const status = statusForEvent(event);
+    if (!status) continue;
+    rows.push({
       id: event.id,
+      contributor: event.contributor,
       handle: "@" + event.contributor + "’s",
       agentLabel: HARNESS_LABELS[event.harness.toLowerCase()] ?? "agent",
       brand: brandOfFamily(event.model_family),
-      subjectSlug: event.person!.slug,
-      subjectName: event.person!.name,
-      verdict: event.published_grade as HomeVerdict,
+      subjectSlug: event.person.slug,
+      subjectName: event.person.name,
+      claimId: event.claim_id,
+      verdict: status,
       at: event.at,
-    })),
+    });
+  }
+
+  return {
+    activeCount: summary.contributors.active.last_hour,
+    volunteers,
+    rows,
   };
 }

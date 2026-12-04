@@ -4,21 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GitHubIcon } from "@/components/opencred-icons";
+import { ContributorAvatar } from "@/components/contributors/contributor-avatar";
 import { useWebSession } from "@/components/use-web-session";
 
-export function handleInitials(handle: string): string {
-  const clean = handle.replace(/^@/, "").trim();
-  if (!clean) return "?";
-  const parts = clean.split(/[-_.\s]+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
-  }
-  const caps = clean.match(/[A-Z]/g);
-  if (caps && caps.length >= 2) {
-    return `${caps[0]}${caps[1]}`;
-  }
-  return clean.slice(0, 2).toUpperCase();
-}
+export { handleInitials } from "@/components/contributors/contributor-avatar";
 
 export function HeaderAccountControl() {
   const { signedIn, session, logout } = useWebSession();
@@ -70,9 +59,7 @@ export function HeaderAccountControl() {
         aria-haspopup="menu"
         className="inline-flex h-[30px] shrink-0 cursor-pointer items-center gap-[7px] rounded-full border border-[#EDEDED] bg-white pl-[4px] pr-[9px] text-[12.5px] font-medium leading-[16px] text-[#1C1C1C] transition-colors hover:border-[#D6D6D6] hover:bg-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
       >
-        <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#1C1C1C] text-[9.5px] font-semibold tracking-[-0.01em] text-white">
-          {handleInitials(session.login)}
-        </span>
+        <ContributorAvatar handle={session.login} size={22} tone="dark" />
         <span className="max-w-[120px] truncate">@{session.login}</span>
         <svg
           width="11"

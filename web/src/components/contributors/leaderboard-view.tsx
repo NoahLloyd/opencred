@@ -6,7 +6,7 @@ import type { ContributorLeaderboardData, LeaderboardWindow } from "@/lib/contri
 import { formatRelativeAge } from "@/lib/contributor-types";
 import { AgentBrandIcon, AgentObsidianClusterIcons } from "@/components/opencred-icons";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
-import { handleInitials } from "@/components/header-account-control";
+import { ContributorAvatar } from "@/components/contributors/contributor-avatar";
 import { useWebSession } from "@/components/use-web-session";
 
 interface LeaderboardViewProps {
@@ -14,9 +14,10 @@ interface LeaderboardViewProps {
 }
 
 const WINDOWS: { id: LeaderboardWindow; label: string }[] = [
-  { id: "all", label: "All time" },
-  { id: "month", label: "Month" },
+  { id: "day", label: "Today" },
   { id: "week", label: "Week" },
+  { id: "month", label: "Month" },
+  { id: "all", label: "All time" },
 ];
 
 const SEGMENT_COUNT = 10;
@@ -35,6 +36,29 @@ function VerifiedBar({ count, max }: { count: number; max: number }) {
       ))}
     </span>
   );
+}
+
+function subtitleForWindow(data: ContributorLeaderboardData, windowKey: LeaderboardWindow): string {
+  const checks = `${data.total_verified.toLocaleString("en-US")} verified ${
+    data.total_verified === 1 ? "check" : "checks"
+  }`;
+  if (windowKey === "day") {
+    if (data.active_accounts > 0) {
+      return `${checks} today across ${data.active_accounts.toLocaleString("en-US")} ${
+        data.active_accounts === 1 ? "account" : "accounts"
+      }`;
+    }
+    return `${checks} today`;
+  }
+  const suffix =
+    windowKey === "week"
+      ? "this week"
+      : windowKey === "month"
+        ? "this month"
+        : `across ${data.total_accounts.toLocaleString("en-US")} ${
+            data.total_accounts === 1 ? "account" : "accounts"
+          }`;
+  return `${checks} ${suffix}`;
 }
 
 export function LeaderboardView({ initialData }: LeaderboardViewProps) {
@@ -77,13 +101,10 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
         <div>
           <h1 className="text-[18px] font-semibold leading-[24px] tracking-[-0.02em] text-[#1C1C1C]">
-            Contributors
+            {windowKey === "day" ? "Top contributors today" : "Contributors"}
           </h1>
           <p className="mt-0.5 text-[12.5px] leading-[18px] text-[#737373] tabular-nums">
-            {data.total_verified.toLocaleString("en-US")} verified{" "}
-            {data.total_verified === 1 ? "check" : "checks"} across{" "}
-            {data.total_accounts.toLocaleString("en-US")}{" "}
-            {data.total_accounts === 1 ? "account" : "accounts"}
+            {subtitleForWindow(data, windowKey)}
           </p>
         </div>
 
@@ -138,8 +159,8 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
           <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] p-[6px]">
             <div className="rounded-[13px] border border-[#EFEFEF] bg-white px-6 py-12 text-center">
               <p className="text-[14px] font-medium text-[#1C1C1C]">
-                {windowKey === "all"
-                  ? "No volunteer contributions recorded yet"
+                {windowKey === "all" || windowKey === "day"
+                  ? "No contributor checks recorded yet"
                   : `No verified checks in the last ${windowKey === "week" ? "7 days" : "30 days"}`}
               </p>
               <p className="mt-1.5 text-[12.5px] text-[#737373]">
@@ -179,7 +200,7 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
               <div className="grid grid-cols-[40px_minmax(170px,1.35fr)_minmax(185px,1.35fr)_70px_86px_64px_82px] items-center gap-2 border-b border-[#EFEFEF] px-2.5 pb-2.5 text-[11.5px] font-medium text-[#8A8A8A]">
                 <span>#</span>
                 <span>Contributor</span>
-                <span>Verified</span>
+                <span>{windowKey === "day" ? "Today" : "Verified"}</span>
                 <span className="text-right">Verdicts</span>
                 <span className="pl-3">Models</span>
                 <span className="text-right">People</span>
@@ -191,8 +212,12 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
                 {data.rows.map((row, idx) => {
                   const isYou = signedInLower !== null && row.handle.toLowerCase() === signedInLower;
                   const ahead = idx > 0 ? data.rows[idx - 1] : null;
-                  const neededToPass = ahead ? Math.max(1, ahead.verified - row.verified + 1) : null;
-                  const isTopThree = row.rank <= 3;
+                  const neededToPass =
+                    ahead && ahead.verified > 0
+                      ? Math.max(1, ahead.verified - row.verified + 1)
+                      : null;
+                  const isTopThree = row.rank <= 3 && row.verified > 0;
+                  const quietZero = windowKey === "day" && row.verified === 0;
 
                   return (
                     <Link
@@ -213,16 +238,16 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
                       </span>
 
                       <span className="flex min-w-0 items-center gap-2.5">
+                        <ContributorAvatar
+                          handle={row.handle}
+                          size={26}
+                          tone={isYou ? "dark" : "light"}
+                        />
                         <span
-                          className={`inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
-                            isYou
-                              ? "bg-[#1C1C1C] text-white"
-                              : "bg-[#F3F3F3] text-[#6B6B6B]"
+                          className={`truncate font-medium ${
+                            quietZero && !isYou ? "text-[#4A4A4A]" : "text-[#1C1C1C]"
                           }`}
                         >
-                          {handleInitials(row.handle)}
-                        </span>
-                        <span className="truncate font-medium text-[#1C1C1C]">
                           @{row.handle}
                         </span>
                         {isYou && (
@@ -233,7 +258,11 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
                       </span>
 
                       <span className="flex items-center gap-2.5">
-                        <span className="w-[30px] font-medium text-[#1C1C1C] tabular-nums">
+                        <span
+                          className={`w-[30px] font-medium tabular-nums ${
+                            quietZero ? "text-[#9A9A9A]" : "text-[#1C1C1C]"
+                          }`}
+                        >
                           {row.verified.toLocaleString("en-US")}
                         </span>
                         <VerifiedBar count={row.verified} max={data.max_verified} />
@@ -244,7 +273,11 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
                         )}
                       </span>
 
-                      <span className="text-right text-[#4A4A4A] tabular-nums">
+                      <span
+                        className={`text-right tabular-nums ${
+                          quietZero ? "text-[#9A9A9A]" : "text-[#4A4A4A]"
+                        }`}
+                      >
                         {row.verdicts.toLocaleString("en-US")}
                       </span>
 
@@ -258,7 +291,11 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
                         )}
                       </span>
 
-                      <span className="text-right text-[#4A4A4A] tabular-nums">
+                      <span
+                        className={`text-right tabular-nums ${
+                          quietZero ? "text-[#9A9A9A]" : "text-[#4A4A4A]"
+                        }`}
+                      >
                         {row.people_count.toLocaleString("en-US")}
                       </span>
 
@@ -273,24 +310,19 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
           </div>
         )}
 
-        {/* Footer line */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEFEF] pt-3.5 text-[12px] text-[#8A8A8A]">
-          <span>
-            Ranked by accepted contributions that passed automated verification.
-          </span>
-          <div className="flex items-center gap-4 tabular-nums">
-            {data.rows.length > 0 && (
-              <span>
-                1 to {data.rows.length} of {data.total_accounts}
-              </span>
-            )}
-            <a
-              href={`/api/contributors?window=${windowKey}`}
-              className="font-mono text-[11.5px] text-[#737373] transition-colors hover:text-[#1C1C1C]"
-            >
-              JSON
-            </a>
-          </div>
+        {/* Quiet pagination + JSON */}
+        <div className="mt-5 flex items-center justify-end gap-4 border-t border-[#EFEFEF] pt-3.5 text-[12px] text-[#8A8A8A] tabular-nums">
+          {data.rows.length > 0 && (
+            <span>
+              1 to {data.rows.length} of {data.total_accounts}
+            </span>
+          )}
+          <a
+            href={`/api/contributors?window=${windowKey}`}
+            className="font-mono text-[11.5px] text-[#737373] transition-colors hover:text-[#1C1C1C]"
+          >
+            JSON
+          </a>
         </div>
       </div>
 

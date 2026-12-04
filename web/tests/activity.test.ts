@@ -186,7 +186,7 @@ describe("activity summary with an empty store", () => {
   it("counts Etak Labs' imported work alone", async () => {
     expect(await summary()).toEqual({
       generated_at: AT.toISOString(),
-      contributors: { active: { last_24_hours: 0, last_7_days: 0, last_30_days: 0 }, all_time: { total: 1, imported: 1, contributed: 0 } },
+      contributors: { active: { last_hour: 0, last_24_hours: 0, last_7_days: 0, last_30_days: 0 }, all_time: { total: 1, imported: 1, contributed: 0 } },
       totals: {
         // The not_yet_due verdict is not on a panel and the claim without criteria has none.
         published_claims: { total: 2, imported: 2, contributed: 0 },
@@ -240,11 +240,13 @@ describe("activity summary with contributions", () => {
     await saveTwoAccounts();
     const result = await summary();
     expect(result.contributors).toEqual({
-      active: { last_24_hours: 0, last_7_days: 1, last_30_days: 2 },
+      active: { last_hour: 0, last_24_hours: 0, last_7_days: 1, last_30_days: 2 },
       all_time: { total: 3, imported: 1, contributed: 2 },
     });
     // An hour after Alice's last verdict she is the one account active in the last 24 hours, and Bob's research is under 7 days old.
-    expect((await summary(SEED, new Date(AT.getTime() - 2 * DAY + HOUR))).contributors.active).toEqual({ last_24_hours: 1, last_7_days: 2, last_30_days: 2 });
+    expect((await summary(SEED, new Date(AT.getTime() - 2 * DAY + HOUR))).contributors.active).toEqual({ last_hour: 0, last_24_hours: 1, last_7_days: 2, last_30_days: 2 });
+    // Thirty minutes after Alice's last verdict she is also active in the last hour.
+    expect((await summary(SEED, new Date(AT.getTime() - 2 * DAY + 30 * 60 * 1000))).contributors.active).toEqual({ last_hour: 1, last_24_hours: 1, last_7_days: 2, last_30_days: 2 });
 
     expect(result.totals).toEqual({
       published_claims: { total: 3, imported: 2, contributed: 1 },
@@ -332,7 +334,7 @@ describe("activity summary with contributions", () => {
     const hidden = await summary();
     expect(JSON.stringify([hidden.leaderboard, hidden.recent, hidden.recent_verdicts])).not.toContain("carol");
     expect(hidden.leaderboard.contributors).toBe(2);
-    expect(hidden.contributors).toEqual({ active: { last_24_hours: 2, last_7_days: 2, last_30_days: 2 }, all_time: { total: 3, imported: 1, contributed: 2 } });
+    expect(hidden.contributors).toEqual({ active: { last_hour: 1, last_24_hours: 2, last_7_days: 2, last_30_days: 2 }, all_time: { total: 3, imported: 1, contributed: 2 } });
 
     // Alice's verdict publishes the claim, and every judge on its panel is then named.
     await save(stored("ct_04", "alice", ago(10 * 60 * 1000), verdict("c_notdue", "cr_notdue", "true")));

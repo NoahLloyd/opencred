@@ -226,36 +226,39 @@ export function CanonicalFooter() {
           </div>
 
           {/* Quiet utility links and open licenses */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] leading-[18px]">
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="text-white/[0.78] transition-colors hover:text-white"
+          <div className="flex flex-col items-start gap-2 lg:items-end">
+            <nav
+              aria-label="Footer"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] leading-[18px] lg:justify-end"
             >
-              GitHub
-            </a>
-            <Link
-              href="/contributors"
-              className="text-white/[0.78] transition-colors hover:text-white"
-            >
-              Contributors
-            </Link>
-            {SITE_PAGES.map((page) => (
-              <Link
-                key={page.href}
-                href={page.href}
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
                 className="text-white/[0.78] transition-colors hover:text-white"
               >
-                {page.label}
+                GitHub
+              </a>
+              <Link
+                href="/contributors"
+                className="text-white/[0.78] transition-colors hover:text-white"
+              >
+                Contributors
               </Link>
-            ))}
-            <span className="text-[12.5px] text-white/[0.52] sm:ml-1.5">
-              MIT code
-            </span>
-            <span className="text-[12.5px] text-white/[0.52]">
-              CC BY 4.0 data
-            </span>
+              {SITE_PAGES.map((page) => (
+                <Link
+                  key={page.href}
+                  href={page.href}
+                  className="text-white/[0.78] transition-colors hover:text-white"
+                >
+                  {page.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[16px] text-white/[0.48] lg:justify-end">
+              <span>MIT code</span>
+              <span>CC BY 4.0 data</span>
+            </div>
           </div>
         </div>
       </div>
