@@ -19,12 +19,14 @@ import {
   type Person,
 } from "@opencred/core";
 import { ContributionVerifier, sha256Text, type ArchiveStore, type PageArchiver, type QuoteCheckTarget, type VerifierClock } from "@opencred/verifier";
-import { bearerToken, resolveContributor, type ContributorIdentity } from "./auth";
+import { accountKeyOf, bearerToken, resolveContributor, type ContributorIdentity } from "./auth";
 import type { GitHubSignIn } from "./github-sign-in";
 import { checkContribution, StateVerifierRecords, workedOnClaim } from "./checks";
 import { DEFAULT_RATE_LIMIT_PER_HOUR, loadDisputes, maintainerOf, maintainerView, openSpotCheckTasks, submissionsInLastHour } from "./oversight";
 import type { SeedRecords } from "./seed";
+import { cleanSubjectParam, isReservedSlug, resolveSubjectParam } from "../subjects";
 import {
+  accountOf,
   awaitingReviewers,
   claimIdFor,
   currentCriteria,
@@ -216,13 +218,44 @@ function missingReferences(contribution: Contribution, state: ApiState): string[
   return missing;
 }
 
+/**
+ * Why a source contribution's new person cannot have the slug it asks for; empty when it can. The
+ * slug is the person's address on the site, so it must not be one of the site's own routes
+ * (isReservedSlug) and must not already lead to someone: an existing person's slug, one of their
+ * public handles, which the site answers as aliases of their page, or one of their recorded aliases.
+ */
+function personAddressErrors(contribution: Contribution, state: ApiState): string[] {
+  if (contribution.kind !== "source" || !contribution.payload.person || state.persons.has(contribution.payload.person_id)) return [];
+  const slug = contribution.payload.person.slug;
+  const wanted = cleanSubjectParam(slug);
+  if (isReservedSlug(slug)) return ["payload.person.slug " + JSON.stringify(slug) + " is an address of the site itself and cannot be a person's; choose another slug"];
+  const taken = (personId: string, what: string) => ["payload.person.slug " + JSON.stringify(slug) + " is already " + what + " of person " + personId + "; add sources to that person, or choose another slug"];
+  for (const person of state.persons.values()) {
+    if (cleanSubjectParam(person.slug) === wanted) return taken(person.id, "the slug");
+    const links = person.public_links ?? {};
+    const handles = [links.x_handle, links.linkedin_slug, links.bluesky_handle, ...(person.aliases ?? [])];
+    if (handles.some((handle) => typeof handle === "string" && cleanSubjectParam(handle) === wanted)) return taken(person.id, "a handle or alias");
+  }
+  // The static import the site's pages are built from answers its own slugs and handles first.
+  const shown = resolveSubjectParam(slug);
+  return shown ? taken(shown.subject.id, "an address") : [];
+}
+
 /** Every readable record under a prefix; one that does not parse is skipped and reported, not fatal (readJsonRecords). */
 function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
   return readJsonRecords<T>(store, prefix);
 }
 
-function assignmentsOf(context: ApiContext, contributor: string): Promise<JudgingAssignment[]> {
-  return readAll<JudgingAssignment>(context.store, "assignments/" + contributor + "/");
+/**
+ * An account's judging assignments. They are stored under the account's stable key, so they follow
+ * the account through a change of login and a renamed account cannot draw again. Assignments stored
+ * before that are under the login they were issued to: those are read too, and kept only when their
+ * recorded identity is this account's, so a login someone else held earlier brings nothing with it.
+ */
+async function assignmentsOf(context: ApiContext, contributor: string, account: string): Promise<JudgingAssignment[]> {
+  const prefixes = [...new Set(["assignments/" + account + "/", "assignments/" + contributor + "/"])];
+  const found = (await Promise.all(prefixes.map((prefix) => readAll<JudgingAssignment>(context.store, prefix)))).flat();
+  return found.filter((assignment) => accountKeyOf(assignment.contributor, assignment.identity) === account);
 }
 
 function assertValid<T>(result: { valid: true; data: T } | { valid: false; errors: { path: string; message: string }[] }, what: string): T {
@@ -446,20 +479,24 @@ export async function submitContribution(context: ApiContext, request: Request, 
   // Abuse detection is mechanical and separate from the checks: a plain rate limit per account.
   const rateLimit = context.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR;
   const overRateLimit: ApiResult = { status: 429, body: { error: "This account has submitted " + rateLimit + " contributions in the last hour, the most allowed. Try again later." } };
-  if (contributor.role !== "auditor" && submissionsInLastHour(state, contributor.contributor, now) >= rateLimit) return overRateLimit;
+  const account = accountKeyOf(contributor.contributor, contributor.identity);
+  if (contributor.role !== "auditor" && submissionsInLastHour(state, account, now) >= rateLimit) return overRateLimit;
   const missing = missingReferences(validation.data, state);
   if (missing.length > 0) return { status: 422, body: { error: "Contribution refers to records that do not exist", errors: missing } };
+  const address = personAddressErrors(validation.data, state);
+  if (address.length > 0) return { status: 422, body: { error: "The new person's slug is not available", errors: address } };
 
-  const assignments = validation.data.kind === "verdict" ? await assignmentsOf(context, contributor.contributor) : [];
+  const assignments = validation.data.kind === "verdict" ? await assignmentsOf(context, contributor.contributor, account) : [];
   const verifier = new ContributionVerifier({
     archiver: context.archiver,
     store: context.archiveStore,
-    records: new StateVerifierRecords(state),
+    records: new StateVerifierRecords(state, { account, contributor: contributor.contributor }),
     clock: context.clock,
   });
   const verification = await checkContribution(candidate, {
     verifier,
     state,
+    account,
     assignedClaimIds: new Set(assignments.map((a) => a.claim_id)),
   });
   context.waitUntil(Promise.all(verification.archives.map((page) => page.snapshot)));
@@ -468,7 +505,7 @@ export async function submitContribution(context: ApiContext, request: Request, 
   }
   // The count above read state from before this request's checks, so requests arriving together all
   // pass it. The reservation is atomic: only as many as the limit allows are stored in any hour.
-  if (contributor.role !== "auditor" && !(await reserveHourlySubmission(context.store, contributor.contributor, rateLimit, now, verification.contribution.id))) {
+  if (contributor.role !== "auditor" && !(await reserveHourlySubmission(context.store, account, rateLimit, now, verification.contribution.id))) {
     return overRateLimit;
   }
 
@@ -478,7 +515,7 @@ export async function submitContribution(context: ApiContext, request: Request, 
     quote_targets: verification.quote_targets,
   };
   const verdict = stored.contribution;
-  if (verdict.kind === "verdict" && entersRecord(stored) && !(await reserveVerdictSlot(context.store, verdict, now))) {
+  if (verdict.kind === "verdict" && entersRecord(stored) && !(await reserveVerdictSlot(context.store, verdict, account, now))) {
     return {
       status: 409,
       body: {
@@ -498,17 +535,19 @@ export async function submitContribution(context: ApiContext, request: Request, 
 const STALE_VERDICT_SLOT_MS = 60_000;
 
 /**
- * Reserves the one verdict a contributor's model may give on a claim under its criteria. The check in
+ * Reserves the one verdict an account's model may give on a claim under its criteria. The slot is
+ * keyed by the account's stable key, so a renamed login meets the slot its earlier name took. The check in
  * apiRuleErrors reads state loaded before the write, so two requests arriving together both pass it;
  * creating this record is atomic, so only one of them is stored. A slot whose contribution was never
  * stored (the write after it failed) is released once it is a minute old.
  */
 async function reserveVerdictSlot(
   store: RecordStore,
-  verdict: { id: string; contributor: string; model: string; payload: { claim_id: string; criteria_id: string } },
+  verdict: { id: string; model: string; payload: { claim_id: string; criteria_id: string } },
+  account: string,
   now: Date,
 ): Promise<boolean> {
-  const key = "verdict-slots/" + sha256Text([verdict.payload.claim_id, verdict.payload.criteria_id, judgeKey(verdict.contributor, verdict.model)].join("\n")) + ".json";
+  const key = "verdict-slots/" + sha256Text([verdict.payload.claim_id, verdict.payload.criteria_id, judgeKey(account, verdict.model)].join("\n")) + ".json";
   const body = json({ contribution_id: verdict.id, reserved_at: now.toISOString() });
   try {
     await store.create(key, body);
@@ -634,28 +673,38 @@ interface JudgeableClaim {
   claim_id: string;
   criteria_id: string;
   verdicts: number;
+  /** Distinct accounts behind those verdicts: what the queue orders by. */
+  contributors: number;
   model_families: string[];
   published: boolean;
 }
 
+/** Model families as they count towards how well checked a claim is: at most one per account (publicationLabel's counted_model_families). */
+function countedFamilies(claim: JudgeableClaim): number {
+  return Math.min(claim.model_families.length, claim.contributors);
+}
+
 /**
  * Least checked first: disputed claims (an internal flag, never part of a response), then fewest
- * verdicts, then fewest model families. Claims nobody has judged therefore come before claims that
- * hold only Etak Labs' imported verdict. Claims that compare equal are equally needed.
+ * distinct accounts on the panel, then fewest counted model families. The number of verdicts is not
+ * read: one account may give several, under model names it declares itself, and that must neither
+ * count as further checks nor move a claim down the queue. Claims nobody has judged therefore come
+ * before claims that hold only Etak Labs' imported verdict. Claims that compare equal are equally needed.
  */
 function leastCheckedFirst(disputed: ReadonlySet<string>): (a: JudgeableClaim, b: JudgeableClaim) => number {
-  return (a, b) => Number(disputed.has(b.claim_id)) - Number(disputed.has(a.claim_id)) || a.verdicts - b.verdicts || a.model_families.length - b.model_families.length;
+  return (a, b) => Number(disputed.has(b.claim_id)) - Number(disputed.has(a.claim_id)) || a.contributors - b.contributors || countedFamilies(a) - countedFamilies(b);
 }
 
 /**
  * Claims that can take a verdict: accepted criteria, due, and verified evidence in the pool. A
  * published claim stays on the list, since it publishes on its first verdict and gains judges after.
- * Least checked first (leastCheckedFirst), then by claim id. With a contributor, the claims that
- * contributor has already judged under the current criteria are left out.
+ * Least checked first (leastCheckedFirst), then by claim id. With an account (its stable key), the
+ * claims that account has already judged under the current criteria are left out, whatever login it
+ * judged them under.
  */
-function judgeable(state: ApiState, at: string, contributor: string | null, disputed: ReadonlySet<string> = new Set()): JudgeableClaim[] {
+function judgeable(state: ApiState, at: string, account: string | null, disputed: ReadonlySet<string> = new Set()): JudgeableClaim[] {
   const today = at.slice(0, 10);
-  const own = contributor ? state.contributions.filter(entersRecord).map((s) => s.contribution).filter((c) => c.contributor === contributor) : [];
+  const own = account ? state.contributions.filter((s) => entersRecord(s) && accountOf(s) === account).map((s) => s.contribution) : [];
   const result: JudgeableClaim[] = [];
   for (const claim of state.claims.values()) {
     const current = currentCriteria(state, claim.id, at);
@@ -669,6 +718,7 @@ function judgeable(state: ApiState, at: string, contributor: string | null, disp
       claim_id: claim.id,
       criteria_id: current.criteria.id,
       verdicts: label.verdicts,
+      contributors: label.contributors,
       model_families: label.model_families,
       published: isPublished(state, claim.id, at),
     });
@@ -679,19 +729,23 @@ function judgeable(state: ApiState, at: string, contributor: string | null, disp
 
 /**
  * A contributor's judging assignment: their open one if they have one, otherwise a claim drawn at
- * random from the least checked claims they may judge (fewest verdicts, then fewest model
- * families). Assigned judges never pick claims, so they cannot target a verdict.
+ * random from the least checked claims they may judge (fewest accounts on the panel, then fewest
+ * counted model families). Assigned judges never pick claims, so they cannot target a verdict. The
+ * assignment belongs to the account, not the login: it is stored and looked up under the account's
+ * stable key, so changing login neither loses an open assignment nor draws a new one.
  */
 async function assignmentFor(context: ApiContext, state: ApiState, contributor: string, identity: ContributorIdentity, at: string, disputed: ReadonlySet<string>) {
-  const open = judgeable(state, at, contributor, disputed);
+  const account = accountKeyOf(contributor, identity);
+  const open = judgeable(state, at, account, disputed);
   const openKeys = new Set(open.map((o) => o.claim_id + " " + o.criteria_id));
-  const existing = (await assignmentsOf(context, contributor))
+  const existing = (await assignmentsOf(context, contributor, account))
     .filter((a) => openKeys.has(a.claim_id + " " + a.criteria_id))
     .sort((a, b) => compareStrings(b.assigned_at, a.assigned_at))[0];
   if (existing) return existing;
   if (open.length === 0) return null;
   const first = open[0]!;
-  const least = open.filter((o) => disputed.has(o.claim_id) === disputed.has(first.claim_id) && o.verdicts === first.verdicts && o.model_families.length === first.model_families.length);
+  const priority = leastCheckedFirst(disputed);
+  const least = open.filter((o) => priority(o, first) === 0);
   const pick = least[context.randomIndex(least.length)]!;
   const assignment: JudgingAssignment = {
     id: "as_" + at.replace(/[-:.]/g, "") + "_" + context.randomHex(4),
@@ -701,7 +755,7 @@ async function assignmentFor(context: ApiContext, state: ApiState, contributor: 
     assigned_at: at,
     identity,
   };
-  await context.store.create("assignments/" + contributor + "/" + assignment.id + ".json", json(assignment));
+  await context.store.create("assignments/" + account + "/" + assignment.id + ".json", json(assignment));
   return assignment;
 }
 
@@ -710,8 +764,9 @@ async function assignmentFor(context: ApiContext, state: ApiState, contributor: 
  * on every request, so contributors asking at the same moment are not handed the same items. Free
  * choice for steps that add material (sources, extractions, criteria, reviews, research). Judging is
  * by random assignment from the least checked claims, issued when the request carries a
- * contributor's key; a contributor may also judge a claim they extracted, wrote criteria for or
- * researched, which the response lists as own_claims.
+ * contributor's key; a contributor may also judge a claim their own accepted extraction produced, or
+ * one whose evidence pool holds a verified item from their own accepted research (workedOnClaim),
+ * which the response lists as own_claims.
  *
  * Etak Labs' imported work counts like any contributor's: an imported document is already extracted,
  * imported criteria are accepted, and an imported verdict is the first verdict on its claim. Such a
@@ -805,15 +860,16 @@ export async function listOpenWork(context: ApiContext, request: Request, option
   const disputed = new Set((await loadDisputes(context.store)).keys());
   const assignment = judge ? await assignmentFor(context, state, judge.contributor, judge.identity, at, disputed) : null;
   const needsVerdicts = judgeable(state, at, null, disputed);
-  const ownContributions = judge ? state.contributions.map((s) => s.contribution).filter((c) => c.contributor === judge.contributor) : [];
-  const ownClaims = judge ? judgeable(state, at, judge.contributor).filter((o) => workedOnClaim(state, ownContributions, o.claim_id)) : [];
+  const judgeAccount = judge ? accountKeyOf(judge.contributor, judge.identity) : null;
+  const ownContributions = judgeAccount ? state.contributions.filter((stored) => accountOf(stored) === judgeAccount) : [];
+  const ownClaims = judgeAccount ? judgeable(state, at, judgeAccount).filter((o) => workedOnClaim(state, ownContributions, o.claim_id, at)) : [];
   return {
     status: 200,
     body: {
       generated_at: at,
       method_version: context.methodVersion,
       ordering:
-        "Each list is most needed first, and a claim nobody has judged comes before one that already holds a verdict. Items of equal priority are in a random order on every request, so take from the top.",
+        "Each list is most needed first, and a claim nobody has judged comes before one that already holds a verdict. Claims needing verdicts are ordered by how many different accounts have judged them, not by how many verdicts they hold. Items of equal priority are in a random order on every request, so take from the top.",
       people_with_coverage_gaps: section(people, (a, b) => a.documents - b.documents),
       documents_needing_extraction: section(
         extraction,
@@ -839,7 +895,10 @@ export async function listOpenWork(context: ApiContext, request: Request, option
         assignment,
         own_claims: ownClaims,
         how: judge
-          ? "Judge the assigned claim, or one of own_claims (claims you extracted, wrote criteria for or researched): read GET /api/claims/{claim_id}/evidence, then submit a verdict contribution. A claim publishes on its first verdict and stays open to more."
+          ? "Judge the assigned claim, or one of own_claims (claims your own accepted extraction produced, and claims whose evidence pool holds a verified item from your own accepted research): " +
+            "read GET /api/claims/{claim_id}/evidence, then submit a verdict contribution. Writing criteria for a claim does not open it to your verdict. " +
+            "A verdict is accepted only once the claim's pool holds verified evidence and its criteria's judge_at date has been reached. " +
+            "A claim publishes on its first verdict and stays open to more; a claim added by contributors counts towards the person's scores once two different accounts have judged it."
           : "Judging is by random assignment from the least checked claims: call GET /api/work with your key as Authorization: Bearer <key> to receive one.",
       },
     },

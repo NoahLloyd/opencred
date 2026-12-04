@@ -23,7 +23,7 @@ import {
   type Verdict,
 } from "@opencred/core";
 import type { QuoteCheckTarget } from "@opencred/verifier";
-import type { ContributorIdentity } from "./auth";
+import { accountKeyOf, type ContributorIdentity } from "./auth";
 import { RecordCache, type CachedPrefix } from "./record-cache";
 import { isPlainObject, readJsonRecords, recordWithId, type RecordShape } from "./records";
 import { IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL, type SeedRecords } from "./seed";
@@ -86,7 +86,7 @@ export interface ApiState {
   claims: Map<string, Claim>;
   /** Criteria records with their reviews, seed and contributed. */
   criteria: Map<string, Criteria>;
-  /** Who wrote each criteria record: the contributor, or Etak Labs (IMPORTED_CONTRIBUTOR) for imported records. */
+  /** Who wrote each criteria record, as an account key (accountOf): the contributor's, or Etak Labs' (IMPORTED_ACCOUNT) for imported records. */
   criteriaAuthors: Map<string, string>;
   evidence: Map<string, EvidenceItem>;
   /** Every stored contribution, oldest first. */
@@ -97,6 +97,32 @@ export interface ApiState {
   workByClaim: Map<string, StoredContribution[]>;
   /** The imported work that counts as Etak Labs' contribution. */
   imported: ImportedWork;
+}
+
+/**
+ * The account a stored contribution came from, as a stable key (accountKeyOf): the same for all of
+ * one GitHub account's work, whatever its login was at the time. Two contributions are one
+ * contributor's when these keys are equal; the `contributor` name is only what is shown.
+ */
+export function accountOf(stored: Pick<StoredContribution, "identity"> & { contribution: Pick<Contribution, "contributor"> }): string {
+  return accountKeyOf(stored.contribution.contributor, stored.identity);
+}
+
+/** The account key the imported work counts under: Etak Labs' auditor account. */
+export const IMPORTED_ACCOUNT = accountKeyOf(IMPORTED_CONTRIBUTOR, null);
+
+/**
+ * Every stored contribution, oldest first, with its contributor given as the latest name its account
+ * contributed under. An account that changed its login is then one contributor wherever names are
+ * compared (the claim's provenance), and is shown under one name.
+ */
+export function contributionsByAccountName(state: ApiState): Contribution[] {
+  const latest = new Map<string, string>();
+  for (const stored of state.contributions) latest.set(accountOf(stored), stored.contribution.contributor);
+  return state.contributions.map((stored) => {
+    const name = latest.get(accountOf(stored)) ?? stored.contribution.contributor;
+    return name === stored.contribution.contributor ? stored.contribution : { ...stored.contribution, contributor: name };
+  });
 }
 
 /** The part of a contribution id after "ct_", shared by the records derived from it. */
@@ -239,18 +265,16 @@ export function documentExtractions(imported: ImportedWork, contributed: Readonl
 }
 
 /**
- * Sets every document's extraction_complete from the completeness rule as it stands today
- * (documentExtractionProgress in @opencred/core) and the extractions on record, ignoring the flag
- * the stored record carries. That flag was written when the document was last saved, under the rule
- * of that day: under an earlier rule one empty full extraction completed a document, and a flag set
- * then would otherwise keep the document off the extraction list for good.
+ * A stored document with extraction_complete set from the completeness rule as it stands today
+ * (documentExtractionProgress in @opencred/core) and the extractions on record, whatever flag the
+ * stored record carries. That flag was written when the document was last saved, under the rule of
+ * that day: under an earlier rule one empty full extraction completed a document, and a flag set
+ * then would otherwise keep the document off the extraction list, and its single-submission claims
+ * in the scores, for good. Seed documents that the store does not hold are left as imported.
  */
-function applyCurrentCompleteness(documents: Map<string, Document>, imported: ImportedWork, contributions: readonly StoredContribution[]): void {
-  const contributed = extractionEntriesByDocument(contributions);
-  for (const [id, document] of documents) {
-    const complete = documentExtractionProgress({ id, extraction_complete: false }, documentExtractions(imported, contributed, id)).complete;
-    if ((document.extraction_complete ?? false) !== complete) documents.set(id, { ...document, extraction_complete: complete });
-  }
+function withCurrentCompleteness(document: Document, imported: ImportedWork, contributed: ReadonlyMap<string, DocumentExtractionEntry[]>): Document {
+  const complete = documentExtractionProgress({ id: document.id, extraction_complete: false }, documentExtractions(imported, contributed, document.id)).complete;
+  return (document.extraction_complete ?? false) === complete ? document : { ...document, extraction_complete: complete };
 }
 
 /**
@@ -266,7 +290,7 @@ export function assembleState(seed: SeedRecords, records: StoredRecords): ApiSta
 
   // Seed records are shared between requests and never changed: a review of one replaces the map entry with a copy.
   const criteria = byId(seed.criteria);
-  const criteriaAuthors = new Map<string, string>(seed.criteria.map((record) => [record.id, IMPORTED_CONTRIBUTOR]));
+  const criteriaAuthors = new Map<string, string>(seed.criteria.map((record) => [record.id, IMPORTED_ACCOUNT]));
   for (const stored of contributions) {
     const contribution = stored.contribution;
     const slot = reviewerSlotOf(stored);
@@ -285,7 +309,7 @@ export function assembleState(seed: SeedRecords, records: StoredRecords): ApiSta
         method_version: contribution.method_version,
       };
       criteria.set(id, record);
-      criteriaAuthors.set(id, contribution.contributor);
+      criteriaAuthors.set(id, accountOf(stored));
     }
     if (contribution.kind === "criteria_review") {
       const review: CriteriaReview = {
@@ -318,8 +342,8 @@ export function assembleState(seed: SeedRecords, records: StoredRecords): ApiSta
   }
 
   const imported = importedWork(seed);
-  const documents = byId([...seed.documents, ...records.documents]);
-  applyCurrentCompleteness(documents, imported, contributions);
+  const contributedExtractions = extractionEntriesByDocument(contributions);
+  const documents = byId([...seed.documents, ...records.documents.map((document) => withCurrentCompleteness(document, imported, contributedExtractions))]);
   return {
     persons: byId([...seed.persons, ...records.persons]),
     documents,
@@ -458,9 +482,12 @@ export function pooledEvidence(state: ApiState, claimId: string, at: string): Ev
   return items;
 }
 
-/** A judge is a contributor running a model; the publication rule compares model names trimmed and lower-cased. */
-export function judgeKey(contributor: string, model: string): string {
-  return JSON.stringify([contributor, model.trim().toLowerCase()]);
+/**
+ * A judge is an account running a model. The account is given as its stable key (accountOf), so a
+ * renamed login is the same judge; the publication rule compares model names trimmed and lower-cased.
+ */
+export function judgeKey(account: string, model: string): string {
+  return JSON.stringify([account, model.trim().toLowerCase()]);
 }
 
 /**
@@ -478,24 +505,29 @@ export function importedVerdictFor(state: ApiState, claimId: string, criteriaId:
  * The verdicts on a claim under the given criteria, as the publication rule reads them: the imported
  * verdict first, when the claim has one under these criteria, then the accepted verdict contributions.
  * The imported verdict is Etak Labs' and joins the panel like any contributor's; its model is not recorded.
+ *
+ * Each judgement's `contributor` is the account's stable key (accountOf), not its name, so the
+ * publication rule and its label count distinct accounts: verdicts one account gave under two logins
+ * are one contributor's. Nothing here is shown; names come from the contributions themselves.
  */
 export function judgementsFor(state: ApiState, claimId: string, criteriaId: string): PublicationJudgement[] {
   const judgements: PublicationJudgement[] = [];
-  // One verdict per contributor and model: the earliest stored one counts. submitContribution refuses a
+  // One verdict per account and model: the earliest stored one counts. submitContribution refuses a
   // second, but a stored duplicate (two requests racing) must never stop the record from loading.
   const judges = new Set<string>();
   const imported = importedVerdictFor(state, claimId, criteriaId);
   if (imported) {
-    judges.add(judgeKey(IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL));
-    judgements.push({ id: imported.id, contributor: IMPORTED_CONTRIBUTOR, model: IMPORTED_VERDICT_MODEL, grade: imported.grade });
+    judges.add(judgeKey(IMPORTED_ACCOUNT, IMPORTED_VERDICT_MODEL));
+    judgements.push({ id: imported.id, contributor: IMPORTED_ACCOUNT, model: IMPORTED_VERDICT_MODEL, grade: imported.grade });
   }
   for (const stored of state.workByClaim.get(claimId) ?? []) {
     const contribution = stored.contribution;
     if (contribution.kind !== "verdict" || contribution.payload.criteria_id !== criteriaId) continue;
-    const judge = judgeKey(contribution.contributor, contribution.model);
+    const account = accountOf(stored);
+    const judge = judgeKey(account, contribution.model);
     if (judges.has(judge)) continue;
     judges.add(judge);
-    judgements.push({ id: contribution.id, contributor: contribution.contributor, model: contribution.model, grade: contribution.payload.grade });
+    judgements.push({ id: contribution.id, contributor: account, model: contribution.model, grade: contribution.payload.grade });
   }
   return judgements;
 }
@@ -530,13 +562,11 @@ export function importedStepsFor(state: ApiState, claimId: string, verdictCriter
  * Who did which steps on a claim: its document's extractors, its criteria writers, and the
  * researchers and judges under its current criteria's claim, with Etak Labs named for the steps that
  * were imported. Judges are named only once the claim has published, so the provenance never shows
- * who is on an open panel.
+ * who is on an open panel. An account is one contributor whatever login it used (contributionsByAccountName).
  */
 export function provenanceFor(state: ApiState, claim: Claim, at: string): ClaimProvenance {
   const published = isPublished(state, claim.id, at);
-  const contributions = state.contributions
-    .map((stored) => stored.contribution)
-    .filter((c) => published || c.kind !== "verdict");
+  const contributions = contributionsByAccountName(state).filter((c) => published || c.kind !== "verdict");
   const current = published ? currentCriteria(state, claim.id, at) : null;
   return claimProvenance(claim, contributions, importedStepsFor(state, claim.id, current?.criteria.id ?? null));
 }
