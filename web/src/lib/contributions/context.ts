@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { RecordStoreArchiveStore } from "./archive-store";
 import { auditorKeysFromEnvironment } from "./auth";
 import { gitHubSignInFromEnvironment } from "./github-sign-in";
-import { maintainerKeysFromEnvironment } from "./oversight";
+import { maintainerKeysFromEnvironment, trustedContributorsFromEnvironment } from "./oversight";
 import { loadEtakSeed } from "./seed";
 import type { ApiContext } from "./service";
 import { storeFromEnvironment } from "./store";
@@ -42,6 +42,7 @@ export function apiContextFromEnvironment(env: Record<string, string | undefined
     methodVersion: CURRENT_METHOD_VERSION.version,
     auditorKeys: auditorKeysFromEnvironment(env),
     maintainerKeys: maintainerKeysFromEnvironment(env),
+    trustedContributors: trustedContributorsFromEnvironment(env),
     github: gitHubSignInFromEnvironment(env),
     clock: systemClock,
     randomHex: (bytes) => randomBytes(bytes).toString("hex"),

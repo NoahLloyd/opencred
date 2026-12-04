@@ -22,8 +22,35 @@ import type { RecordStore } from "./store";
  * GET /api/maintainer/flags with a maintainer key.
  */
 
-/** Most contributions one account may submit in a rolling hour; auditor accounts are exempt. */
+/** Most contributions one account may submit in a rolling hour; auditor accounts and trusted contributors are exempt. */
 export const DEFAULT_RATE_LIMIT_PER_HOUR = 120;
+
+/**
+ * GitHub logins from OPENCRED_TRUSTED_CONTRIBUTORS (comma-separated, compared case-insensitively)
+ * whose accounts have no hourly limit: the maintainers and contributors they have chosen to trust.
+ * Nothing else changes for them: their work is checked, spot-checked and flagged like anyone's.
+ */
+export function trustedContributorsFromEnvironment(env: Record<string, string | undefined> = process.env): ReadonlySet<string> {
+  return new Set(
+    (env.OPENCRED_TRUSTED_CONTRIBUTORS ?? "")
+      .split(",")
+      .map((login) => login.trim().replace(/^@/, "").toLowerCase())
+      .filter((login) => login.length > 0),
+  );
+}
+
+/**
+ * The most contributions an account may submit in a rolling hour, or null when it has no limit: an
+ * auditor account, or a GitHub account whose login is in the trusted list.
+ */
+export function hourlyLimitFor(
+  account: { role: "auditor" | "contributor" | string; login: string },
+  context: { rateLimitPerHour?: number; trustedContributors?: ReadonlySet<string> },
+): number | null {
+  if (account.role === "auditor") return null;
+  if (context.trustedContributors?.has(account.login.toLowerCase())) return null;
+  return context.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR;
+}
 
 /** Thresholds for the internal account flags. Mechanical: counts and shares only. */
 export const ACCOUNT_FLAG_THRESHOLDS = {

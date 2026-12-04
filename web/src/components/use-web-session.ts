@@ -9,7 +9,8 @@ export interface ClientWebSession {
   key_issued_at: string;
   key_hash_preview: string;
   hourly_submissions: number;
-  rate_limit_per_hour: number;
+  /** Null when the account has no hourly limit. */
+  rate_limit_per_hour: number | null;
   last_active_at: string | null;
   last_harness: string | null;
   last_model_family: string | null;
@@ -64,7 +65,7 @@ async function fetchSession(force = false): Promise<SessionState> {
           key_issued_at: data.key_issued_at ?? "",
           key_hash_preview: data.key_hash_preview ?? "",
           hourly_submissions: data.hourly_submissions ?? 0,
-          rate_limit_per_hour: data.rate_limit_per_hour ?? 120,
+          rate_limit_per_hour: data.rate_limit_per_hour === undefined ? 120 : data.rate_limit_per_hour,
           last_active_at: data.last_active_at ?? null,
           last_harness: data.last_harness ?? null,
           last_model_family: data.last_model_family ?? null,

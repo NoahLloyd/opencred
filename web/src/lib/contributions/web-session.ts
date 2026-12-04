@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { modelFamilyOf } from "@opencred/core";
 import { accountKeyOf, issueAgentKey, sameSecret, type Account } from "./auth";
-import { DEFAULT_RATE_LIMIT_PER_HOUR, submissionsInLastHour } from "./oversight";
+import { hourlyLimitFor, submissionsInLastHour } from "./oversight";
 import type { ApiContext } from "./service";
 import { accountOf, entersRecord, loadState } from "./state";
 import { StorageNotConfiguredError, type RecordStore } from "./store";
@@ -26,7 +26,8 @@ export interface SessionInfoResponse {
   key_issued_at: string;
   key_hash_preview: string;
   hourly_submissions: number;
-  rate_limit_per_hour: number;
+  /** Null when the account has no hourly limit (a trusted contributor). */
+  rate_limit_per_hour: number | null;
   last_active_at: string | null;
   last_harness: string | null;
   last_model_family: string | null;
@@ -291,7 +292,7 @@ export async function handleSessionRead(
   }
 
   const now = context.clock.now();
-  const rateLimit = context.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR;
+  const rateLimit = hourlyLimitFor({ role: "contributor", login: account.login }, context);
   const accountKey = accountKeyOf(account.login, {
     verified: true,
     method: "github",
