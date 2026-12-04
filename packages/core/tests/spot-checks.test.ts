@@ -149,13 +149,13 @@ describe("selectSpotChecks", () => {
 
   it("always selects research and verdicts on claims published on an opposite-side split", () => {
     const split = oppositeSplit();
-    expect(split).toMatchObject({ status: "published", basis: "split", spot_check: true });
+    expect(split).toMatchObject({ status: "published", grade: "true", basis: "median", split: "opposite_sides", spot_check: true });
     const wider = decidePublication([
       { id: "j1", contributor: "a", model: "claude-opus-4-6", grade: "true" },
       { id: "j2", contributor: "b", model: "gpt-5.4", grade: "mixed" },
       { id: "j3", contributor: "c", model: "gemini-2.5-pro", grade: "true" },
     ]);
-    expect(wider).toMatchObject({ status: "published", basis: "split", spot_check: false });
+    expect(wider).toMatchObject({ status: "published", grade: "true", basis: "median", split: null, spot_check: false });
     const contributions = [
       verdict("ct_1", "a", "true", "c_split"),
       verdict("ct_2", "b", "false", "c_split"),
@@ -365,7 +365,7 @@ describe("contributor_role schema support", () => {
     expect(validateContribution(verdict("ct_1", "etak", "true", "c_1", AUDITOR)).valid).toBe(true);
     expect(validateContribution(verdict("ct_1", "a", "true", "c_1", { contributor_role: "contributor" })).valid).toBe(true);
     expect(validateContribution(verdict("ct_1", "a", "true", "c_1", { contributor_role: "admin" } as never)).valid).toBe(false);
-    for (const c of [extraction("ct_1", "a", ["Q."]), research("ct_2", "b", [{ url: "https://a.example/" }])]) {
+    for (const c of [extraction("ct_1", "a", ["Quote number one."]), research("ct_2", "b", [{ url: "https://a.example/" }])]) {
       expect(validateContribution(c).valid).toBe(true);
     }
   });

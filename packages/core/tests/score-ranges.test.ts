@@ -106,6 +106,52 @@ describe("claim check weight", () => {
   });
 });
 
+describe("claim check weight: contributors", () => {
+  const FOUR_MODELS = ["anthropic", "openai", "google", "xai"];
+
+  it("counts several verdicts from one contributor as one check, whatever model names are declared", () => {
+    const oneAccount = { verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0, contributors: 1 };
+    expect(claimCheckCount(oneAccount)).toBe(0);
+    expect(claimCheckWeight(oneAccount)).toBe(CHECK_WEIGHT_SINGLE_VERDICT);
+    expect(claimCheckWeight({ ...oneAccount, verdicts: 40, model_families: Array.from({ length: 40 }, (_, i) => FOUR_MODELS[i % 4]!) })).toBe(0.1);
+  });
+
+  it("uses min(verdicts, contributors) and at most one model family per contributor", () => {
+    expect(claimCheckCount({ verdicts: 3, model_families: ["anthropic", "openai", "anthropic"], spot_checks_passed: 0, contributors: 2 })).toBe(2);
+    expect(claimCheckCount({ verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0, contributors: 2 })).toBe(2);
+    expect(claimCheckCount({ verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0, contributors: 4 })).toBe(6);
+    expect(claimCheckCount({ verdicts: 4, model_families: ["anthropic", "anthropic", "anthropic", null], spot_checks_passed: 0, contributors: 3 })).toBe(2);
+    expect(claimCheckCount({ verdicts: 2, model_families: ["anthropic", "openai"], spot_checks_passed: 1, contributors: 1 })).toBe(2);
+  });
+
+  it("counts every verdict and family, as before, when contributors is not given", () => {
+    expect(claimCheckCount({ verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0 })).toBe(6);
+    expect(claimCheckCount({ verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0, contributors: 4 })).toBe(
+      claimCheckCount({ verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0 }),
+    );
+  });
+
+  it("rejects contributor counts that cannot be", () => {
+    expect(() => claimCheckCount({ verdicts: 2, model_families: [], spot_checks_passed: 0, contributors: 0 })).toThrow(RangeError);
+    expect(() => claimCheckCount({ verdicts: 2, model_families: [], spot_checks_passed: 0, contributors: 3 })).toThrow("cannot have 3 contributors");
+    expect(() => claimCheckCount({ verdicts: 2, model_families: [], spot_checks_passed: 0, contributors: 1.5 })).toThrow(RangeError);
+  });
+
+  it("widens a score range whose verdicts all come from one account, and leaves the midpoint alone", () => {
+    const many = claims({ true: 20, false: 5 }, { verdicts: 4, model_families: FOUR_MODELS, spot_checks_passed: 0 });
+    const asDeclared = scored(scoreRange(many));
+    const oneAccount = scored(scoreRange(many.map((c) => ({ ...c, contributors: 1 }))));
+    const single = scored(scoreRange(claims({ true: 20, false: 5 })));
+    expect(oneAccount.midpoint).toBe(asDeclared.midpoint);
+    expect(oneAccount.range).toEqual(single.range);
+    expect(oneAccount.range[1] - oneAccount.range[0]).toBeGreaterThan(asDeclared.range[1] - asDeclared.range[0]);
+    expect(oneAccount.inputs.weighted_claims).toBeCloseTo(2.5, 9);
+    // The inputs still report what was recorded and declared.
+    expect(oneAccount.inputs.verdicts_per_claim).toEqual({ min: 4, median: 4, max: 4 });
+    expect(oneAccount.inputs.model_families.distinct).toEqual(["anthropic", "google", "openai", "xai"]);
+  });
+});
+
 describe("scoreRange", () => {
   it("takes the midpoint from the full record and the range width from the check weights", () => {
     const pool = [...claims({ true: 4, mostly_false: 2 }), ...claims({ mixed: 1, false: 1 }, PANEL), ...claims({ mostly_true: 2 }, WELL_CHECKED)];

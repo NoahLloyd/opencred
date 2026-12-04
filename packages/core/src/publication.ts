@@ -20,25 +20,28 @@ export const PUBLICATION_DEFAULT_MIN_FAMILIES = 0;
 export const PUBLICATION_DEFAULT_EXTRA_JUDGES_ON_SPLIT = 3;
 
 /**
- * Model families are the labs that trained a model. Each pattern matches a model name at the start
- * of the id or after a separator, so provider-prefixed ids ("anthropic/claude-opus-5-5",
- * "bedrock/anthropic.claude-3") resolve the same as bare ones ("claude-opus-4-6"). First match wins.
+ * Model families are the labs that trained a model. Each pattern matches a model name as a whole
+ * token: it starts at the start of the id or after a separator ("/", "." or ":"), so provider-prefixed
+ * ids ("anthropic/claude-opus-5-5", "bedrock/anthropic.claude-3") resolve the same as bare ones
+ * ("claude-opus-4-6"), and it is not followed by another letter, so "museum-1" is not a "muse" model
+ * and "commander" is not a "command" model. A digit, a separator or the end may follow ("gpt4",
+ * "llama3", "command-r"). First match wins.
  */
 export const MODEL_FAMILY_PATTERNS: readonly (readonly [RegExp, string])[] = [
-  [/(^|[/.:])claude/, "anthropic"],
-  [/(^|[/.:])(gpt|chatgpt|o[1-9](-|$)|codex)/, "openai"],
-  [/(^|[/.:])(gemini|gemma)/, "google"],
-  [/(^|[/.:])grok/, "xai"],
-  [/(^|[/.:])(llama|muse)/, "meta"],
-  [/(^|[/.:])(mistral|mixtral|codestral|magistral|ministral|devstral|pixtral)/, "mistral"],
-  [/(^|[/.:])deepseek/, "deepseek"],
-  [/(^|[/.:])(qwen|qwq)/, "alibaba"],
-  [/(^|[/.:])kimi/, "moonshot"],
-  [/(^|[/.:])glm/, "zhipu"],
-  [/(^|[/.:])minimax/, "minimax"],
-  [/(^|[/.:])nemotron/, "nvidia"],
-  [/(^|[/.:])(command|aya)/, "cohere"],
-  [/(^|[/.:])phi-?\d/, "microsoft"],
+  [/(^|[/.:])claude(?!\p{L})/u, "anthropic"],
+  [/(^|[/.:])(gpt(?!\p{L})|chatgpt(?!\p{L})|o[1-9](-|$)|codex(?!\p{L}))/u, "openai"],
+  [/(^|[/.:])(gemini|gemma)(?!\p{L})/u, "google"],
+  [/(^|[/.:])grok(?!\p{L})/u, "xai"],
+  [/(^|[/.:])(llama|muse)(?!\p{L})/u, "meta"],
+  [/(^|[/.:])(mistral|mixtral|codestral|magistral|ministral|devstral|pixtral)(?!\p{L})/u, "mistral"],
+  [/(^|[/.:])deepseek(?!\p{L})/u, "deepseek"],
+  [/(^|[/.:])(qwen|qwq)(?!\p{L})/u, "alibaba"],
+  [/(^|[/.:])kimi(?!\p{L})/u, "moonshot"],
+  [/(^|[/.:])glm(?!\p{L})/u, "zhipu"],
+  [/(^|[/.:])minimax(?!\p{L})/u, "minimax"],
+  [/(^|[/.:])nemotron(?!\p{L})/u, "nvidia"],
+  [/(^|[/.:])(command|aya)(?!\p{L})/u, "cohere"],
+  [/(^|[/.:])phi-?\d/u, "microsoft"],
 ];
 
 /** Provider prefixes recognised when the model name itself matches no pattern ("openai/some-new-model"). */
@@ -115,11 +118,23 @@ export interface PublicationLabel {
   verdicts: number;
   /** Distinct contributor accounts behind those verdicts. */
   contributors: number;
-  /** Distinct known model families, sorted. */
+  /**
+   * Verdicts counted towards how well checked the claim is: one per contributor, however many models
+   * that contributor ran. The model name on a verdict is declared by the contributor and is not
+   * checked, so several verdicts from one account count once.
+   */
+  counted_verdicts: number;
+  /** Distinct known model families, derived from the model names the contributors declared, sorted. */
   model_families: string[];
+  /** Model families counted towards how well checked the claim is: the distinct known families, at most one per contributor. */
+  counted_model_families: number;
   /** Verdicts whose model matched no known family. */
   verdicts_without_known_family: number;
-  /** The label in words, for example "3 verdicts from 2 contributors, 2 model families (anthropic, openai)". */
+  /**
+   * The label in words, for example "3 verdicts from 2 contributors, 2 model families (anthropic,
+   * openai), model names as declared by the contributors". When a contributor gave several verdicts
+   * it says how many count: "4 verdicts from 1 contributor (counted as 1), ...".
+   */
   text: string;
 }
 
@@ -137,34 +152,62 @@ interface PublicationPanel {
   params: PublicationRuleParams;
 }
 
+/**
+ * How a published grade was reached.
+ *
+ * - unanimous: every committed verdict is the same grade.
+ * - adjacent_grades: two committed verdicts one grade apart; the grade nearer mixed is published.
+ * - split: two committed verdicts on opposite sides, or two grades apart; mixed is published.
+ * - median: three or more committed verdicts that are not all the same; their median grade is published.
+ * - all_abstained: no committed verdict; unresolvable is published.
+ * - majority_abstained: unresolvable verdicts are a strict majority of the panel; unresolvable is
+ *   published with the committed grades shown beside it.
+ */
+export type PublicationBasis = "unanimous" | "adjacent_grades" | "split" | "median" | "all_abstained" | "majority_abstained";
+
 export type PublicationDecision = PublicationPanel &
   (
     | {
         status: "published";
-        /**
-         * unanimous: every committed verdict identical; adjacent_grades: same side, one grade apart;
-         * all_abstained: every judge returned unresolvable; split: committed verdicts on opposite
-         * sides or two or more grades apart, published as mixed with every other grade shown.
-         */
-        basis: "unanimous" | "adjacent_grades" | "all_abstained" | "split";
+        basis: PublicationBasis;
         grade: VerdictGrade;
-        /** Other committed grades shown beside the published one, in scale order. */
+        /** Every other committed grade on the panel, in scale order, shown beside the published one. */
         shown_alongside: GradedVerdict[];
+        /** Verdicts of unresolvable on the panel. */
         abstained: number;
-        /** "n of m judges found the evidence insufficient" when some, but not all, judges abstained. */
+        /** "n of m judges found the evidence insufficient" when some, but not all, verdicts are unresolvable. */
         insufficient_evidence_note: string | null;
-        /** Judgements whose grade is the published grade, sorted by id. */
+        /** Verdicts of not_yet_due on the panel; they are set aside like abstentions and never hold a claim that has another verdict. */
+        not_yet_due: number;
+        /** "n of m judges found the claim not yet due" when any verdict is not_yet_due. */
+        not_yet_due_note: string | null;
+        /**
+         * Judgements whose grade is the published grade, sorted by id. Empty only when mixed is
+         * published and no judge said mixed (a two-verdict split, or an even panel whose two middle
+         * grades sit on opposite sides).
+         */
         supporting_judgement_ids: string[];
-        /** On a split: opposite_sides (true and false side) or beyond_one_grade (same side, two grades apart); otherwise null. */
+        /**
+         * Judgements whose rationale explains the published grade, sorted by id: the supporting
+         * judgements when there are any, otherwise the judgements holding the two grades that mixed
+         * was published between. The site shows one of the first kind, or one from each side of the
+         * second kind beside its own grade; a rationale is never shown for a grade its judge did not give.
+         */
+        rationale_judgement_ids: string[];
+        /**
+         * opposite_sides whenever committed verdicts sit on both the true side and the false side,
+         * whatever is published; beyond_one_grade when exactly two committed verdicts sit on one
+         * side two grades apart; otherwise null.
+         */
         split: "opposite_sides" | "beyond_one_grade" | null;
-        /** Further judges to request: extra_judges_on_split on a split, otherwise 0. */
+        /** Further judges to request: extra_judges_on_split when split is set, otherwise 0. */
         request_more_judges: number;
-        /** True when the claim joins the spot-check re-run sample (an opposite-side split). */
+        /** True when the claim joins the spot-check re-run sample (committed verdicts on opposite sides). */
         spot_check: boolean;
       }
     | {
         status: "not_yet_due";
-        /** Judges who returned not_yet_due; re-judge after the criteria's judge_at date. */
+        /** Every verdict on the panel is not_yet_due; re-judge after the criteria's judge_at date. */
         not_yet_due: number;
       }
     | {
@@ -193,6 +236,12 @@ function plural(n: number, word: string): string {
 /**
  * The label of judges and model diversity for a set of verdicts on one claim. Families come from
  * modelFamilyOf; a model with no known family counts as a verdict and adds no family.
+ *
+ * The model on a verdict is whatever its contributor declared, so what counts towards how well
+ * checked a claim is (counted_verdicts and counted_model_families; see claimCheckCount in
+ * score-ranges.ts) is the number of distinct contributors who judged: several verdicts from one
+ * contributor count once, and model families count at most one per contributor. The text says that
+ * model names are as declared.
  */
 export function publicationLabel(judgements: readonly Pick<PublicationJudgement, "contributor" | "model">[]): PublicationLabel {
   const families = [...new Set(judgements.map((j) => modelFamilyOf(j.model)).filter((family): family is string => family !== null))].sort(compareStrings);
@@ -202,12 +251,20 @@ export function publicationLabel(judgements: readonly Pick<PublicationJudgement,
     families.length === 0
       ? "model family not recognised"
       : families.length + (families.length === 1 ? " model family" : " model families") + " (" + families.join(", ") + ")";
+  const countedText = judgements.length > contributors ? " (counted as " + contributors + ")" : "";
+  const declaredText =
+    (judgements.length === 1 ? "model name" : "model names") + " as declared by the " + (contributors === 1 ? "contributor" : "contributors");
   return {
     verdicts: judgements.length,
     contributors,
+    counted_verdicts: Math.min(judgements.length, contributors),
     model_families: families,
+    counted_model_families: Math.min(families.length, contributors),
     verdicts_without_known_family: unknown,
-    text: judgements.length === 0 ? "no verdicts yet" : plural(judgements.length, "verdict") + " from " + plural(contributors, "contributor") + ", " + familyText,
+    text:
+      judgements.length === 0
+        ? "no verdicts yet"
+        : plural(judgements.length, "verdict") + " from " + plural(contributors, "contributor") + countedText + ", " + familyText + ", " + declaredText,
   };
 }
 
@@ -224,18 +281,46 @@ function resolveParams(options: PublicationRuleOptions): PublicationRuleParams {
 }
 
 /**
- * Applies the publication rule (how-it-works, "Publication rule") to one claim's blind judgements.
+ * Combines the two middle grade positions of a sorted panel (lower first): mixed when they sit on
+ * opposite sides, otherwise the one nearer mixed. For an odd count both are the median itself.
+ */
+function combineMiddle(lower: number, upper: number): number {
+  if (lower < MIXED_POSITION && upper > MIXED_POSITION) return MIXED_POSITION;
+  return Math.abs(lower - MIXED_POSITION) <= Math.abs(upper - MIXED_POSITION) ? lower : upper;
+}
+
+/**
+ * Applies the publication rule (how-it-works, "Publication rule") to one claim's judgements. Pure
+ * and deterministic: the result depends only on the set of judgements, never on their order.
  *
  * Gates first: at least min_judges verdicts from at least min_families known model families,
  * abstentions included. By default that is one verdict from any model, so a claim publishes on its
- * first verdict and carries a label of how many judges and model families stand behind it. Any
- * not_yet_due holds the claim until its judge_at date. Otherwise, with
- * mixed on both sides for the same-side test and on neither side for the opposite-side test:
- * identical committed verdicts publish; same-side verdicts one grade apart publish the grade nearer
- * mixed with the others shown; abstentions are shown as "n of m judges found the evidence
- * insufficient"; every judge abstaining publishes unresolvable; verdicts on opposite sides, or on
- * the same side two grades apart, publish mixed with every other grade shown and ask for more
- * judges, and an opposite-side split is spot-checked. A claim is never unpublished by a later verdict.
+ * first verdict and carries a label of how many verdicts, contributors and model families stand
+ * behind it.
+ *
+ * Verdicts are of three kinds: committed (one of the five grades), unresolvable (an abstention:
+ * the evidence is insufficient) and not_yet_due.
+ *
+ * - Not yet due: the status is not_yet_due only when every verdict on the panel says so. Otherwise
+ *   not_yet_due verdicts are set aside like abstentions and noted ("n of m judges found the claim
+ *   not yet due"), so such a verdict can never take a published claim down.
+ * - No committed verdict: unresolvable is published (all_abstained).
+ * - Unresolvable verdicts a strict majority of the whole panel (more than half of all verdicts,
+ *   not_yet_due ones included in the count): unresolvable is published with the committed grades
+ *   shown beside it (majority_abstained). Otherwise the committed verdicts decide, with "n of m
+ *   judges found the evidence insufficient" noted.
+ * - One or two committed verdicts: identical verdicts publish that grade; two verdicts one grade
+ *   apart publish the grade nearer mixed (mixed counts as adjacent to mostly_true and to
+ *   mostly_false); two verdicts on opposite sides, or two grades apart, publish mixed (split).
+ * - Three or more committed verdicts: the median grade on the scale true > mostly_true > mixed >
+ *   mostly_false > false is published. For an even count, of the two middle grades the one nearer
+ *   mixed is taken, and mixed itself when they sit on opposite sides (as for two verdicts). One
+ *   verdict can therefore move the published grade only when the others are evenly divided.
+ *
+ * Every other committed grade is shown beside the published one. Whenever committed verdicts sit on
+ * both the true side and the false side (mixed is on neither), the decision is flagged as an
+ * opposite-side split: more judges are requested and the claim joins the spot-check sample. A claim
+ * is never unpublished by a later verdict.
  */
 export function decidePublication(
   judgements: readonly PublicationJudgement[],
@@ -285,60 +370,67 @@ export function decidePublication(
     return { ...panel, status: "not_ready", missing_judges: missingJudges, missing_families: missingFamilies, missing };
   }
 
-  if (gradeCounts.not_yet_due > 0) return { ...panel, status: "not_yet_due", not_yet_due: gradeCounts.not_yet_due };
+  const notYetDue = gradeCounts.not_yet_due;
+  if (notYetDue === panel.judges) return { ...panel, status: "not_yet_due", not_yet_due: notYetDue };
 
   const abstained = gradeCounts.unresolvable;
   const committed = sorted.filter((j): j is PublicationJudgement & { grade: GradedVerdict } => isGradedVerdict(j.grade));
-  if (committed.length === 0) {
+  const positions = committed.map((j) => gradePosition(j.grade)).sort((a, b) => a - b);
+  const low = positions[0] ?? MIXED_POSITION;
+  const high = positions[positions.length - 1] ?? MIXED_POSITION;
+  const split =
+    low < MIXED_POSITION && high > MIXED_POSITION ? ("opposite_sides" as const) : committed.length === 2 && high - low > 1 ? ("beyond_one_grade" as const) : null;
+  const notes = {
+    abstained,
+    insufficient_evidence_note: abstained > 0 && abstained < panel.judges ? abstained + " of " + panel.judges + " judges found the evidence insufficient" : null,
+    not_yet_due: notYetDue,
+    not_yet_due_note: notYetDue > 0 ? notYetDue + " of " + panel.judges + " judges found the claim not yet due" : null,
+    split,
+    request_more_judges: split ? params.extra_judges_on_split : 0,
+    spot_check: split === "opposite_sides",
+  };
+  const idsWithGrade = (grades: readonly VerdictGrade[]) => sorted.filter((j) => grades.includes(j.grade)).map((j) => j.id);
+
+  if (committed.length === 0 || abstained * 2 > panel.judges) {
+    const supporting = idsWithGrade(["unresolvable"]);
     return {
       ...panel,
       status: "published",
-      basis: "all_abstained",
+      basis: committed.length === 0 ? "all_abstained" : "majority_abstained",
       grade: "unresolvable",
-      shown_alongside: [],
-      abstained,
-      insufficient_evidence_note: null,
-      supporting_judgement_ids: sorted.map((j) => j.id),
-      split: null,
-      request_more_judges: 0,
-      spot_check: false,
+      shown_alongside: GRADED_VERDICTS.filter((g) => gradeCounts[g] > 0),
+      ...notes,
+      supporting_judgement_ids: supporting,
+      rationale_judgement_ids: supporting,
     };
   }
 
-  const positions = committed.map((j) => gradePosition(j.grade));
-  const low = Math.min(...positions);
-  const high = Math.max(...positions);
-  const note = abstained > 0 ? abstained + " of " + panel.judges + " judges found the evidence insufficient" : null;
-  const split = low < MIXED_POSITION && high > MIXED_POSITION ? "opposite_sides" : high - low > 1 ? "beyond_one_grade" : null;
-  if (split) {
-    return {
-      ...panel,
-      status: "published",
-      basis: "split",
-      grade: "mixed",
-      shown_alongside: GRADED_VERDICTS.filter((g) => g !== "mixed" && gradeCounts[g] > 0),
-      abstained,
-      insufficient_evidence_note: note,
-      supporting_judgement_ids: committed.filter((j) => j.grade === "mixed").map((j) => j.id),
-      split,
-      request_more_judges: params.extra_judges_on_split,
-      spot_check: split === "opposite_sides",
-    };
+  // The two middle grades are the same grade when the count is odd; for two verdicts they are the two verdicts.
+  const lowerMiddle = positions[(positions.length - 1) >> 1]!;
+  const upperMiddle = positions[positions.length >> 1]!;
+  let position: number;
+  let basis: PublicationBasis;
+  if (low === high) {
+    position = low;
+    basis = "unanimous";
+  } else if (committed.length === 2) {
+    position = combineMiddle(low, high);
+    basis = split ? "split" : "adjacent_grades";
+  } else {
+    position = combineMiddle(lowerMiddle, upperMiddle);
+    basis = "median";
   }
-
-  const grade = GRADED_VERDICTS[Math.abs(low - MIXED_POSITION) <= Math.abs(high - MIXED_POSITION) ? low : high]!;
+  const grade = GRADED_VERDICTS[position]!;
+  const supporting = idsWithGrade([grade]);
   return {
     ...panel,
     status: "published",
-    basis: low === high ? "unanimous" : "adjacent_grades",
+    basis,
     grade,
     shown_alongside: GRADED_VERDICTS.filter((g) => g !== grade && gradeCounts[g] > 0),
-    abstained,
-    insufficient_evidence_note: note,
-    supporting_judgement_ids: committed.filter((j) => j.grade === grade).map((j) => j.id),
-    split: null,
-    request_more_judges: 0,
-    spot_check: false,
+    ...notes,
+    supporting_judgement_ids: supporting,
+    rationale_judgement_ids: supporting.length > 0 ? supporting : idsWithGrade([GRADED_VERDICTS[lowerMiddle]!, GRADED_VERDICTS[upperMiddle]!]),
   };
 }
 
@@ -440,7 +532,8 @@ export function newVerdictEvidenceIds(current: PublishedVerdictState, evidence: 
  * Applies the verdict-change rule (how-it-works, "Verdicts change only on new verified evidence").
  * new_evidence: the re-judging panel must publish a different grade under the publication rule, and
  * every judge behind the new grade must cite at least one new verified item; re-judging the same pool
- * never changes the verdict. method_change: the panel ran under a different method version and
+ * never changes the verdict. A panel that publishes mixed as a two-verdict split, or without any
+ * judge saying mixed, has not settled and changes nothing. method_change: the panel ran under a different method version and
  * publishes a different grade. record_fix: an explicit new grade with a note. A change returns a
  * schema-valid VerdictChange record.
  */
@@ -466,7 +559,9 @@ export function decideVerdictChange(input: VerdictChangeInput): VerdictChangeOut
       return { changed: false, why: "same_method_version", detail: "Re-judging ran under the published verdict's method version " + input.method_version, decision: null };
     }
     decision = decidePublication(input.judgements, input.options);
-    if (decision.status !== "published" || decision.basis === "split") {
+    // A panel has not settled when it does not publish, or when it publishes mixed without any judge
+    // saying mixed (a two-verdict split, or an evenly divided panel).
+    if (decision.status !== "published" || decision.basis === "split" || decision.supporting_judgement_ids.length === 0) {
       const state = decision.status === "published" ? "split" : decision.status;
       return { changed: false, why: "not_published", detail: "The re-judging panel did not settle on a grade (" + state + "); the published verdict stands", decision };
     }
