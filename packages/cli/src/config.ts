@@ -1,4 +1,5 @@
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -26,7 +27,7 @@ export interface CliConfig {
   agent?: AgentSettings;
 }
 
-/** The config file holds the contributor's key, so it is written owner-readable only. */
+/** The config file holds the contributor's key, so it and the directory the CLI makes for it are readable by their owner only. */
 export function configPath(env: Record<string, string | undefined> = process.env): string {
   const dir = env.OPENCRED_CONFIG_DIR ?? (env.XDG_CONFIG_HOME ? join(env.XDG_CONFIG_HOME, "opencred") : join(homedir(), ".config", "opencred"));
   return join(dir, "config.json");
@@ -50,10 +51,30 @@ export async function readConfig(path: string): Promise<CliConfig> {
   }
 }
 
+/**
+ * Writes the config. Directories the CLI creates are mode 0700, and the file is created mode 0600
+ * under a temporary name and then renamed into place, so the key is never readable by anyone else,
+ * not even for a moment. A directory that already existed keeps the mode its owner gave it.
+ */
 export async function writeConfig(path: string, config: CliConfig): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(config, null, 2) + "\n", "utf8");
-  await chmod(path, 0o600);
+  const dir = dirname(path);
+  const firstCreated = await mkdir(dir, { recursive: true, mode: 0o700 });
+  // mkdir's mode is narrowed by the umask but never widened; make the directory just created exact.
+  if (firstCreated !== undefined) await chmod(dir, 0o700);
+  const temp = path + "." + randomBytes(6).toString("hex") + ".tmp";
+  const file = await open(temp, "wx", 0o600);
+  try {
+    await file.writeFile(JSON.stringify(config, null, 2) + "\n", "utf8");
+    await file.chmod(0o600);
+  } finally {
+    await file.close();
+  }
+  try {
+    await rename(temp, path);
+  } catch (error) {
+    await unlink(temp).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Merges a change into the stored config, keeping fields the command did not touch. */

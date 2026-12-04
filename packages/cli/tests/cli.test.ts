@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { computeRepoMethodVersion } from "@opencred/core/method-version-node";
 import { extractJsonObject, splitCommandLine } from "../src/agents.js";
 import { shippedMethodVersion, writeMethodAssets } from "../src/assets.js";
-import { workMenu } from "../src/display.js";
-import { resolveIdentity } from "../src/identity.js";
+import { ownClaimsMenu } from "../src/display.js";
+import { agentKeyFrom, resolveIdentity } from "../src/identity.js";
 import { main, type CliDeps } from "../src/run.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -40,8 +40,9 @@ const criteria = {
   summary: null,
 };
 
-const work = (assignment: unknown = null) => ({
+const work = (assignment: unknown = null, ownClaims?: unknown[]) => ({
   generated_at: "2026-12-03T00:00:00.000Z",
+  method_version: repoMethodVersion,
   people_with_coverage_gaps: {
     total: 1,
     items: [{ person_id: "s_person1", slug: "jane-doe", name: "Jane Doe", documents: 2, suggested_sources: [{ rank: 1, year: 2019, forward_looking: true }] }],
@@ -49,8 +50,8 @@ const work = (assignment: unknown = null) => ({
   documents_needing_extraction: { total: 0, items: [] },
   claims_needing_criteria: { total: 0, items: [] },
   criteria_needing_review: { total: 0, items: [] },
-  claims_needing_research: { total: 2, items: [{ claim_id: "c_claim1", criteria_id: "cr_claim1", evidence_items: 0 }, { claim_id: "c_claim2", criteria_id: "cr_claim2", evidence_items: 3 }] },
-  judging: { claims_awaiting_judges: 4, assignment, how: "" },
+  claims_needing_research: { total: 2, items: [{ claim_id: "c_claim1", criteria_id: "cr_claim1", evidence_items: 0, verdicts: 2 }, { claim_id: "c_claim2", criteria_id: "cr_claim2", evidence_items: 3 }] },
+  judging: { claims_awaiting_judges: 4, assignment, ...(ownClaims ? { own_claims: ownClaims } : {}), how: "" },
 });
 
 const claimContext = {
@@ -95,7 +96,20 @@ interface Call {
   body: unknown;
 }
 
-function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "failed"; errors?: string[]; criteriaNeedingReview?: unknown[] } = {}) {
+interface MockOptions {
+  assignment?: unknown;
+  ownClaims?: unknown[];
+  checkStatus?: "passed" | "failed";
+  errors?: string[];
+  criteriaNeedingReview?: unknown[];
+  claimsNeedingCriteria?: unknown[];
+  /** Overrides for GET /api/claims/c_claim1. */
+  claim?: Record<string, unknown>;
+  /** Criteria contributions GET /api/contributions lists, by contributor. */
+  criteriaBy?: Record<string, { submitted_at: string }[]>;
+}
+
+function mockApi(options: MockOptions = {}) {
   const calls: Call[] = [];
   const fetch = async (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
     const method = init?.method ?? "GET";
@@ -110,11 +124,23 @@ function mockApi(options: { assignment?: unknown; checkStatus?: "passed" | "fail
       return json({ error: "That key is not valid" }, 401);
     }
     if (parsed.pathname === "/api/work") {
-      const open = work(key ? (options.assignment ?? null) : null);
+      // As the real API does: only a request that carries a key is given (and stored) an assignment.
+      const open = work(key ? (options.assignment ?? null) : null, key ? (options.ownClaims ?? []) : undefined);
       const reviews = options.criteriaNeedingReview ?? [];
-      return json({ ...open, criteria_needing_review: { total: reviews.length, items: reviews } });
+      const needsCriteria = options.claimsNeedingCriteria ?? [];
+      return json({
+        ...open,
+        ordering: "Each list is most needed first.",
+        criteria_review: { how: "Criteria need one review from an account other than their author's." },
+        claims_needing_criteria: { total: needsCriteria.length, items: needsCriteria },
+        criteria_needing_review: { total: reviews.length, items: reviews },
+      });
     }
-    if (parsed.pathname === "/api/claims/c_claim1") return json(claimContext);
+    if (parsed.pathname === "/api/claims/c_claim1") return json({ ...claimContext, ...options.claim });
+    if (parsed.pathname === "/api/contributions" && method === "GET") {
+      const listed = (options.criteriaBy?.[parsed.searchParams.get("contributor") ?? ""] ?? []).map((entry) => ({ contribution: { kind: "criteria", ...entry } }));
+      return json({ total: listed.length, offset: 0, contributions: listed });
+    }
     if (parsed.pathname === "/api/claims/c_claim1/evidence") return json(evidence);
     if (parsed.pathname === "/api/contributions" && method === "POST") {
       const payload = body!.payload as { evidence?: unknown[] };
@@ -220,11 +246,15 @@ describe("opencred run: picking work", () => {
     expect(h.errors()).toBe("");
     expect(code).toBe(0);
 
+    // Choosing work other than judging never sends the key to /api/work, so no assignment is stored.
     const workCalls = api.calls.filter((c) => c.url.includes("/api/work"));
     expect(workCalls).toHaveLength(1);
     expect(new URL(workCalls[0]!.url).searchParams.has("contributor")).toBe(false);
+    expect(workCalls[0]!.headers.Authorization).toBeUndefined();
     expect(h.text()).toContain("Research a claim (2 open)");
     expect(h.text()).toContain("j. Take a random judging assignment");
+    expect(h.text()).toContain("o. Judge a claim you extracted, wrote criteria for or researched");
+    expect(h.text()).toContain("The agent may search the web and fetch pages for this step, and nothing else.");
 
     const ran = agent.ran()!;
     expect(ran.args).toEqual(["--model", "claude-opus-4-6"]);
@@ -290,10 +320,118 @@ describe("opencred run: picking work", () => {
     expect(h.errors()).toContain("only a claim you extracted, wrote criteria for or researched");
     expect(agent.ran()).toBeNull();
 
-    const own = { ...work(), judging: { claims_awaiting_judges: 1, assignment: null, own_claims: [{ claim_id: "c_claim1", criteria_id: "cr_claim1", verdicts: 0, model_families: [], published: false }], how: "" } };
-    const menu = workMenu(own, 5);
-    expect(menu.lines).toContain("  4. c_claim1 (you worked on this claim; 0 verdicts so far)");
-    expect(menu.entries.find((entry) => entry.key === "4")!.target).toEqual({ step: "verdict", claim_id: "c_claim1", criteria_id: "cr_claim1" });
+    // The claims a contributor worked on are asked for with their key, and only once they choose to judge.
+    const ownClaims = [{ claim_id: "c_claim1", criteria_id: "cr_claim1", verdicts: 0, model_families: [], published: false }];
+    expect(ownClaimsMenu(ownClaims, 5).lines).toContain("  1. c_claim1 (0 verdicts so far)");
+    const withOwn = mockApi({ ownClaims });
+    const picker = harness(["o", "1", "n"], withOwn.fetch);
+    await signIn(picker);
+    const judge = fakeAgent(JSON.stringify({ ...promptExample("verdict"), evidence_used: ["e_one"] }));
+    expect(await main(["run", "--api", API, "--model", "m1", ...judge.flags], picker.deps)).toBe(0);
+    expect(picker.errors()).toBe("");
+    const listed = withOwn.calls.filter((c) => c.url.includes("/api/work"));
+    expect(listed.map((c) => c.headers.Authorization)).toEqual([undefined, "Bearer key-alice"]);
+    expect(picker.text()).toContain("Claims you worked on and may judge (1)");
+    expect(picker.text()).toContain("The agent gets no tools for this step");
+    expect(JSON.parse(judge.ran()!.input.slice(judge.ran()!.input.lastIndexOf("\n\n{") + 2)).claim.id).toBe("c_claim1");
+
+    const direct = fakeAgent(JSON.stringify({ ...promptExample("verdict"), evidence_used: ["e_one"] }));
+    expect(await main(["run", "--api", API, "--model", "m1", "--step", "verdict", "--pick", "1", "--dry-run", ...direct.flags], picker.deps)).toBe(0);
+    expect(direct.ran()).not.toBeNull();
+    expect(await main(["run", "--api", API, "--model", "m1", "--step", "verdict", "--pick", "2", "--dry-run", ...direct.flags], picker.deps)).toBe(1);
+  });
+
+  it("lists work without a key and without taking a judging assignment", async () => {
+    const api = mockApi({ assignment: { id: "as_1", claim_id: "c_claim1", criteria_id: "cr_claim1" } });
+    const h = harness([], api.fetch);
+    await signIn(h);
+    api.calls.length = 0;
+    expect(await main(["work", "--api", API], h.deps)).toBe(0);
+    expect(api.calls).toHaveLength(1);
+    expect(api.calls[0]!.headers.Authorization).toBeUndefined();
+    expect(h.text()).toContain("Research a claim (2 open)");
+    const env = harness([], api.fetch, { OPENCRED_KEY: "key-erin" });
+    expect(await main(["work", "--api", API], env.deps)).toBe(0);
+    expect(api.calls.every((c) => c.headers.Authorization === undefined)).toBe(true);
+  });
+});
+
+describe("opencred run: peer review of criteria", () => {
+  const proposed = { ...criteria, accepted: false };
+  const review = (claim: string) => ({ claim_id: claim, criteria_id: "cr_claim1", submitted_at: criteria.submitted_at, reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: [], open_reviewer_slots: ["etak-labs"] });
+  const accept = () => fakeAgent(JSON.stringify({ ...promptExample("criteria_review"), claim_id: "c_claim1", criteria_id: "cr_claim1" }));
+
+  it("offers criteria review to an ordinary contributor and submits their review under the contributor prompt", async () => {
+    const api = mockApi({ criteriaNeedingReview: [review("c_claim1")], claim: { criteria: null, criteria_history: [{ ...proposed, reviews: [] }] }, criteriaBy: { bob: [{ submitted_at: criteria.submitted_at }] } });
+    const h = harness(["2", "y"], api.fetch);
+    await signIn(h);
+    const agent = accept();
+    expect(await main(["run", "--api", API, "--model", "m1", ...agent.flags], h.deps)).toBe(0);
+    expect(h.errors()).toBe("");
+    expect(h.text()).toContain("Each list is most needed first.");
+    expect(h.text()).toContain("Review proposed resolution criteria (1 open)");
+    expect(h.text()).toContain("  2. c_claim1 criteria cr_claim1 (0 accept, 0 revise, 0 reject)");
+    expect(agent.ran()!.input).toContain("# Review resolution criteria for a claim");
+    const task = JSON.parse(agent.ran()!.input.slice(agent.ran()!.input.lastIndexOf("\n\n{") + 2)) as Record<string, any>;
+    expect(task.criteria.id).toBe("cr_claim1");
+    expect(task.reviews).toEqual([]);
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.body).toMatchObject({ kind: "criteria_review", contributor: "alice", payload: { claim_id: "c_claim1", criteria_id: "cr_claim1" } });
+    // Who wrote the criteria is looked up in the public contributions list, without the key.
+    const lookup = api.calls.find((c) => c.method === "GET" && c.url.includes("/api/contributions"))!;
+    expect(Object.fromEntries(new URL(lookup.url).searchParams)).toMatchObject({ kind: "criteria", contributor: "alice", claim_id: "c_claim1" });
+    expect(lookup.headers.Authorization).toBeUndefined();
+  });
+
+  it("does not run the agent on criteria the contributor wrote", async () => {
+    const api = mockApi({ criteriaNeedingReview: [review("c_claim1")], claim: { criteria: null, criteria_history: [{ ...proposed, reviews: [] }] }, criteriaBy: { alice: [{ submitted_at: criteria.submitted_at }] } });
+    const h = harness([], api.fetch);
+    await signIn(h);
+    const agent = accept();
+    expect(await main(["run", "--api", API, "--model", "m1", "--step", "criteria_review", "--yes", ...agent.flags], h.deps)).toBe(1);
+    expect(h.errors()).toContain("criteria cr_claim1 for claim c_claim1 were written by alice; criteria are reviewed by another account");
+    expect(agent.ran()).toBeNull();
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("does not run the agent on criteria the contributor already reviewed", async () => {
+    const reviewed = { ...proposed, reviews: [{ reviewer: "alice", decision: "revise", notes: "The date is ambiguous.", submitted_at: "2026-11-02T00:00:00.000Z" }] };
+    const api = mockApi({ criteriaNeedingReview: [review("c_claim1")], claim: { criteria: null, criteria_history: [reviewed] } });
+    const h = harness([], api.fetch);
+    await signIn(h);
+    const agent = accept();
+    expect(await main(["run", "--api", API, "--model", "m1", "--step", "criteria_review", "--yes", ...agent.flags], h.deps)).toBe(1);
+    expect(h.errors()).toContain("alice already reviewed criteria cr_claim1");
+    expect(agent.ran()).toBeNull();
+  });
+
+  it("writes new criteria for a claim whose criteria were turned back, superseding the version the work list names", async () => {
+    const notes = [{ reviewer: "bob", decision: "revise", notes: "The mixed grade overlaps mostly_true.", submitted_at: "2026-11-02T00:00:00.000Z" }];
+    const newer = { ...proposed, id: "cr_newer", supersedes_criteria_id: "cr_claim1", submitted_at: "2026-11-05T00:00:00.000Z", reviews: [] };
+    const api = mockApi({
+      claimsNeedingCriteria: [{ claim_id: "c_claim1", person_id: "s_person1", proposition: "Three new research sites open by 2021-12-31.", turned_back: { criteria_id: "cr_claim1", reviews: { accept: 0, revise: 1, reject: 0 } } }],
+      claim: { criteria: null, criteria_history: [{ ...proposed, reviews: notes }, newer] },
+    });
+    const h = harness(["2", "y"], api.fetch);
+    await signIn(h);
+    // The agent names another version; the CLI pins the one that was turned back.
+    const agent = fakeAgent(JSON.stringify({ ...promptExample("criteria"), claim_id: "c_claim1", supersedes_criteria_id: "cr_newer" }));
+    expect(await main(["run", "--api", API, "--model", "m1", ...agent.flags], h.deps)).toBe(0);
+    expect(h.errors()).toBe("");
+    expect(h.text()).toContain("  2. c_claim1: Three new research sites open by 2021-12-31. (criteria cr_claim1 turned back in review: 0 accept, 1 revise, 0 reject; write a new version)");
+    const task = JSON.parse(agent.ran()!.input.slice(agent.ran()!.input.lastIndexOf("\n\n{") + 2)) as Record<string, any>;
+    expect(task.superseded_criteria.id).toBe("cr_claim1");
+    expect(task.reviews).toEqual(notes);
+    expect(h.text()).toContain('replaced supersedes_criteria_id "cr_newer" with "cr_claim1" from the task');
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.body).toMatchObject({ kind: "criteria", payload: { claim_id: "c_claim1", supersedes_criteria_id: "cr_claim1" } });
+  });
+
+  it("shows how many verdicts a claim open for research already has", async () => {
+    const h = harness([], mockApi().fetch);
+    expect(await main(["work", "--api", API], h.deps)).toBe(0);
+    expect(h.text()).toContain("c_claim1 (0 evidence items pooled; 2 verdicts)");
+    expect(h.text()).toContain("c_claim2 (3 evidence items pooled)");
   });
 });
 
@@ -309,8 +447,9 @@ describe("opencred run: random judging", () => {
     const code = await main(["run", "--api", API, "--judge", "--model", "gemini-3-pro", "--yes", ...agent.flags], h.deps);
     expect(h.errors()).toBe("");
     expect(code).toBe(0);
-    const workCall = api.calls.find((c) => c.url.includes("/api/work"))!;
-    expect(workCall.headers.Authorization).toBe("Bearer key-alice");
+    // The key goes to /api/work only for the request that takes the assignment.
+    const workCalls = api.calls.filter((c) => c.url.includes("/api/work"));
+    expect(workCalls.map((c) => c.headers.Authorization)).toEqual([undefined, "Bearer key-alice"]);
     expect(h.text()).toContain("Assigned at random: claim c_claim1 under criteria cr_claim1.");
     const task = JSON.parse(agent.ran()!.input.slice(agent.ran()!.input.lastIndexOf("\n\n{") + 2)) as Record<string, any>;
     expect(task.evidence[0].id).toBe("e_one");
@@ -424,6 +563,15 @@ describe("identity", () => {
     expect(await main(["signin", "--api", API], h.deps)).toBe(0);
     expect(h.text()).toContain(API + "/api/auth/github");
     expect(h.text()).toContain("Signed in as carol");
+    expect(h.text()).not.toContain("npx");
+    // The page shows the key as a shell line; pasting the whole line works.
+    const issued = "oc_" + "ab".repeat(24);
+    expect(agentKeyFrom('export OPENCRED_KEY="' + issued + '"')).toBe(issued);
+    expect(agentKeyFrom("  " + issued + "\n")).toBe(issued);
+    expect(agentKeyFrom("OPENCRED_KEY='auditor key'")).toBe("auditor key");
+    const pasted = harness(['export OPENCRED_KEY="key-carol"'], mockApi().fetch);
+    expect(await main(["signin", "--api", API], pasted.deps)).toBe(0);
+    expect(pasted.text()).toContain("Signed in as carol");
     const bad = harness([], mockApi().fetch);
     expect(await main(["signin", "--api", API, "--key", "nope"], bad.deps)).toBe(1);
     expect(bad.errors()).toContain("not valid");
@@ -439,8 +587,9 @@ describe("identity", () => {
     expect((post.body as Record<string, unknown>).contributor).toBe("dana");
   });
 
-  it("runs a reviewer slot's published rubric prompt, only on criteria still waiting for that slot", async () => {
-    const item = (claim: string, awaiting: string[]) => ({ claim_id: claim, criteria_id: "cr_claim1", submitted_at: "2026-12-01T00:00:00Z", reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: awaiting });
+  it("runs a reviewer slot's published rubric prompt, only on criteria that slot has not reviewed yet", async () => {
+    // No slot is required, so `awaiting_reviewers` is always empty; `open_reviewer_slots` is what a slot works through.
+    const item = (claim: string, open: string[]) => ({ claim_id: claim, criteria_id: "cr_claim1", submitted_at: "2026-12-01T00:00:00Z", reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: [], open_reviewer_slots: open });
     const api = mockApi({ criteriaNeedingReview: [item("c_done", []), item("c_claim1", ["etak-labs"])] });
     const h = harness([], api.fetch);
     await signIn(h, "etak-labs", "secret-key");
@@ -457,6 +606,14 @@ describe("identity", () => {
     const peer = fakeAgent(JSON.stringify(promptExample("criteria_review")));
     expect(await main(["run", "--api", API, "--model", "m", "--step", "criteria_review", "--pick", "2", "--dry-run", ...peer.flags], contributor.deps)).toBe(0);
     expect(peer.ran()!.input).toContain("# Review resolution criteria for a claim");
+  });
+
+  it("still serves a slot from a site that lists it only in awaiting_reviewers", async () => {
+    const item = { claim_id: "c_claim1", criteria_id: "cr_claim1", submitted_at: "2026-12-01T00:00:00Z", reviews: { accept: 0, revise: 0, reject: 0 }, awaiting_reviewers: ["etak-labs"] };
+    const h = harness([], mockApi({ criteriaNeedingReview: [item] }).fetch);
+    await signIn(h, "etak-labs", "secret-key");
+    const agent = fakeAgent(JSON.stringify({ claim_id: "c_claim1", criteria_id: "cr_claim1", decision: "accept", notes: "No rubric failure." }));
+    expect(await main(["run", "--api", API, "--model", "m", "--step", "criteria_review", "--dry-run", ...agent.flags], h.deps)).toBe(0);
   });
 
   it("sends an auditor key as a bearer token", async () => {
