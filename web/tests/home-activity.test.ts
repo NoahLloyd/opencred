@@ -1,6 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import type { ActivityEvent, ActivitySummary, LeaderboardRow } from "../src/lib/activity";
 import { ageLabel, brandOfFamily, HOME_ACTIVITY_ROWS, homeActivityFrom } from "../src/lib/home-activity";
+import {
+  clearSettledFreshFlags,
+  createInitialLiveFeedState,
+  dequeueNextLiveRow,
+  pruneExitingLiveRows,
+  reconcileLiveFeedRows,
+  rollCadenceMs,
+} from "../src/lib/live-feed-queue";
 
 const NOW = "2026-12-10T12:00:00.000Z";
 const SPLIT = { total: 0, imported: 0, contributed: 0 };
@@ -151,5 +159,100 @@ describe("home page activity: small helpers", () => {
       ageLabel(ago(50 * 3600_000), now),
       ageLabel(ago(-5_000), now),
     ]).toEqual(["14s", "2m", "3h", "2d", "0s"]);
+  });
+});
+
+describe("live recent checks roll-in queue", () => {
+  interface StubRow {
+    id: string;
+    age: string;
+  }
+
+  const row = (id: string, age = "1m"): StubRow => ({ id, age });
+
+  it("populates the initial snapshot directly without marking rows as freshly rolled in", () => {
+    let state = createInitialLiveFeedState<StubRow>();
+    // Still loading: stays uninitialized.
+    state = reconcileLiveFeedRows(state, [], 3, false);
+    expect(state.initialized).toBe(false);
+
+    state = reconcileLiveFeedRows(state, [row("r3"), row("r2"), row("r1")], 3, true);
+    expect(state.initialized).toBe(true);
+    expect(state.items.map((item) => [item.row.id, item.fresh])).toEqual([
+      ["r3", false],
+      ["r2", false],
+      ["r1", false],
+    ]);
+    expect(state.queue).toEqual([]);
+  });
+
+  it("queues unseen live rows oldest-first, rolls them in one by one, and exits displaced bottom rows", () => {
+    let state = reconcileLiveFeedRows(
+      createInitialLiveFeedState<StubRow>(),
+      [row("r3"), row("r2"), row("r1")],
+      3,
+      true,
+    );
+
+    // Two new rows arrive together (r5 is newest, r4 is older).
+    state = reconcileLiveFeedRows(
+      state,
+      [row("r5", "1s"), row("r4", "4s"), row("r3", "2m")],
+      3,
+      true,
+    );
+    expect(state.queue.map((r) => r.id)).toEqual(["r4", "r5"]);
+    // Existing r3 age updated in place without re-animating.
+    expect(state.items[0]!.row.age).toBe("2m");
+    expect(state.items[0]!.fresh).toBe(false);
+
+    // First roll-in: r4 enters at top, r1 marked exiting at bottom.
+    state = dequeueNextLiveRow(state, 3, 1_000);
+    expect(state.arrivalCount).toBe(1);
+    expect(state.lastDequeueAt).toBe(1_000);
+    expect(state.items.map((item) => [item.row.id, item.fresh, Boolean(item.exiting)])).toEqual([
+      ["r4", true, false],
+      ["r3", false, false],
+      ["r2", false, false],
+      ["r1", false, true],
+    ]);
+
+    // Prune exiting r1.
+    state = pruneExitingLiveRows(state);
+    expect(state.items.map((item) => item.row.id)).toEqual(["r4", "r3", "r2"]);
+
+    // Second roll-in: r5 lands on top of r4, r2 exits.
+    state = dequeueNextLiveRow(state, 3, 1_420);
+    expect(state.arrivalCount).toBe(2);
+    expect(state.queue).toEqual([]);
+    expect(state.items.map((item) => [item.row.id, item.fresh, Boolean(item.exiting)])).toEqual([
+      ["r5", true, false],
+      ["r4", true, false],
+      ["r3", false, false],
+      ["r2", false, true],
+    ]);
+
+    // Fresh flag clears once settled.
+    state = clearSettledFreshFlags(state, 3_200, 2_100);
+    expect(state.items[0]!.fresh).toBe(true);
+    expect(state.items[1]!.fresh).toBe(false);
+  });
+
+  it("rolls in the very first check live when the initial loaded feed was empty", () => {
+    let state = reconcileLiveFeedRows(createInitialLiveFeedState<StubRow>(), [], 3, true);
+    expect(state.initialized).toBe(true);
+    expect(state.items).toEqual([]);
+
+    state = reconcileLiveFeedRows(state, [row("first", "0s")], 3, true);
+    expect(state.queue.map((r) => r.id)).toEqual(["first"]);
+
+    state = dequeueNextLiveRow(state, 3, 500);
+    expect(state.items.map((item) => [item.row.id, item.fresh])).toEqual([["first", true]]);
+  });
+
+  it("uses brisk cadence for larger bursts", () => {
+    expect(rollCadenceMs(1)).toBe(420);
+    expect(rollCadenceMs(3)).toBe(420);
+    expect(rollCadenceMs(5)).toBe(240);
   });
 });

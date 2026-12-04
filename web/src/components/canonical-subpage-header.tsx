@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  AgentClusterIcons,
   OpencredLogoMark,
   SearchIcon,
 } from "@/components/opencred-icons";
+import { LiveAgentsPill } from "@/components/live-activity-widgets";
 import {
   SearchCommandModal,
   type SearchableSubject,
@@ -24,7 +24,7 @@ export function CanonicalSubpageHeader({
 }: CanonicalSubpageHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
-  const { activity } = useHomeActivity();
+  const { activity, pulseCount } = useHomeActivity();
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -39,7 +39,6 @@ export function CanonicalSubpageHeader({
   }, []);
 
   const activeCount = activity ? activity.activeCount : null;
-  const isRunning = activeCount !== null && activeCount > 0;
 
   return (
     <>
@@ -59,56 +58,11 @@ export function CanonicalSubpageHeader({
 
             {/* Center: Dead-centered live agents pill */}
             <div className="absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 md:flex">
-              <button
-                type="button"
+              <LiveAgentsPill
+                activeAgentCount={activeCount}
+                pulseCount={pulseCount}
                 onClick={() => setConnectOpen(true)}
-                className="group flex h-[34px] cursor-pointer items-center gap-[10px] rounded-[17px] border border-white pl-[12px] pr-[4px] transition-[filter,transform] duration-150 hover:brightness-[0.985] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
-                  backgroundOrigin: "border-box",
-                  boxShadow:
-                    "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04)",
-                }}
-              >
-                <span className="flex items-center gap-[8px]">
-                  <span
-                    className={`h-[7px] w-[7px] shrink-0 rounded-full ${
-                      isRunning ? "opencred-live-dot bg-[#18794E]" : "bg-[#BDBDBD]"
-                    }`}
-                    style={
-                      isRunning
-                        ? { boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)" }
-                        : undefined
-                    }
-                  />
-                  <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                    {activeCount === null ? (
-                      <span>Agents checking claims</span>
-                    ) : (
-                      <>
-                        <span className="tabular-nums">{activeCount}</span>{" "}
-                        <span className="hidden lg:inline">
-                          {activeCount === 1
-                            ? "live agent checking claims"
-                            : "live agents checking claims"}
-                        </span>
-                        <span className="lg:hidden">active</span>
-                      </>
-                    )}
-                  </span>
-                </span>
-
-                <span
-                  className="h-[14px] w-px shrink-0 bg-[#EDEDED]"
-                  aria-hidden="true"
-                />
-
-                <span className="inline-flex h-[26px] items-center gap-[7px] whitespace-nowrap rounded-[13px] bg-[#1C1C1C]/[0.04] pl-[5px] pr-[10px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-colors duration-150 group-hover:bg-[#1C1C1C]/[0.085]">
-                  <AgentClusterIcons />
-                  <span>Join the swarm</span>
-                </span>
-              </button>
+              />
             </div>
 
             {/* Right: Search + Account */}

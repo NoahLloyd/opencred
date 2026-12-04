@@ -120,6 +120,12 @@ const readSlots = processShared("store.read-slots", () => new Slots(MAX_OPEN_REC
 /** Keys written through this process's file system stores, by root and watched prefix, until taken. */
 const watchedWrites = processShared("store.watched-writes", () => new Map<string, Map<string, Set<string>>>());
 
+/** Listeners notified immediately when this process writes a key under a watched prefix. */
+const writeListeners = processShared(
+  "store.write-listeners",
+  () => new Map<string, Map<string, Set<(key: string) => void>>>(),
+);
+
 /**
  * Starts recording which keys under a prefix this process writes to the file system store at `root`
  * (through any FileSystemRecordStore on that directory). take() returns the keys written since the
@@ -146,11 +152,47 @@ export function watchRecordWrites(root: string, prefix: string): { take(): strin
   };
 }
 
+/**
+ * Calls `listener` whenever this process writes a key under `prefix` in the file system store at
+ * `root`. Returns an unsubscribe function. Used by live streams so accepted contributions wake
+ * connected clients without waiting for a poll interval.
+ */
+export function subscribeRecordWrites(root: string, prefix: string, listener: (key: string) => void): () => void {
+  const id = resolve(root);
+  let prefixes = writeListeners.get(id);
+  if (!prefixes) writeListeners.set(id, (prefixes = new Map()));
+  let listeners = prefixes.get(prefix);
+  if (!listeners) prefixes.set(prefix, (listeners = new Set()));
+  listeners.add(listener);
+  return () => {
+    const currentPrefixes = writeListeners.get(id);
+    const currentListeners = currentPrefixes?.get(prefix);
+    if (!currentListeners) return;
+    currentListeners.delete(listener);
+    if (currentListeners.size === 0) currentPrefixes?.delete(prefix);
+    if (currentPrefixes?.size === 0) writeListeners.delete(id);
+  };
+}
+
 function noteWrite(root: string, key: string): void {
   const prefixes = watchedWrites.get(root);
-  if (!prefixes) return;
-  for (const [prefix, keys] of prefixes) {
-    if (key.startsWith(prefix)) keys.add(key);
+  if (prefixes) {
+    for (const [prefix, keys] of prefixes) {
+      if (key.startsWith(prefix)) keys.add(key);
+    }
+  }
+  const listenerPrefixes = writeListeners.get(root);
+  if (listenerPrefixes) {
+    for (const [prefix, listeners] of listenerPrefixes) {
+      if (!key.startsWith(prefix)) continue;
+      for (const listener of [...listeners]) {
+        try {
+          listener(key);
+        } catch {
+          // Listener errors must never interfere with store writes.
+        }
+      }
+    }
   }
 }
 
