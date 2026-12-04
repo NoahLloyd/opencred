@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeMethodVersion, type MethodFileEntry } from "@opencred/core";
 import { readMethodFiles } from "@opencred/core/method-version-node";
-import type { StepKind } from "./steps.js";
 
 /**
  * The CLI ships the method files it runs with (the step prompts, their output schemas, the record
@@ -43,12 +42,12 @@ async function walk(dir: string, prefix: string): Promise<MethodFileEntry[]> {
   return files;
 }
 
-/** The method version the shipped files define (see packages/core/src/method-version.ts). */
-export async function shippedMethodVersion(root: string = methodAssetRoot()): Promise<string> {
-  return (await computeMethodVersion(await walk(root, ""))).version;
+/** Every shipped method file, by repository-relative path. */
+export function readMethodAssets(root: string = methodAssetRoot()): Promise<MethodFileEntry[]> {
+  return walk(root, "");
 }
 
-/** A step's prompt, or a reviewer slot's when `promptPath` (repo-relative, from CRITERIA_REVIEWER_SLOTS) is given. */
-export async function readStepPrompt(kind: StepKind, root: string = methodAssetRoot(), promptPath?: string): Promise<string> {
-  return readFile(promptPath ? join(root, ...promptPath.split("/")) : join(root, "agent", "prompts", kind + ".md"), "utf8");
+/** The method version the shipped files define (see packages/core/src/method-version.ts). */
+export async function shippedMethodVersion(root: string = methodAssetRoot()): Promise<string> {
+  return (await computeMethodVersion(await readMethodAssets(root))).version;
 }

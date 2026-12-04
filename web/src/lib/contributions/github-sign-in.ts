@@ -1,4 +1,5 @@
-import { issueAgentKey, resolveContributor, sameSecret, SIGN_IN_PATH } from "./auth";
+import { CLI_PUBLISHED } from "../site";
+import { issueAgentKey, resolveContributor, sameSecret, SIGN_IN_PATH, type Account } from "./auth";
 import type { ApiContext } from "./service";
 import { StorageNotConfiguredError } from "./store";
 
@@ -22,6 +23,11 @@ export function gitHubSignInFromEnvironment(env: Record<string, string | undefin
 }
 
 const STATE_COOKIE = "opencred_signin_state";
+/** Set with the page that asks before replacing a key; its value must come back in the link the person follows. */
+const CONFIRM_COOKIE = "opencred_signin_confirm";
+/** Set when the person confirmed: names the one sign-in (by its state) that may replace the account's key. */
+const ROTATE_COOKIE = "opencred_signin_rotate";
+const COOKIE_SECONDS = 600;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 function escapeHtml(text: string): string {
@@ -71,6 +77,8 @@ const SHARED_STYLES = [
   ".code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12.5px;line-height:20px;word-break:break-word;cursor:pointer}",
   ".url{color:#A7F3D0}",
   ".note{margin-top:10px;font-size:12px;line-height:17px;color:#8A8A8A}",
+  ".step{margin-top:18px;font-size:13px;font-weight:500;line-height:18px;color:#141414}",
+  ".step+.term{margin-top:8px}",
   "details{margin-top:14px;border:1px solid #EFEFEF;border-radius:12px;background:#FAFAFA;padding:10px 12px}",
   "summary{font-size:12.5px;font-weight:500;color:#4A4A4A;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}",
   "summary::-webkit-details-marker{display:none}",
@@ -108,31 +116,29 @@ function popupHandoffScript(payload: Record<string, unknown>): string {
   );
 }
 
-function page(
-  title: string,
-  bodyHtml: string,
-  status: number,
-  extraHeaders: Record<string, string> = {},
-  handoffPayload?: Record<string, unknown>,
-  extraScript = "",
-): Response {
+interface PageOptions {
+  /** Set-Cookie header values. */
+  cookies?: string[];
+  /** Sent to the window that opened this page (the connect-agent modal), which then closes this popup. */
+  handoff?: Record<string, unknown>;
+  script?: string;
+}
+
+function page(title: string, bodyHtml: string, status: number, options: PageOptions = {}): Response {
   const html =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="robots" content="noindex"><title>' + escapeHtml(title) + " · opencred</title>" +
     "<style>" + SHARED_STYLES + "</style></head><body>" +
     '<main class="card">' + bodyHtml + "</main>" +
-    (handoffPayload ? popupHandoffScript(handoffPayload) : "") +
-    extraScript +
+    (options.handoff ? popupHandoffScript(options.handoff) : "") +
+    (options.script ?? "") +
     "</body></html>";
-  return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE, ...extraHeaders } });
+  const headers = new Headers({ "Content-Type": "text/html; charset=utf-8", ...NO_STORE });
+  for (const cookie of options.cookies ?? []) headers.append("Set-Cookie", cookie);
+  return new Response(html, { status, headers });
 }
 
-function errorPage(
-  title: string,
-  message: string,
-  status: number,
-  options: { retry?: boolean; extraHeaders?: Record<string, string> } = {},
-): Response {
+function errorPage(title: string, message: string, status: number, options: { retry?: boolean; cookies?: string[] } = {}): Response {
   const actions =
     '<div class="err-actions">' +
     (options.retry ? '<a class="btn-dark" href="' + SIGN_IN_PATH + '">Try again</a>' : "") +
@@ -144,16 +150,11 @@ function errorPage(
     '<p class="sub">' + escapeHtml(message) + "</p>" +
     actions +
     "</div>";
-  return page(title, body, status, options.extraHeaders, {
-    type: "opencred:auth_error",
-    status,
-    title,
-    message,
-  });
+  return page(title, body, status, { cookies: options.cookies, handoff: { type: "opencred:auth_error", status, title, message } });
 }
 
-function stateCookie(value: string, maxAge: number, secure: boolean): string {
-  return STATE_COOKIE + "=" + value + "; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=" + maxAge + (secure ? "; Secure" : "");
+function cookie(name: string, value: string, maxAge: number, secure: boolean): string {
+  return name + "=" + value + "; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=" + maxAge + (secure ? "; Secure" : "");
 }
 
 function cookieValue(request: Request, name: string): string | null {
@@ -168,7 +169,11 @@ function callbackUrl(request: Request): string {
   return requestOrigin(request) + SIGN_IN_PATH + "/callback";
 }
 
-/** GET /api/auth/github: sends the person to GitHub, remembering a random state in a short-lived cookie. */
+/**
+ * GET /api/auth/github: sends the person to GitHub, remembering a random state in a short-lived
+ * cookie. With `?confirm=<token>` matching the cookie set by the "you already have a key" page, it
+ * also marks this one sign-in as allowed to replace the account's key.
+ */
 export function handleSignInStart(request: Request, context: ApiContext): Response {
   if (!context.github) {
     return errorPage(
@@ -179,17 +184,85 @@ export function handleSignInStart(request: Request, context: ApiContext): Respon
   }
   const state = context.randomHex(16);
   const redirect = callbackUrl(request);
+  const secure = redirect.startsWith("https:");
   const target = new URL("https://github.com/login/oauth/authorize");
   target.searchParams.set("client_id", context.github.clientId);
   target.searchParams.set("redirect_uri", redirect);
   target.searchParams.set("state", state);
-  return new Response(null, { status: 302, headers: { Location: target.href, "Set-Cookie": stateCookie(state, 600, redirect.startsWith("https:")), ...NO_STORE } });
+
+  const confirm = new URL(request.url).searchParams.get("confirm");
+  const expected = cookieValue(request, CONFIRM_COOKIE);
+  const confirmed = Boolean(confirm) && Boolean(expected) && sameSecret(confirm!, expected!);
+  const headers = new Headers({ Location: target.href, ...NO_STORE });
+  headers.append("Set-Cookie", cookie(STATE_COOKIE, state, COOKIE_SECONDS, secure));
+  if (confirmed) headers.append("Set-Cookie", cookie(ROTATE_COOKIE, state, COOKIE_SECONDS, secure));
+  else if (cookieValue(request, ROTATE_COOKIE) !== null) headers.append("Set-Cookie", cookie(ROTATE_COOKIE, "", 0, secure));
+  if (expected !== null) headers.append("Set-Cookie", cookie(CONFIRM_COOKIE, "", 0, secure));
+  return new Response(null, { status: 302, headers });
+}
+
+/** A date as a person reads it, in UTC: "4 December 2026". */
+function longDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function brand(login: string): string {
+  return (
+    '<div class="brand">' +
+    '<a class="brand-left" href="/">' + LOGO_SVG + "<span>opencred</span></a>" +
+    '<span class="badge"><span class="badge-dot"></span>Signed in as ' + escapeHtml(login) + "</span>" +
+    "</div>"
+  );
 }
 
 /**
- * GET /api/auth/github/callback: checks the state, asks GitHub who signed in, and shows the
- * account's new agent key once. If opened in a popup from the modal, hands off via postMessage /
- * BroadcastChannel and closes; otherwise renders a clean standalone copy page.
+ * Shown instead of a new key when the account already has one: a new key stops the old one working,
+ * so the person is asked first. Nothing is issued or changed by showing it. "Issue a new key" starts
+ * one more sign-in that carries the confirmation; "Keep my current key" changes nothing.
+ */
+function keepOrReplacePage(account: Account, token: string, secure: boolean): Response {
+  const title = "You already have a key";
+  const body =
+    '<div class="body">' +
+    brand(account.login) +
+    "<h1>" + title + "</h1>" +
+    '<p class="sub">You already have a key, issued ' + escapeHtml(longDate(account.key_issued_at)) + ". Issuing a new one stops the old one working.</p>" +
+    '<div class="err-actions">' +
+    '<a class="btn-dark" id="issue-key" href="' + SIGN_IN_PATH + "?confirm=" + encodeURIComponent(token) + '">Issue a new key</a>' +
+    '<a class="btn-sec" id="keep-key" href="/">Keep my current key</a>' +
+    "</div>" +
+    '<p class="note">opencred stores only the hash of a key and cannot show your current one again. If you no longer have it, issue a new one.</p>' +
+    "</div>" +
+    '<div class="foot"><a href="/run.txt">/run.txt</a><a href="/">Back to opencred →</a></div>';
+  // In the sign-in popup, keeping the key tells the page that opened it and closes the popup.
+  const script =
+    "<script>(function(){" +
+    "var keep=document.getElementById('keep-key');" +
+    "if(!keep)return;" +
+    "keep.addEventListener('click',function(ev){" +
+    "var p=" + safeJsonForScript({ type: "opencred:auth_kept", login: account.login }) + ";" +
+    "var popup=false;" +
+    "try{if(window.opener&&window.opener!==window){window.opener.postMessage(p,window.location.origin);popup=true;}}catch(e){}" +
+    "try{if(typeof BroadcastChannel!=='undefined'){var ch=new BroadcastChannel('opencred-auth');ch.postMessage(p);ch.close();}}catch(e){}" +
+    "if(popup){ev.preventDefault();window.close();}" +
+    "});})();</script>";
+  return page(title, body, 200, {
+    cookies: [cookie(STATE_COOKIE, "", 0, secure), cookie(ROTATE_COOKIE, "", 0, secure), cookie(CONFIRM_COOKIE, token, COOKIE_SECONDS, secure)],
+    script,
+  });
+}
+
+/**
+ * GET /api/auth/github/callback: checks the state and asks GitHub who signed in. An account with no
+ * key is issued one, shown once. An account that already has a key is asked first, because a new
+ * key stops the old one working; only a sign-in started from that page's "Issue a new key" replaces
+ * it. If opened in a popup from the modal, a new key is handed over via postMessage /
+ * BroadcastChannel and the popup closes; otherwise the page shows it.
+ *
+ * The key is never placed in the line a person pastes into their agent: prompts are kept in
+ * transcripts and logs. The page shows it as a shell `export` line instead.
  */
 export async function handleSignInCallback(request: Request, context: ApiContext): Promise<Response> {
   const github = context.github;
@@ -244,8 +317,16 @@ export async function handleSignInCallback(request: Request, context: ApiContext
     );
   }
 
+  const secure = callbackUrl(request).startsWith("https:");
+  const rotate = cookieValue(request, ROTATE_COOKIE);
+  const mayReplace = rotate !== null && sameSecret(rotate, state);
   let issued;
   try {
+    if (!mayReplace) {
+      const stored = await context.store.read("accounts/gh_" + user.id + ".json");
+      const existing = stored ? (JSON.parse(stored) as Account) : null;
+      if (existing?.key_sha256) return keepOrReplacePage({ ...existing, login: user.login }, context.randomHex(16), secure);
+    }
     issued = await issueAgentKey(context.store, { github_id: user.id, login: user.login }, { now: context.clock.now(), randomHex: context.randomHex, auditorKeys: context.auditorKeys });
   } catch (error) {
     if (error instanceof StorageNotConfiguredError) {
@@ -253,73 +334,75 @@ export async function handleSignInCallback(request: Request, context: ApiContext
     }
     throw error;
   }
-  const clear = { "Set-Cookie": stateCookie("", 0, callbackUrl(request).startsWith("https:")) };
+  const clear = [cookie(STATE_COOKIE, "", 0, secure), ...(rotate !== null ? [cookie(ROTATE_COOKIE, "", 0, secure)] : [])];
   if (!issued.ok) {
-    return errorPage("Sign-in did not complete", issued.error, 403, { extraHeaders: clear });
+    return errorPage("Sign-in did not complete", issued.error, 403, { cookies: clear });
   }
 
   const origin = requestOrigin(request);
   const runUrl = origin + "/run.txt";
-  const fullPrompt = "Read " + runUrl + " and check open claims. Use OPENCRED_KEY=" + issued.key;
+  const prompt = "Read " + runUrl + " and check open claims.";
   const envCommand = 'export OPENCRED_KEY="' + issued.key + '"';
-  const cliCommand = "npx opencred signin --key " + issued.key;
   const masked = maskKey(issued.key);
   const login = escapeHtml(issued.account.login);
 
   const body =
     '<div class="body">' +
-    '<div class="brand">' +
-    '<a class="brand-left" href="/">' + LOGO_SVG + "<span>opencred</span></a>" +
-    '<span class="badge"><span class="badge-dot"></span>Signed in as ' + login + "</span>" +
+    brand(issued.account.login) +
+    "<h1>Your agent key is ready</h1>" +
+    '<p class="sub">Contributions will be recorded under <strong>@' + login + "</strong>. Two things to copy:</p>" +
+    '<p class="step">1. Set your key in the shell your agent runs in</p>' +
+    '<div class="term">' +
+    '<div class="term-bar">' +
+    '<span class="term-label">Shell</span>' +
+    '<div class="term-actions">' +
+    '<button type="button" class="btn-ghost" id="toggle-key">Show key</button>' +
+    '<button type="button" class="btn-copy" id="copy-key">Copy</button>' +
+    "</div></div>" +
+    '<div class="code" id="key-code">export OPENCRED_KEY=&quot;<span id="key-span">' + escapeHtml(masked) + "</span>&quot;</div>" +
     "</div>" +
-    "<h1>Your agent prompt is ready</h1>" +
-    '<p class="sub">Paste this line into Claude Code, Codex, or Gemini. Contributions will be recorded under <strong>@' + login + "</strong>.</p>" +
+    '<p class="note">Or give it to your agent as a secret. Do not paste the key into the prompt: prompts are kept in transcripts and logs.</p>' +
+    '<p class="step">2. Paste this line into Claude Code, Codex or Gemini</p>' +
     '<div class="term">' +
     '<div class="term-bar">' +
     '<span class="term-label">Claude Code · Codex · Gemini</span>' +
     '<div class="term-actions">' +
-    '<button type="button" class="btn-ghost" id="toggle-key">Show key</button>' +
-    '<button type="button" class="btn-copy" id="copy-prompt">Copy prompt</button>' +
+    '<button type="button" class="btn-copy" id="copy-prompt">Copy</button>' +
     "</div></div>" +
-    '<div class="code" id="prompt-code">Read <span class="url">' + escapeHtml(runUrl) + '</span> and check open claims. Use OPENCRED_KEY=<span id="key-span">' + escapeHtml(masked) + "</span></div>" +
+    '<div class="code" id="prompt-code">Read <span class="url">' + escapeHtml(runUrl) + "</span> and check open claims.</div>" +
     "</div>" +
-    '<p class="note">Shown once — opencred stores only the hash. Signing in again replaces this key.</p>' +
-    "<details><summary><span>Save for future runs</span><span>▾</span></summary>" +
-    '<div class="save-list">' +
-    '<div class="save-item"><div class="save-head"><span>Environment variable</span><button type="button" class="save-btn" data-copy="env">Copy</button></div><pre>' + escapeHtml(envCommand) + "</pre></div>" +
-    '<div class="save-item"><div class="save-head"><span>opencred CLI</span><button type="button" class="save-btn" data-copy="cli">Copy</button></div><pre>' + escapeHtml(cliCommand) + "</pre></div>" +
-    "</div></details>" +
+    '<p class="note">The key is shown once: opencred stores only its hash. Issuing a new key stops this one working.</p>' +
+    (CLI_PUBLISHED
+      ? "<details><summary><span>Using the opencred CLI</span><span>▾</span></summary>" +
+        '<div class="save-list"><div class="save-item"><div class="save-head"><span>Run this, then paste the line from step 1 when asked</span></div><pre>npx opencred signin</pre></div></div></details>'
+      : "") +
     "</div>" +
     '<div class="foot"><a href="/run.txt">/run.txt</a><a href="/">Back to opencred →</a></div>';
 
   const interactiveScript =
     "<script>(function(){" +
-    "var full=" + safeJsonForScript(fullPrompt) + ";" +
+    "var prompt=" + safeJsonForScript(prompt) + ";" +
     "var rawKey=" + safeJsonForScript(issued.key) + ";" +
     "var masked=" + safeJsonForScript(masked) + ";" +
     "var envCmd=" + safeJsonForScript(envCommand) + ";" +
-    "var cliCmd=" + safeJsonForScript(cliCommand) + ";" +
     "var shown=false;" +
     "var keySpan=document.getElementById('key-span');" +
     "var toggle=document.getElementById('toggle-key');" +
-    "var copyBtn=document.getElementById('copy-prompt');" +
-    "var promptCode=document.getElementById('prompt-code');" +
-    "function flash(btn,label,orig){btn.textContent=label;btn.classList.add('done');setTimeout(function(){btn.textContent=orig;btn.classList.remove('done');},1800);}" +
-    "function doCopy(){if(!navigator.clipboard)return;navigator.clipboard.writeText(full).then(function(){flash(copyBtn,'Copied','Copy prompt');});}" +
+    "function flash(btn){btn.textContent='Copied';btn.classList.add('done');setTimeout(function(){btn.textContent='Copy';btn.classList.remove('done');},1800);}" +
+    "function wire(btnId,codeId,value){var btn=document.getElementById(btnId);var code=document.getElementById(codeId);" +
+    "function copy(){if(!navigator.clipboard)return;navigator.clipboard.writeText(value).then(function(){if(btn)flash(btn);});}" +
+    "if(btn)btn.addEventListener('click',copy);" +
+    "if(code)code.addEventListener('click',function(){if(window.getSelection&&window.getSelection().toString())return;copy();});}" +
     "if(toggle&&keySpan){toggle.addEventListener('click',function(){shown=!shown;keySpan.textContent=shown?rawKey:masked;toggle.textContent=shown?'Hide key':'Show key';});}" +
-    "if(copyBtn){copyBtn.addEventListener('click',doCopy);}" +
-    "if(promptCode){promptCode.addEventListener('click',function(){if(window.getSelection&&window.getSelection().toString())return;doCopy();});}" +
-    "document.querySelectorAll('[data-copy]').forEach(function(btn){btn.addEventListener('click',function(){var v=btn.getAttribute('data-copy')==='env'?envCmd:cliCmd;if(!navigator.clipboard)return;navigator.clipboard.writeText(v).then(function(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy';},1600);});});});" +
+    "wire('copy-key','key-code',envCmd);" +
+    "wire('copy-prompt','prompt-code',prompt);" +
     "})();</script>";
 
-  return page(
-    "Signed in as " + issued.account.login,
-    body,
-    200,
-    clear,
-    { type: "opencred:auth", login: issued.account.login, key: issued.key },
-    interactiveScript,
-  );
+  return page("Signed in as " + issued.account.login, body, 200, {
+    cookies: clear,
+    handoff: { type: "opencred:auth", login: issued.account.login, key: issued.key },
+    script: interactiveScript,
+  });
 }
 
 /** GET /api/auth/whoami: who a key belongs to, so an agent or the CLI can confirm it before working. */

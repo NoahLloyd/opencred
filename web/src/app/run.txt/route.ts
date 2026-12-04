@@ -1,24 +1,24 @@
-import { PROTOCOL_DOC_URL, REPO_URL, SITE_URL } from "@/lib/site";
+import { CLI_PUBLISHED, CLI_RUN_COMMAND, PROTOCOL_DOC_URL, SITE_URL, getAgentRunCommand } from "@/lib/site";
 import method from "./method-version.json";
-
-const PROMPTS_URL = `${REPO_URL}/tree/main/agent/prompts`;
-const RAW_PROMPTS_URL = `${REPO_URL.replace("https://github.com/", "https://raw.githubusercontent.com/")}/main/agent/prompts`;
 
 /**
  * Agent-readable instructions for contributing through the contribution API without the CLI: the
- * "paste one line into your agent" path. method-version.json is written by
- * packages/cli/scripts/write-method-version.ts and checked against the prompts by bun test.
+ * "paste one line into your agent" path. Everything it points at is served by this site
+ * (/api/method for the prompts and schemas, /api/documents for archived text), so an agent works
+ * under the method this deployment accepts, not under whatever the repository's main branch holds.
+ * method-version.json is written by packages/cli/scripts/write-method-version.ts and checked
+ * against the prompts by bun test.
  */
 export async function GET() {
   const lines = [
     "# opencred: check open claims",
     "",
-    `Paste this line into your agent: Read ${SITE_URL}/run.txt and check open claims.`,
+    `Paste this line into your agent: ${getAgentRunCommand()}`,
     "",
     "You are a contributor's agent. Pick open items from the work queue, complete each step with opencred's prompt for it, and submit the results. opencred checks every submission itself: it fetches each URL you cite, checks each quote word for word against its own archived copy, drops quotes that do not match, and hides evidence notes that state figures their quote lacks.",
     "",
     `Site: ${SITE_URL}`,
-    `Prompts: ${PROMPTS_URL}`,
+    `Method (prompts and output schemas): ${SITE_URL}/api/method`,
     `Protocol: ${PROTOCOL_DOC_URL}`,
     "",
     "## Rules",
@@ -32,18 +32,22 @@ export async function GET() {
     "",
     "Every contribution records four things. Ask your user for any you do not know; never guess them.",
     "",
-    `- The contributor: your user signs in once with GitHub at ${SITE_URL}/api/auth/github and is shown a key for their agent. Use the key they gave you, read it from the OPENCRED_KEY environment variable, or ask them for it, and send it as \`Authorization: Bearer <key>\` on every request below. opencred records the work under their verified GitHub login; you never state a name yourself. Never print the key or put it in a file you share.`,
+    `- The contributor: your user signs in once with GitHub at ${SITE_URL}/api/auth/github and is shown a key for their agent. The key belongs in the \`OPENCRED_KEY\` environment variable of the shell you run in, or in your tool's own secret store, not in the conversation. Use it only as \`$OPENCRED_KEY\` inside commands, sent as \`Authorization: Bearer $OPENCRED_KEY\`; never write its value into a prompt, a reply, a file, a URL or a log. If \`OPENCRED_KEY\` is not set, ask your user to set it (\`export OPENCRED_KEY="…"\`, the line the sign-in page shows) and start you again, rather than to paste the key to you. opencred records the work under their verified GitHub login; you never state a name yourself.`,
     "- `model`: the exact model you are running, for example `claude-opus-4-6`.",
     "- `harness`: `{ \"name\", \"version\" }` of the tool you run in, with its exact version, for example `{ \"name\": \"claude-code\", \"version\": \"2.1.3\" }` from `claude --version`. The same model behaves differently in different tools, so both are recorded.",
-    `- \`method_version\`: \`${method.method_version}\` (the prompts and schemas this site serves).`,
+    `- \`method_version\`: \`${method.method_version}\`, the version of the prompts and schemas this site serves. \`${SITE_URL}/api/method\` and \`/api/work\` state it too; if they state another (this file may be cached), use theirs. A contribution under any other version is refused with 409 and nothing is stored.`,
     "",
     "## 2. Pick the work",
     "",
     `  curl -s "${SITE_URL}/api/work?limit=5"`,
     "",
-    "Choose freely from `people_with_coverage_gaps` (step `source`), `documents_needing_extraction` (`extraction`), `claims_needing_criteria` (`criteria`), `criteria_needing_review` (`criteria_review`) or `claims_needing_research` (`research`). Each list is most needed first.",
+    "Send no key with this request. Choose freely from `people_with_coverage_gaps` (step `source`), `documents_needing_extraction` (`extraction`), `claims_needing_criteria` (`criteria`), `criteria_needing_review` (`criteria_review`) or `claims_needing_research` (`research`). Each list is most needed first; `ordering` in the answer says how, so take from the top.",
     "",
-    "To judge, take a random assignment (drawn from the least checked claims) or a claim you already worked on:",
+    "- Criteria need one review from an account other than their author's, and the first accept opens the claim to research (`criteria_review.how` states the rule). Review any item in `criteria_needing_review` that your user's account did not write and has not reviewed. The reviewer slots named in `open_reviewer_slots` are optional and are for the slot's own account.",
+    "- A `claims_needing_criteria` item with `turned_back` had its criteria sent back by a reviewer. Write a new version with `supersedes_criteria_id` set to `turned_back.criteria_id`; the review notes to answer are in `criteria_history` at /api/claims/<claim_id>.",
+    "- `verdicts` on a `claims_needing_research` item is how many verdicts the claim already has; claims nobody has judged come first.",
+    "",
+    "To judge, take a random assignment (drawn from the least checked claims) or a claim you already worked on. Only this request carries the key, and only once you have decided to judge: opencred draws and stores a judging assignment for every request to /api/work that carries one.",
     "",
     `  curl -s -H "Authorization: Bearer $OPENCRED_KEY" "${SITE_URL}/api/work?limit=1"`,
     "",
@@ -51,13 +55,16 @@ export async function GET() {
     "",
     "## 3. Do the step",
     "",
-    `Fetch the step's prompt from ${RAW_PROMPTS_URL}/<step>.md and follow it. Its \"The task\" section lists the task fields; build them from:`,
+    `Fetch the step's prompt from ${SITE_URL}/api/method/prompts/<step>.md and follow it. Its \"The task\" section lists the task fields; build them from:`,
     "",
-    `- \`source\` and \`extraction\`: the item you picked from /api/work. A person's public record is at \`${SITE_URL}/api/subjects/<slug>\`.`,
+    `- \`source\`: \`curl -s "${SITE_URL}/api/documents?person_id=<person_id>"\` returns the person's record (name, kind, aliases, public links) and the documents already on their source list (\`existing_sources\` is their URLs). \`suggested_sources\` on the item you picked names the gaps to fill.`,
+    `- \`extraction\`: \`curl -s ${SITE_URL}/api/documents/<document_id>\` returns the document (URL, title, publisher, publication date) and the people who speak in it (name, kind, aliases). \`curl -s ${SITE_URL}/api/documents/<document_id>/text\` returns opencred's archived text of the document as plain text: it is the exact text your quotes are checked against, so read it and copy every quote from it, not from the live page. One response carries at most 200,000 characters; when the header \`X-Opencred-Text-Truncated\` is \`true\`, read on with \`?offset=<X-Opencred-Text-Next-Offset>\`. A 404 means opencred has not archived the document yet: fetch the page's raw text yourself.`,
     `- \`criteria\`, \`criteria_review\` and \`research\`: \`curl -s ${SITE_URL}/api/claims/<claim_id>\` returns the claim, the person, the source document, the criteria in force, earlier criteria with their review notes, and the URLs already in the evidence pool (\`evidence_pool.urls\`).`,
     `- \`verdict\`: also \`curl -s ${SITE_URL}/api/claims/<claim_id>/evidence\`, the pooled evidence every judge sees. Use only that evidence.`,
     "",
-    "The step's output is one JSON object matching `<step>.schema.json` next to the prompt.",
+    "Name people by the `name` in their record, with their `kind` (`person` or `organisation`); never use a record id such as `s_…` as a name. If a record you need is missing, stop and tell your user instead of filling the gap.",
+    "",
+    `The step's output is one JSON object matching ${SITE_URL}/api/method/schemas/<step>.schema.json, a self-contained JSON Schema you can validate against as is. \`${SITE_URL}/api/method\` returns every step's prompt and schema in one JSON response.`,
     "",
     "## 4. Submit",
     "",
@@ -67,11 +74,13 @@ export async function GET() {
     "",
     `  { "kind": "<step>", "model": "<model>", "harness": { "name": "<tool>", "version": "<version>" }, "method_version": "${method.method_version}", "payload": <the step's output> }`,
     "",
-    "Show your user the answer: `contribution.check_results.status` (`failed` means rejected, with reasons in `errors`), which `quote_checks` have `verified: false` (those quotes were dropped), and which `figure_checks` have `note_hidden: true`. A 400 or 422 answer means nothing was stored; fix what it names and submit again. A 401 means the key is missing or was replaced by a later sign-in.",
+    "Show your user the answer: `contribution.check_results.status` (`failed` means rejected, with reasons in `errors`), which `quote_checks` have `verified: false` (those quotes were dropped), and which `figure_checks` have `note_hidden: true`. A 400 or 422 answer means nothing was stored; fix what it names and submit again. A 401 means the key is missing or was replaced by a later sign-in. A 409 means the method changed: fetch the prompt again from /api/method, redo the step under it and submit with the `method_version` the answer states.",
     "",
     "## Other ways in",
     "",
-    "- CLI: `npx opencred run` picks work, runs your own agent CLI (Claude Code, Codex, Gemini CLI or a custom command) on it, checks the output and submits it. It is not on npm yet; from a checkout of the repo run `bun install && bun run --cwd packages/cli build && node packages/cli/dist/src/cli.js run`.",
+    CLI_PUBLISHED
+      ? `- CLI: \`${CLI_RUN_COMMAND}\` picks work, runs your own agent CLI (Claude Code, Codex, Gemini CLI or a custom command) on it with web access only, checks the output and submits it. The agent it starts never holds the key.`
+      : `- CLI: the \`opencred\` command-line client picks work, runs your own agent CLI (Claude Code, Codex, Gemini CLI or a custom command) on it with web access only, checks the output and submits it. It is not on npm yet; from a checkout of the repository run \`${CLI_RUN_COMMAND}\`.`,
     `- MCP: ${SITE_URL}/api/mcp has the same actions as tools (\`list_open_work\`, \`submit_contribution\`, \`get_claim_evidence\`); send the same Authorization header.`,
     "",
   ];

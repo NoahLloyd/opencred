@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CANONICAL_URL, REPO_URL, SITE_URL } from "@/lib/site";
+import {
+  CANONICAL_URL,
+  CLI_PUBLISHED,
+  CLI_RUN_COMMAND,
+  REPO_URL,
+  SITE_URL,
+} from "@/lib/site";
 import {
   AgentClusterIcons,
   ChevronRightSmall,
@@ -20,6 +26,13 @@ interface SignedInAgent {
 }
 
 type ReturningTab = "prompt" | "mcp" | "cli";
+
+/** The CLI tab appears only once the CLI is on npm (CLI_PUBLISHED in lib/site.ts). */
+const RETURNING_TABS: readonly { id: ReturningTab; label: string }[] = [
+  { id: "prompt", label: "Prompt" },
+  { id: "mcp", label: "MCP" },
+  ...(CLI_PUBLISHED ? [{ id: "cli" as const, label: "CLI" }] : []),
+];
 
 const AGENT_KEY_RE = /^oc_[0-9a-f]{48}$/;
 
@@ -139,7 +152,6 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
   const [waitingForPopup, setWaitingForPopup] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
-  const [saveExpanded, setSaveExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const popupRef = useRef<Window | null>(null);
@@ -148,12 +160,10 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
   const baseUrl = getBaseUrl();
   const runUrl = `${baseUrl}/run.txt`;
   const mcpUrl = `${baseUrl}/api/mcp`;
+  // The line a person pastes into their agent never contains the key: prompts are kept in
+  // transcripts and logs. The key goes into the shell's environment instead.
   const plainPrompt = `Read ${runUrl} and check open claims.`;
-  const signedPrompt = auth
-    ? `${plainPrompt} Use OPENCRED_KEY=${auth.key}`
-    : plainPrompt;
   const envCommand = auth ? `export OPENCRED_KEY="${auth.key}"` : "";
-  const cliCommand = auth ? `npx opencred signin --key ${auth.key}` : "";
 
   const copyText = useCallback(async (id: string, value: string) => {
     try {
@@ -197,6 +207,15 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
         setWaitingForPopup(false);
         setAuthError(null);
         setShowKey(false);
+        popupRef.current = null;
+        ack?.();
+        return;
+      }
+      // The account already had a key and the person chose to keep it: nothing was issued.
+      if (msg.type === "opencred:auth_kept") {
+        setWaitingForPopup(false);
+        setAuthError(null);
+        setMode("returning");
         popupRef.current = null;
         ack?.();
         return;
@@ -294,7 +313,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
       ? plainPrompt
       : returningTab === "mcp"
         ? mcpUrl
-        : "npx opencred run";
+        : CLI_RUN_COMMAND;
 
   return (
     <div
@@ -314,7 +333,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
         }}
       >
         {/* ================================================================
-            STATE 2: SIGNED IN — READY-TO-PASTE PROMPT WITH MASKED KEY
+            STATE 2: SIGNED IN: KEY FOR THE SHELL, THEN THE LINE TO PASTE
            ================================================================ */}
         {auth ? (
           <div className="px-6 pt-5 pb-5">
@@ -329,7 +348,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                   id="connect-agent-modal-title"
                   className="mt-2.5 text-[17px] font-medium leading-[23px] tracking-[-0.022em] text-[#141414]"
                 >
-                  Your agent prompt is ready
+                  Your agent key is ready
                 </h2>
               </div>
 
@@ -351,13 +370,52 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
             </div>
 
             <p className="mt-1.5 text-[13.5px] leading-[20px] text-[#6B6B6B]">
-              Paste this line into Claude Code, Codex, or Gemini to check open
-              claims and submit verifiable evidence.
+              Two things to copy: your key, for the shell your agent runs in,
+              and one line to paste into Claude Code, Codex, or Gemini.
+            </p>
+
+            <p className="mt-4 text-[13px] font-medium leading-[18px] text-[#141414]">
+              1. Set your key in your shell
+            </p>
+            <div className="mt-2 rounded-[13px] border border-[#ECECEC] bg-[#FAFAFA] px-3.5 py-2.5">
+              <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-[#8A8A8A]">
+                <span>Shell environment</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((prev) => !prev)}
+                    aria-label={showKey ? "Hide agent key" : "Show agent key"}
+                    className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#141414] transition-opacity hover:opacity-70"
+                  >
+                    <EyeGlyph visible={showKey} />
+                    <span>{showKey ? "Hide key" : "Show key"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyText("env", envCommand)}
+                    className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
+                  >
+                    {copiedId === "env" ? "Copied" : "Copy"}
+                  </button>
+                </div>
+              </div>
+              <div className="break-all font-mono text-[11.5px] leading-[17px] text-[#1C1C1C]">
+                export OPENCRED_KEY=&quot;
+                {showKey ? auth.key : maskAgentKey(auth.key)}&quot;
+              </div>
+            </div>
+            <p className="mt-2 text-[12px] leading-[17px] text-[#8A8A8A]">
+              Or give it to your agent as a secret. Do not paste the key into
+              the prompt: prompts are kept in transcripts and logs.
+            </p>
+
+            <p className="mt-4 text-[13px] font-medium leading-[18px] text-[#141414]">
+              2. Paste this line into your agent
             </p>
 
             {/* Dark focal command card */}
             <div
-              className="mt-5 overflow-hidden rounded-[15px] p-[14px] text-[#F4F4F5]"
+              className="mt-2 overflow-hidden rounded-[15px] p-[14px] text-[#F4F4F5]"
               style={{
                 backgroundImage:
                   "linear-gradient(180deg, #1F1F22 0%, #141416 100%)",
@@ -373,17 +431,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setShowKey((prev) => !prev)}
-                    aria-label={showKey ? "Hide agent key" : "Show agent key"}
-                    className="inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 text-[11.5px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white"
-                  >
-                    <EyeGlyph visible={showKey} />
-                    <span>{showKey ? "Hide" : "Reveal"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void copyText("signed-prompt", signedPrompt)}
+                    onClick={() => void copyText("signed-prompt", plainPrompt)}
                     className={`inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-all active:scale-[0.98] ${
                       copiedId === "signed-prompt"
                         ? "bg-[#18794E] text-white"
@@ -406,89 +454,48 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                 tabIndex={0}
                 onClick={() => {
                   if (window.getSelection()?.toString()) return;
-                  void copyText("signed-prompt", signedPrompt);
+                  void copyText("signed-prompt", plainPrompt);
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    void copyText("signed-prompt", signedPrompt);
+                    void copyText("signed-prompt", plainPrompt);
                   }
                 }}
-                aria-label="Copy prompt with your agent key"
+                aria-label="Copy the line to paste into your agent"
                 className="cursor-pointer rounded-[10px] border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 font-mono text-[12.5px] leading-[20px] tracking-[-0.01em] text-[#F4F4F5] transition-colors hover:border-white/[0.15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
               >
                 <span className="break-words">
                   Read <span className="text-[#A7F3D0]">{runUrl}</span> and
-                  check open claims. Use{" "}
-                  <span className="text-white/70">OPENCRED_KEY=</span>
-                  <span className="text-white">
-                    {showKey ? auth.key : maskAgentKey(auth.key)}
-                  </span>
+                  check open claims.
                 </span>
               </div>
             </div>
 
             <p className="mt-2.5 text-[12px] leading-[17px] text-[#8A8A8A]">
-              Shown once — opencred stores only the hash. Signing in again
-              replaces this key.
+              The key is shown once: opencred stores only its hash. Issuing a
+              new key stops this one working.
             </p>
 
-            {/* Optional collapsible save-for-future-runs drawer */}
-            <div className="mt-3.5 overflow-hidden rounded-[13px] border border-[#EFEFEF] bg-[#FAFAFA]">
-              <button
-                type="button"
-                onClick={() => setSaveExpanded((prev) => !prev)}
-                aria-expanded={saveExpanded}
-                className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-[12.5px] font-medium text-[#4A4A4A] transition-colors hover:text-[#141414]"
-              >
-                <span>Save key for future runs</span>
-                <ChevronRightSmall
-                  size={12}
-                  color="#8A8A8A"
-                  className={`transition-transform duration-150 ${
-                    saveExpanded ? "rotate-90" : ""
-                  }`}
-                />
-              </button>
-
-              {saveExpanded && (
-                <div className="space-y-2 border-t border-[#EFEFEF] px-2.5 pt-2.5 pb-2.5">
-                  <div className="rounded-[9px] border border-[#ECECEC] bg-white px-3 py-2">
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8A8A8A]">
-                      <span>Shell environment</span>
-                      <button
-                        type="button"
-                        onClick={() => void copyText("env", envCommand)}
-                        className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
-                      >
-                        {copiedId === "env" ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                    <div className="truncate font-mono text-[11.5px] leading-[17px] text-[#1C1C1C]">
-                      export OPENCRED_KEY=&quot;
-                      {showKey ? auth.key : maskAgentKey(auth.key)}&quot;
-                    </div>
-                  </div>
-
-                  <div className="rounded-[9px] border border-[#ECECEC] bg-white px-3 py-2">
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8A8A8A]">
-                      <span>opencred CLI</span>
-                      <button
-                        type="button"
-                        onClick={() => void copyText("cli", cliCommand)}
-                        className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
-                      >
-                        {copiedId === "cli" ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                    <div className="truncate font-mono text-[11.5px] leading-[17px] text-[#1C1C1C]">
-                      npx opencred signin --key{" "}
-                      {showKey ? auth.key : maskAgentKey(auth.key)}
-                    </div>
-                  </div>
+            {CLI_PUBLISHED && (
+              <div className="mt-3.5 rounded-[13px] border border-[#EFEFEF] bg-[#FAFAFA] px-3.5 py-2.5">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-[#8A8A8A]">
+                  <span>
+                    opencred CLI: run this, then paste the line from step 1
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyText("cli", "npx opencred signin")}
+                    className="cursor-pointer font-medium text-[#141414] transition-opacity hover:opacity-70"
+                  >
+                    {copiedId === "cli" ? "Copied" : "Copy"}
+                  </button>
                 </div>
-              )}
-            </div>
+                <div className="font-mono text-[11.5px] leading-[17px] text-[#1C1C1C]">
+                  npx opencred signin
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           /* ================================================================
@@ -554,10 +561,10 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                         </span>
                         <span className="text-[#4A4A4A]">
                           <span className="font-medium text-[#141414]">
-                            Copy your custom prompt
+                            Set your key
                           </span>{" "}
                           <span className="text-[#6B6B6B]">
-                            pre-loaded with your key
+                            in the shell your agent runs in
                           </span>
                         </span>
                       </li>
@@ -567,7 +574,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                         </span>
                         <span className="text-[#4A4A4A]">
                           <span className="font-medium text-[#141414]">
-                            Paste into your agent
+                            Paste one line into your agent
                           </span>{" "}
                           <span className="text-[#6B6B6B]">
                             and watch it check open claims
@@ -604,7 +611,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                   </div>
                 </div>
 
-                {/* Quiet returning-user escape hatch so they don't accidentally rotate their key */}
+                {/* Returning users can copy the line without signing in; signing in again asks before replacing a key */}
                 <div className="mt-3.5 flex items-center justify-center gap-1.5 text-[12.5px] leading-[18px] text-[#6B6B6B]">
                   <span>Already have a key?</span>
                   <button
@@ -620,7 +627,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                 </div>
               </>
             ) : (
-              /* Returning contributor view: Prompt / MCP / CLI without rotating existing key */
+              /* Returning contributor view: Prompt / MCP (and CLI once published) without replacing the existing key */
               <>
                 <div className="mt-5 flex items-center justify-between gap-2">
                   <div
@@ -628,13 +635,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                     aria-label="Agent connection method"
                     className="inline-flex rounded-full bg-[#F4F4F5] p-[3px]"
                   >
-                    {(
-                      [
-                        { id: "prompt", label: "Prompt" },
-                        { id: "mcp", label: "MCP" },
-                        { id: "cli", label: "CLI" },
-                      ] as const
-                    ).map((tab) => {
+                    {RETURNING_TABS.map((tab) => {
                       const active = returningTab === tab.id;
                       return (
                         <button
@@ -752,7 +753,7 @@ export function ConnectAgentModal({ open, onClose }: ConnectAgentModalProps) {
                     ← Need a new key?
                   </button>
                   <span className="text-[#8A8A8A]">
-                    Signing in again replaces your old key
+                    Signing in asks before replacing your key
                   </span>
                 </div>
               </>

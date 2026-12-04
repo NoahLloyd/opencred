@@ -5,15 +5,19 @@
   "description": "Command-line client for opencred: pick open work, run your own agent on one step, and submit the result for checking.",
   "type": "module",
   "license": "MIT",
-  "bin": {
-    "opencred": "./dist/src/cli.js"
+  "homepage": "https://opencred.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/opencred-ai/opencred.git",
+    "directory": "packages/cli"
   },
-  "main": "./dist/src/index.js",
-  "types": "./dist/src/index.d.ts",
+  "bin": {
+    "opencred": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
   "exports": {
     ".": {
-      "types": "./dist/src/index.d.ts",
-      "import": "./dist/src/index.js"
+      "import": "./dist/index.js"
     }
   },
   "files": [
@@ -25,15 +29,17 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && bun scripts/build-assets.ts",
+    "build": "tsc --noEmit && bun scripts/build.ts",
+    "prepack": "bun scripts/build.ts && bun scripts/publish-manifest.ts strip",
+    "postpack": "bun scripts/publish-manifest.ts restore",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
-  "dependencies": {
-    "@opencred/core": "workspace:*"
-  },
   "devDependencies": {
+    "@opencred/core": "workspace:*",
     "@types/bun": "^1.2.15",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
     "typescript": "^5.9.3"
   }
 }

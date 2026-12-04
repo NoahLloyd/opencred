@@ -578,8 +578,14 @@ describe("GitHub sign-in", () => {
     expect(submitted.status).toBe(201);
     expect(submitted.body.contribution.contributor).toBe("Octo-Cat");
 
+    // A second sign-in asks before replacing the key (tests/sign-in.test.ts covers that page); once confirmed, it issues a new one.
     const again = await signIn(context);
-    const second = /oc_[0-9a-f]{48}/.exec(await (await again.callback("code=the-code&state=" + again.state)).text())![0];
+    const token = /confirm=([0-9a-f]+)/.exec(await (await again.callback("code=the-code&state=" + again.state)).text())![1]!;
+    const restart = handleSignInStart(new Request("https://opencred.ai/api/auth/github?confirm=" + token, { headers: { cookie: "opencred_signin_confirm=" + token } }), context);
+    const restartState = new URL(restart.headers.get("location")!).searchParams.get("state")!;
+    const restartCookies = "opencred_signin_state=" + restartState + "; opencred_signin_rotate=" + restartState;
+    const confirmed = await handleSignInCallback(new Request("https://opencred.ai/api/auth/github/callback?code=the-code&state=" + restartState, { headers: { cookie: restartCookies } }), context);
+    const second = /oc_[0-9a-f]{48}/.exec(await confirmed.text())![0];
     expect(second).not.toBe(key);
     expect((await who(key)).status).toBe(401);
     expect((await who(second)).body.contributor).toBe("Octo-Cat");
