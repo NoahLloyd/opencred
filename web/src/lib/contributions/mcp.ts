@@ -4,6 +4,16 @@ import { StorageNotConfiguredError } from "./store";
 /** MCP protocol versions this server speaks, newest first. */
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
+/** Most JSON-RPC messages one POST may carry as a batch. */
+export const MCP_MAX_BATCH_MESSAGES = 20;
+
+/**
+ * Most tools/call messages one POST may carry. The messages of a batch run at the same time, and a
+ * tool call can cost a read of the whole work list or the fetching of every page a contribution
+ * cites, so this bounds what one request can set off.
+ */
+export const MCP_MAX_TOOL_CALLS_PER_REQUEST = 5;
+
 const SCHEMA_URL = "https://github.com/opencred-ai/opencred/blob/main/packages/core/schemas/contribution.schema.json";
 const PROMPTS_URL = "https://github.com/opencred-ai/opencred/tree/main/agent/prompts";
 
@@ -146,6 +156,17 @@ async function handleMessage(context: ApiContext, request: Request, message: unk
 export async function handleMcpPost(context: ApiContext, request: Request, body: unknown): Promise<{ status: number; body: unknown | null }> {
   if (Array.isArray(body)) {
     if (body.length === 0) return { status: 400, body: rpcError(null, -32600, "Invalid Request") };
+    // A batch is checked whole before any of it runs: over a limit, nothing is done and the answer says which limit.
+    if (body.length > MCP_MAX_BATCH_MESSAGES) {
+      return { status: 400, body: mcpInvalidRequest("a batch may hold at most " + MCP_MAX_BATCH_MESSAGES + " messages and this one holds " + body.length + "; send the rest in further requests") };
+    }
+    const toolCalls = body.filter((message) => isPlainObject(message) && message.method === "tools/call").length;
+    if (toolCalls > MCP_MAX_TOOL_CALLS_PER_REQUEST) {
+      return {
+        status: 400,
+        body: mcpInvalidRequest("a request may hold at most " + MCP_MAX_TOOL_CALLS_PER_REQUEST + " tools/call messages and this one holds " + toolCalls + "; send the rest in further requests"),
+      };
+    }
     const responses = (await Promise.all(body.map((message) => handleMessage(context, request, message)))).filter((r) => r !== null);
     return responses.length === 0 ? { status: 202, body: null } : { status: 200, body: responses };
   }
@@ -155,4 +176,9 @@ export async function handleMcpPost(context: ApiContext, request: Request, body:
 
 export function mcpParseError() {
   return rpcError(null, -32700, "Parse error");
+}
+
+/** A request refused as a whole, before any message in it ran, with the reason in words. */
+export function mcpInvalidRequest(reason: string) {
+  return rpcError(null, -32600, "Invalid Request: " + reason);
 }
