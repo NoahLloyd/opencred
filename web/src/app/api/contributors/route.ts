@@ -14,6 +14,6 @@ export async function OPTIONS() {
 
 export async function GET(request: Request) {
   const window = normalizeLeaderboardWindow(new URL(request.url).searchParams.get("window"));
-  const { state } = await loadLiveStateForWeb();
-  return NextResponse.json(listContributorsLeaderboard(state, new Date(), { window }), { headers: CORS_HEADERS });
+  const { state, seed } = await loadLiveStateForWeb();
+  return NextResponse.json(listContributorsLeaderboard(state, new Date(), { window, seed }), { headers: CORS_HEADERS });
 }

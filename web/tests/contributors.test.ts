@@ -8,7 +8,8 @@ import { RecordStoreArchiveStore } from "../src/lib/contributions/archive-store"
 import { resolveContributor, type ContributorIdentity } from "../src/lib/contributions/auth";
 import { getClaimContext } from "../src/lib/contributions/claim-context";
 import { handleSignInCallback, handleSignInStart, type GitHubSignIn } from "../src/lib/contributions/github-sign-in";
-import type { SeedRecords } from "../src/lib/contributions/seed";
+import { loadEtakSeed, type SeedRecords } from "../src/lib/contributions/seed";
+import { activitySummary, seedOnlyState } from "../src/lib/activity";
 import type { ApiContext } from "../src/lib/contributions/service";
 import { assembleState, loadState, type StoredContribution } from "../src/lib/contributions/state";
 import { FileSystemRecordStore } from "../src/lib/contributions/store";
@@ -394,6 +395,21 @@ describe("contributor leaderboard, profiles, and claim pages", () => {
       submitted_at: submittedAt,
     };
   }
+
+  it("shows Etak Labs' imported dataset beside the all-time leaderboard, unranked, with the activity summary's counts", async () => {
+    const seed = await loadEtakSeed();
+    const state = seedOnlyState(seed);
+    const allTime = listContributorsLeaderboard(state, AT, { window: "all", seed });
+    const summaryRow = activitySummary(state, seed, AT).leaderboard.rows.find((row) => row.imported)!;
+    expect(allTime.imported).toMatchObject({ handle: "etak-labs", name: "Etak Labs", verified: summaryRow.total, verdicts: summaryRow.steps.verdict });
+    expect(allTime.imported!.verified).toBeGreaterThan(0);
+    expect(allTime.imported!.people_count).toBeGreaterThan(0);
+    // Not ranked or counted among accounts, and only on the all-time window.
+    expect(allTime.rows.some((row) => row.handle.toLowerCase() === "etak-labs")).toBe(false);
+    expect(allTime.total_verified).toBe(0);
+    expect(listContributorsLeaderboard(state, AT, { window: "day", seed }).imported).toBeNull();
+    expect(listContributorsLeaderboard(state, AT, { window: "all" }).imported).toBeNull();
+  });
 
   it("ranks volunteer contributors, computes rank proximity, and renders pre-verdict claim pages cleanly", async () => {
     const t1 = new Date(AT.getTime() - 20 * DAY).toISOString();
