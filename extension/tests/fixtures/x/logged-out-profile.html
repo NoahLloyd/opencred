@@ -1,0 +1,132 @@
+<!-- fixture {"url":"https://x.com/sama","expect":["sam-altman","sam-altman","sam-altman","elon-musk"]} -->
+<!--
+  The logged-out x.com profile page, reduced from the markup the live site served for /sama on
+  3 December 2026. It has no data-testid attributes at all. Class names are omitted except the few
+  that carry layout; the element structure, dir/lang attributes and link addresses are as served.
+
+  Expected marks: the page heading (the URL names /sama and the heading displays @sama), the two
+  posts whose author link is /sama, and the embedded post whose author link is /elonmusk.
+  Not marked: the OpenAI affiliation badge beside the name (a link with no text), the embedded
+  OpenAI post (not a subject), and the post by another account that mentions @sama.
+-->
+<main>
+  <div>
+    <div>
+      <a aria-label="Opens profile photo" href="/sama/photo"><div><img alt="@sama" /></div></a>
+    </div>
+    <div>
+      <span class="name-group"
+        ><h1 dir="auto"><span>Sam Altman</span></h1
+        ><div class="badges"
+          ><span aria-label="Verified account" role="button" tabindex="0"><svg></svg></span
+          ><a aria-label="OpenAI" href="/OpenAI"><img alt="OpenAI" /></a></div
+        ></span
+      >
+      <span><span dir="ltr">@sama</span></span>
+    </div>
+  </div>
+  <div dir="auto"><span>The mission of OpenAI is to ensure that AGI benefits all of humanity</span></div>
+
+  <!-- A post by the profile's account that embeds a post by a non-subject. -->
+  <article id="post-embeds-non-subject">
+    <div>
+      <div>
+        <div><a href="/sama" aria-current="page"><div><img alt="@sama" /></div></a></div>
+        <div>
+          <span class="name-group"
+            ><a href="/sama" aria-current="page"><div dir="auto"><span>Sam Altman</span></div></a
+            ><div class="badges"
+              ><span aria-label="Verified account" role="button" tabindex="0"><svg></svg></span
+              ><a aria-label="OpenAI" href="/OpenAI"><img alt="OpenAI" /></a></div
+            ></span
+          >
+          <span><a href="/sama" aria-current="page"><span dir="ltr">@sama</span></a></span>
+        </div>
+      </div>
+      <span><a href="/sama/status/2128248766792618217">Dec 2</a></span>
+    </div>
+    <div dir="auto" lang="en"><span>Dots come to Plus today! And the EU.</span></div>
+    <div>
+      <div role="link" data-href="/OpenAI/status/2128136924430991456" data-slot="embedded-tweet-frame" tabindex="0">
+        <a aria-hidden="true" href="/OpenAI/status/2128136924430991456" tabindex="-1"></a>
+        <article id="embedded-non-subject">
+          <div>
+            <a href="/OpenAI"><div><img alt="@OpenAI" /></div></a>
+            <div>
+              <span class="name-group"
+                ><a href="/OpenAI"><div dir="auto"><span>OpenAI</span></div></a
+                ><div class="badges"><span aria-label="Verified account" role="button" tabindex="0"><svg></svg></span></div></span
+              >
+              <span><a href="/OpenAI"><span dir="ltr">@OpenAI</span></a></span>
+            </div>
+            <span><a href="/OpenAI/status/2128136924430991456">Dec 2</a></span>
+          </div>
+          <div dir="auto" lang="en"><span>Dots are now included in Plus, Pro, Business, and Enterprise plans worldwide.</span></div>
+        </article>
+      </div>
+    </div>
+  </article>
+
+  <!-- A post by the profile's account that embeds a post by another subject. Its avatar link
+       carries text (initials, as shown when the picture fails to load); the mark still goes
+       beside the name link, not the avatar. -->
+  <article id="post-embeds-subject">
+    <div>
+      <div>
+        <div><a href="/sama" aria-current="page"><div>SA</div></a></div>
+        <div>
+          <span class="name-group"
+            ><a href="/sama" aria-current="page"><div dir="auto"><span>Sam Altman</span></div></a
+            ><div class="badges"
+              ><span aria-label="Verified account" role="button" tabindex="0"><svg></svg></span
+              ><a aria-label="OpenAI" href="/OpenAI"><img alt="OpenAI" /></a></div
+            ></span
+          >
+          <span><a href="/sama" aria-current="page"><span dir="ltr">@sama</span></a></span>
+        </div>
+      </div>
+      <span><a href="/sama/status/2127000000000000001">Nov 29</a></span>
+    </div>
+    <div dir="auto" lang="en"><span>Interesting.</span></div>
+    <div>
+      <div role="link" data-href="/elonmusk/status/2126000000000000002" data-slot="embedded-tweet-frame" tabindex="0">
+        <a aria-hidden="true" href="/elonmusk/status/2126000000000000002" tabindex="-1"></a>
+        <article id="embedded-subject">
+          <div>
+            <a href="/elonmusk"><div><img alt="@elonmusk" /></div></a>
+            <div>
+              <span class="name-group"
+                ><a href="/elonmusk"><div dir="auto"><span>Elon Musk</span></div></a
+                ><div class="badges"><span aria-label="Verified account" role="button" tabindex="0"><svg></svg></span></div></span
+              >
+              <span><a href="/elonmusk"><span dir="ltr">@elonmusk</span></a></span>
+            </div>
+            <span><a href="/elonmusk/status/2126000000000000002">Nov 27</a></span>
+          </div>
+          <div dir="auto" lang="en"><span>An example post.</span></div>
+        </article>
+      </div>
+    </div>
+  </article>
+
+  <!-- A post by another account that only mentions the subject. Never marked. -->
+  <article id="post-mentions-subject">
+    <div>
+      <div>
+        <div><a href="/someoneelse"><div><img alt="@someoneelse" /></div></a></div>
+        <div>
+          <span class="name-group"
+            ><a href="/someoneelse"><div dir="auto"><span>Someone Else</span></div></a
+            ><div class="badges"></div></span
+          >
+          <span><a href="/someoneelse"><span dir="ltr">@someoneelse</span></a></span>
+        </div>
+      </div>
+      <span><a href="/someoneelse/status/2125000000000000003">Nov 25</a></span>
+    </div>
+    <div dir="auto" lang="en">
+      <span>Replying to </span><a href="/sama"><span dir="ltr">@sama</span></a
+      ><span> I disagree with </span><a href="/elonmusk">@elonmusk</a><span> here.</span>
+    </div>
+  </article>
+</main>

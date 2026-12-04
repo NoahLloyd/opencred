@@ -1,0 +1,115 @@
+<!-- fixture {"url":"https://x.com/home","expect":["sam-altman","elon-musk"]} -->
+<!--
+  The logged-in x.com timeline, written from the data-testid structure the extension was first
+  built against. This markup could not be captured from the live site (it needs an account), so it
+  is a reconstruction, not a recording.
+
+  Expected marks: the post whose author link is /sama and the reply whose author link is /elonmusk.
+-->
+<main>
+  <!-- True positive: a post by a subject. -->
+  <article id="subject-post" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/sama"><div dir="ltr"><span><span>Sam Altman</span></span></div></a></div>
+      <div class="row">
+        <a href="/sama" tabindex="-1"><div dir="ltr"><span>@sama</span></div></a>
+        <span>·</span>
+        <a href="/sama/status/2128248766792618217"><time datetime="2026-12-02T18:00:00.000Z">Dec 2</time></a>
+      </div>
+    </div>
+    <div data-testid="tweetText" lang="en"><span>A post.</span></div>
+  </article>
+
+  <!-- False positive 3: a non-subject with an affiliation badge linking to a subject (GiveWell). -->
+  <article id="affiliation-badge" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row">
+        <a href="/randomemp"><div dir="ltr"><span><span>Random Employee</span></span></div></a>
+        <a href="/GiveWell"><img alt="" width="16" height="16" /></a>
+      </div>
+      <div class="row">
+        <a href="/randomemp" tabindex="-1"><div dir="ltr"><span>@randomemp</span></div></a>
+        <span>·</span>
+        <a href="/randomemp/status/2120000000000000002"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a>
+      </div>
+    </div>
+    <div data-testid="tweetText" lang="en"><span>A post.</span></div>
+  </article>
+
+  <!-- A non-subject with the same display name as a subject. The name is never evidence. -->
+  <article id="same-display-name" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/samaltman_fake"><div dir="ltr"><span><span>Sam Altman</span></span></div></a></div>
+      <div class="row">
+        <a href="/samaltman_fake" tabindex="-1"><div dir="ltr"><span>@samaltman_fake</span></div></a>
+        <span>·</span>
+        <a href="/samaltman_fake/status/2120000000000000003"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a>
+      </div>
+    </div>
+    <div data-testid="tweetText" lang="en"><span>A post.</span></div>
+  </article>
+
+  <!-- A repost: "Sam Altman reposted" links to /sama, but the post's author is someone else. -->
+  <article id="reposted-by-subject" data-testid="tweet">
+    <div data-testid="socialContext"><a href="/sama"><span>Sam Altman reposted</span></a></div>
+    <div data-testid="User-Name">
+      <div class="row"><a href="/someoneelse"><div dir="ltr"><span><span>Someone Else</span></span></div></a></div>
+      <div class="row">
+        <a href="/someoneelse" tabindex="-1"><div dir="ltr"><span>@someoneelse</span></div></a>
+        <span>·</span>
+        <a href="/someoneelse/status/2120000000000000004"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a>
+      </div>
+    </div>
+    <div data-testid="tweetText" lang="en"><span>A post mentioning </span><a href="/sama">@sama</a><span>.</span></div>
+  </article>
+
+  <!-- True positive: a reply by a subject. "Replying to @handle" names someone else and never matches. -->
+  <article id="subject-reply" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/elonmusk"><div dir="ltr"><span><span>Elon Musk</span></span></div></a></div>
+      <div class="row">
+        <a href="/elonmusk" tabindex="-1"><div dir="ltr"><span>@elonmusk</span></div></a>
+        <span>·</span>
+        <a href="/elonmusk/status/2120000000000000005"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a>
+      </div>
+    </div>
+    <div>Replying to <a href="/someoneelse">@someoneelse</a></div>
+    <div data-testid="tweetText" lang="en"><span>A reply.</span></div>
+  </article>
+
+  <!-- A reply by a non-subject to a subject. -->
+  <article id="reply-to-subject" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/someoneelse"><div dir="ltr"><span><span>Someone Else</span></span></div></a></div>
+      <div class="row">
+        <a href="/someoneelse" tabindex="-1"><div dir="ltr"><span>@someoneelse</span></div></a>
+        <span>·</span>
+        <a href="/someoneelse/status/2120000000000000006"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a>
+      </div>
+    </div>
+    <div>Replying to <a href="/sama">@sama</a></div>
+    <div data-testid="tweetText" lang="en"><span>A reply.</span></div>
+  </article>
+
+  <!-- A name block whose "@handle" link points at a different profile than its text says. -->
+  <article id="mismatched-handle-link" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/sama"><div dir="ltr"><span><span>Sam Altman</span></span></div></a></div>
+      <div class="row">
+        <a href="/sama" tabindex="-1"><div dir="ltr"><span>@someoneelse</span></div></a>
+      </div>
+    </div>
+  </article>
+
+  <!-- A name block that links to a post by someone other than the name it shows. -->
+  <article id="post-by-another-author" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/sama"><div dir="ltr"><span><span>Sam Altman</span></span></div></a></div>
+      <div class="row">
+        <a href="/sama" tabindex="-1"><div dir="ltr"><span>@sama</span></div></a>
+        <span>·</span>
+        <a href="/someoneelse/status/2120000000000000007"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a>
+      </div>
+    </div>
+  </article>
+</main>

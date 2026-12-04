@@ -37,14 +37,24 @@ export function isSafeHttpUrl(raw: string | null | undefined): string | null {
   return null;
 }
 
+/**
+ * Resolves an asset path from the dataset (an avatar) to a URL on opencred.ai. Anything hosted
+ * elsewhere is refused, so the extension only ever loads images from opencred.ai.
+ */
 export function resolveAssetUrl(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed || trimmed.startsWith('//')) return null;
   if (trimmed.startsWith('/')) {
     return `${OPENCRED_ORIGIN}${trimmed}`;
   }
-  return isSafeHttpUrl(trimmed);
+  const safe = isSafeHttpUrl(trimmed);
+  if (!safe) return null;
+  try {
+    return new URL(safe).origin === OPENCRED_ORIGIN ? safe : null;
+  } catch {
+    return null;
+  }
 }
 
 export function formatIntegerScore(score: number): string {
@@ -133,28 +143,6 @@ export function formatClaimTypeLabel(type: string | null | undefined): string {
       return 'Guidance';
     default:
       return 'Claim';
-  }
-}
-
-export function formatOutcomeLabel(outcome: string | null | undefined): {
-  label: string;
-  tone: 'good' | 'bad' | 'neutral';
-} {
-  switch ((outcome ?? '').toLowerCase()) {
-    case 'true':
-      return { label: 'Resolved true', tone: 'good' };
-    case 'mostly_true':
-      return { label: 'Mostly true', tone: 'good' };
-    case 'mixed':
-      return { label: 'Mixed', tone: 'neutral' };
-    case 'mostly_false':
-      return { label: 'Mostly false', tone: 'bad' };
-    case 'false':
-      return { label: 'Resolved false', tone: 'bad' };
-    case 'unresolvable':
-      return { label: 'Unresolvable', tone: 'neutral' };
-    default:
-      return { label: 'Mixed', tone: 'neutral' };
   }
 }
 
@@ -268,4 +256,18 @@ export function initialsForName(name: string): string {
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+}
+
+/**
+ * What the record says about agreement on a claim, in a few words. Agreement is stated only when
+ * the claim has two or more verdicts and the record says they did not disagree; a claim with one
+ * verdict has nothing to agree with, so only the count is given.
+ */
+export function judgesLabel(claim: Pick<Claim, 'judges_disagree' | 'checked'>): string {
+  if (claim.judges_disagree === true) return 'Judges disagreed';
+  const verdicts = claim.checked?.verdicts;
+  if (typeof verdicts !== 'number' || !Number.isFinite(verdicts) || verdicts < 1) return '';
+  const count = Math.round(verdicts);
+  if (count < 2) return '1 verdict';
+  return claim.judges_disagree === false ? `${count} verdicts agreed` : `${count} verdicts`;
 }

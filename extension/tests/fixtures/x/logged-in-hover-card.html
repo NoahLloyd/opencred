@@ -1,0 +1,29 @@
+<!-- fixture {"url":"https://x.com/home","expect":["sam-altman"]} -->
+<!--
+  Hover cards, logged-in markup (a reconstruction; see logged-in-timeline.html).
+
+  False positive 3 (bio mention): the card of an account that is not a subject, whose bio mentions
+  one. The mention is an "@handle" link with no display-name link of its own, so it never matches.
+  True positive: the card of a subject, matched by its name link and "@handle" link to /sama; the
+  mention of another subject in its bio is ignored.
+-->
+<main>
+  <div id="non-subject-card" data-testid="HoverCard">
+    <div class="col">
+      <a href="/randomuser"><span>Random User</span></a>
+      <a href="/randomuser"><span>@randomuser</span></a>
+      <div>Disagreeing with <a href="/elonmusk">@elonmusk</a> since 2019</div>
+      <a href="/randomuser/following"><span>120 Following</span></a>
+    </div>
+  </div>
+
+  <div id="subject-card" data-testid="HoverCard">
+    <div class="col">
+      <a href="/sama"><img alt="" width="48" height="48" /></a>
+      <a href="/sama"><span>Sam Altman</span></a>
+      <a href="/sama"><span>@sama</span></a>
+      <div>Sometimes replies to <a href="/elonmusk">@elonmusk</a></div>
+      <a href="/sama/verified_followers"><span>3M Followers</span></a>
+    </div>
+  </div>
+</main>

@@ -1,6 +1,6 @@
 import type {
   Claim,
-  ConfidenceLevel,
+  ConfidenceState,
   Interval80,
   SubScoreKey,
   SubScores,
@@ -14,22 +14,55 @@ export interface OrderedSubScore {
   key: SubScoreKey;
   label: string;
   value: number;
-  confidence: ConfidenceLevel;
+  confidence: ConfidenceState;
   n_resolved?: number;
   interval_80?: Interval80 | null;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-export function normalizeConfidence(confidence?: ConfidenceLevel): ConfidenceLevel {
-  if (confidence === 'low' || confidence === 'medium' || confidence === 'high') {
-    return confidence;
+/**
+ * Reads a confidence level as the record states it. A missing or unrecognised value is
+ * 'unstated': it is never assumed to be high.
+ */
+export function normalizeConfidence(confidence?: string | null): ConfidenceState {
+  const lowered = typeof confidence === 'string' ? confidence.trim().toLowerCase() : '';
+  if (lowered === 'low' || lowered === 'medium' || lowered === 'high') {
+    return lowered;
   }
-  return 'high';
+  return 'unstated';
 }
 
-export function shouldShowInlineMark(subject: Pick<Subject, 'confidence'>): boolean {
-  return normalizeConfidence(subject.confidence) !== 'low';
+/** True only for a confidence the record states as high or medium. */
+export function isScoreConfidence(confidence: ConfidenceState): confidence is 'high' | 'medium' {
+  return confidence === 'high' || confidence === 'medium';
+}
+
+export type ScoreDisplay =
+  | { kind: 'score'; confidence: 'high' | 'medium'; text: string }
+  | { kind: 'insufficient' | 'low' | 'unstated'; label: string };
+
+/**
+ * What to show in place of a person's score. A number is shown only when the record has enough
+ * resolved claims and states high or medium confidence; otherwise the reason is shown in words.
+ */
+export function scoreDisplay(
+  subject: Pick<Subject, 'score' | 'confidence' | 'insufficient_record'>,
+): ScoreDisplay {
+  if (subject.insufficient_record === true) {
+    return { kind: 'insufficient', label: 'Insufficient record' };
+  }
+  const confidence = normalizeConfidence(subject.confidence);
+  if (confidence === 'low') return { kind: 'low', label: 'Low confidence' };
+  if (confidence === 'unstated') return { kind: 'unstated', label: 'Confidence not stated' };
+  return { kind: 'score', confidence, text: formatScore(subject.score) };
+}
+
+/** Inline marks are shown only where a score would be shown. */
+export function shouldShowInlineMark(
+  subject: Pick<Subject, 'score' | 'confidence' | 'insufficient_record'>,
+): boolean {
+  return scoreDisplay(subject).kind === 'score';
 }
 
 // Pure neutral + semantic palette matching opencred canonical Paper tokens.
@@ -111,10 +144,11 @@ export function outcomeMeta(
         textColor: isLight ? '#6B6B6B' : '#8A8A93',
       };
     default:
+      // An outcome this version does not recognise is unknown, not a verdict of its own.
       return {
-        label: 'Mixed',
+        label: 'Unknown outcome',
         dotColor: neutralDot,
-        textColor: isLight ? '#6B6B6B' : '#A0A0A8',
+        textColor: isLight ? '#6B6B6B' : '#8A8A93',
       };
   }
 }
@@ -140,12 +174,12 @@ export function createStageMarkSvg(
   score: number,
   size: number,
   surface: SurfaceTheme = 'dark',
-  confidence: ConfidenceLevel = 'high',
+  confidence: ConfidenceState = 'high',
   colorOverride?: string,
 ): SVGSVGElement {
   const color = colorOverride ?? scoreColor(score, surface);
   const share = Math.max(0, Math.min(1, score / 100));
-  const isMedium = normalizeConfidence(confidence) === 'medium';
+  const isMedium = confidence === 'medium';
 
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 14 14');
@@ -194,24 +228,19 @@ export function createStageMarkSvg(
   return svg;
 }
 
-export function filledSegmentCount(score: number, total = 10): number {
-  const clamped = Math.max(0, Math.min(100, score));
-  const raw = total === 10 ? clamped / 10 : (clamped / 100) * total;
-  return Math.max(0, Math.min(total, Math.round(raw)));
-}
-
 function normalizeSubScoreEntry(
   raw: SubScoreValue | undefined,
 ): {
   value: number;
-  confidence: ConfidenceLevel;
+  confidence: ConfidenceState;
   n_resolved?: number;
   interval_80?: Interval80 | null;
 } | null {
   if (typeof raw === 'number' && Number.isFinite(raw)) {
+    // A bare number carries no confidence level.
     return {
       value: raw,
-      confidence: 'high',
+      confidence: 'unstated',
       interval_80: null,
     };
   }
@@ -238,6 +267,10 @@ function normalizeSubScoreEntry(
   return null;
 }
 
+/**
+ * Sub-scores in display order. With `excludeLowConfidence`, only sub-scores the record states as
+ * high or medium confidence are returned; low and unstated ones are left out.
+ */
 export function orderedSubScores(
   subScores: SubScores | undefined,
   options?: { excludeLowConfidence?: boolean },
@@ -248,7 +281,7 @@ export function orderedSubScores(
   for (const entry of SUB_SCORE_ORDER) {
     const normalized = normalizeSubScoreEntry(subScores[entry.key]);
     if (!normalized) continue;
-    if (excludeLow && normalized.confidence === 'low') continue;
+    if (excludeLow && !isScoreConfidence(normalized.confidence)) continue;
     items.push({
       key: entry.key,
       label: entry.label,

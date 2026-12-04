@@ -51,6 +51,13 @@ export default defineContentScript({
     let remountPending = false;
     const pendingRoots = new Set<Element>();
 
+    // start() and stop() bracket everything that listens or observes, so the script can be stopped
+    // when the page is hidden and started again when the browser restores it from the back/forward
+    // cache.
+    let running = false;
+    let generation = 0;
+    let unsubscribeStorage: (() => void) | null = null;
+
     const isPlatformEnabled = (): boolean => {
       if (platform === 'x') return settings.enabledX;
       if (platform === 'linkedin') return settings.enabledLinkedIn;
@@ -59,6 +66,7 @@ export default defineContentScript({
 
     const runScan = (): void => {
       debounceTimer = null;
+      if (!running) return;
 
       if (!isPlatformEnabled()) {
         pendingRoots.clear();
@@ -103,6 +111,7 @@ export default defineContentScript({
     };
 
     const scheduleScan = (full = false): void => {
+      if (!running) return;
       if (full) {
         fullScanPending = true;
         pendingRoots.clear();
@@ -121,44 +130,56 @@ export default defineContentScript({
       scheduleScan(true);
     };
 
+    const isOwnNode = (node: Node | null): boolean =>
+      popover.isOwnNode(node) || deepView.isOwnNode(node) || isOwnMarkNode(node);
+
+    /** Queues an element for the next incremental scan. Returns false once a full scan is pending. */
+    const queueRoot = (root: Element): void => {
+      if (fullScanPending) return;
+      pendingRoots.add(root);
+      if (pendingRoots.size > MAX_INCREMENTAL_ROOTS) {
+        fullScanPending = true;
+        pendingRoots.clear();
+      }
+    };
+
     const domObserver = new MutationObserver((mutations) => {
       let hasRelevantChange = false;
 
       for (const mutation of mutations) {
-        if (
-          popover.isOwnNode(mutation.target) ||
-          deepView.isOwnNode(mutation.target) ||
-          isOwnMarkNode(mutation.target)
-        ) {
+        if (isOwnNode(mutation.target)) continue;
+
+        // A page that reuses its nodes changes a name, a handle or a link address in place. The
+        // element is scanned again so a mark never stays beside an account it no longer names.
+        if (mutation.type === 'characterData') {
+          const parent = mutation.target.parentElement;
+          if (parent) {
+            hasRelevantChange = true;
+            queueRoot(parent);
+          }
           continue;
         }
+        if (mutation.type === 'attributes') {
+          if (mutation.target.nodeType === Node.ELEMENT_NODE) {
+            hasRelevantChange = true;
+            queueRoot(mutation.target as Element);
+          }
+          continue;
+        }
+
         if (mutation.addedNodes.length === 0) continue;
 
         for (const node of mutation.addedNodes) {
-          if (popover.isOwnNode(node) || deepView.isOwnNode(node) || isOwnMarkNode(node)) {
-            continue;
-          }
+          if (isOwnNode(node)) continue;
           if (node.nodeType === Node.ELEMENT_NODE) {
             hasRelevantChange = true;
-            if (!fullScanPending) {
-              pendingRoots.add(node as Element);
-              if (pendingRoots.size > MAX_INCREMENTAL_ROOTS) {
-                fullScanPending = true;
-                pendingRoots.clear();
-              }
-            }
+            queueRoot(node as Element);
           } else if (
             node.nodeType === Node.TEXT_NODE &&
             mutation.target.nodeType === Node.ELEMENT_NODE
           ) {
             hasRelevantChange = true;
-            if (!fullScanPending) {
-              pendingRoots.add(mutation.target as Element);
-              if (pendingRoots.size > MAX_INCREMENTAL_ROOTS) {
-                fullScanPending = true;
-                pendingRoots.clear();
-              }
-            }
+            queueRoot(mutation.target as Element);
           }
         }
       }
@@ -174,7 +195,6 @@ export default defineContentScript({
 
     const colorSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
     const handleColorSchemeChange = () => refreshSurface();
-    colorSchemeQuery?.addEventListener?.('change', handleColorSchemeChange);
 
     // Allow the toolbar popup to ask who is matched on this page and open Deep View directly.
     const handleRuntimeMessage = (
@@ -206,32 +226,57 @@ export default defineContentScript({
       return undefined;
     };
 
-    try {
-      browser.runtime.onMessage.addListener(handleRuntimeMessage);
-    } catch {
-      // Ignore outside extension context.
-    }
+    const start = async (): Promise<void> => {
+      if (running) return;
+      running = true;
+      generation += 1;
+      const thisGeneration = generation;
 
-    const start = async () => {
+      try {
+        browser.runtime.onMessage.addListener(handleRuntimeMessage);
+      } catch {
+        // Ignore outside extension context.
+      }
+      colorSchemeQuery?.addEventListener?.('change', handleColorSchemeChange);
+      unsubscribeStorage = subscribeStorageChanges(
+        (nextSettings) => {
+          settings = nextSettings;
+          scheduleScan(true);
+        },
+        (nextSubjects) => {
+          index = buildSubjectIndex(nextSubjects);
+          remountPending = true;
+          scheduleScan(true);
+        },
+      );
+
       const [loadedSettings, loadedSubjects] = await Promise.all([
         loadSettings(),
         loadSubjects(),
       ]);
+      // The page was hidden (or hidden and restored) while the settings were loading.
+      if (!running || thisGeneration !== generation) return;
+
       settings = loadedSettings;
       index = buildSubjectIndex(loadedSubjects);
       cachedSurface = detectHostSurface();
       popover.setSurface(cachedSurface);
       deepView.setSurface(cachedSurface);
+      lastHref = window.location.href;
 
       requestSubjectsRefresh();
 
-      fullScanPending = true;
+      // Marks left on a restored page are rebuilt from the current settings and subjects.
+      remountPending = true;
       runScan();
 
       if (document.body) {
         domObserver.observe(document.body, {
           childList: true,
           subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['href'],
         });
         themeObserver.observe(document.body, {
           attributes: true,
@@ -246,21 +291,11 @@ export default defineContentScript({
       }
     };
 
-    const unsubscribe = subscribeStorageChanges(
-      (nextSettings) => {
-        settings = nextSettings;
-        scheduleScan(true);
-      },
-      (nextSubjects) => {
-        index = buildSubjectIndex(nextSubjects);
-        remountPending = true;
-        scheduleScan(true);
-      },
-    );
+    const stop = (): void => {
+      if (!running) return;
+      running = false;
+      generation += 1;
 
-    void start();
-
-    window.addEventListener('pagehide', () => {
       domObserver.disconnect();
       themeObserver.disconnect();
       colorSchemeQuery?.removeEventListener?.('change', handleColorSchemeChange);
@@ -269,13 +304,25 @@ export default defineContentScript({
       } catch {
         // Ignore outside extension context.
       }
-      unsubscribe();
+      unsubscribeStorage?.();
+      unsubscribeStorage = null;
       if (debounceTimer !== null) {
         window.clearTimeout(debounceTimer);
         debounceTimer = null;
       }
+      pendingRoots.clear();
+      fullScanPending = false;
       popover.destroy();
       deepView.destroy();
+    };
+
+    void start();
+
+    window.addEventListener('pagehide', stop);
+    // A page restored from the back/forward cache comes back with everything above stopped and no
+    // new run of this script, so it is started again here.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) void start();
     });
   },
 });
