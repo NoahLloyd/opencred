@@ -133,18 +133,22 @@ export interface XAuthorMatch {
 /**
  * The author of a post or name block, if the author is a subject.
  *
- * The author link is the first display-name link (visible text that is not an "@handle") whose
- * address is a profile and which is paired with an "@handle" link to the same profile. Links with
- * no text (avatars, affiliation badges), "@handle" links on their own (mentions, "Replying to")
- * and name links without a handle link ("X reposted") are never author links. When the block links
- * to a post, the post's address must name the same author. If the author found this way is not a
+ * The author is the first profile in the block that has both a display-name link (visible text
+ * that is not an "@handle") and an "@handle" link to the same address. Links with no text
+ * (avatars, affiliation badges), "@handle" links on their own (mentions, "Replying to") and name
+ * links without a handle link ("X reposted") are never author links. When the block links to a
+ * post, the post's address must name the same author. If the author found this way is not a
  * subject the answer is null: no other link in the block is tried.
+ *
+ * The mark goes beside the author's name link nearest before the "@handle" link, so an avatar
+ * link that happens to carry text (initials) is not taken for the name.
  */
 export function resolveXAuthor(
   scope: Element,
   index: SubjectIndex,
   origin: string,
 ): XAuthorMatch | null {
+  // Per profile, in document order: its text links, and whether its "@handle" link was seen.
   const nameAnchors = new Map<string, HTMLAnchorElement>();
   const handleLinks = new Set<string>();
   const postAuthors = new Set<string>();
@@ -172,7 +176,9 @@ export function resolveXAuthor(
       if (text.slice(1).toLowerCase() === handle) handleLinks.add(handle);
       continue;
     }
-    if (!nameAnchors.has(handle)) nameAnchors.set(handle, anchor);
+    // Keep the first name link's position in the order of profiles, but let a later name link
+    // replace it until the profile's "@handle" link has been seen.
+    if (!handleLinks.has(handle) || !nameAnchors.has(handle)) nameAnchors.set(handle, anchor);
   }
 
   for (const [handle, nameAnchor] of nameAnchors) {

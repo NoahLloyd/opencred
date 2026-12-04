@@ -76,6 +76,13 @@ describe('X on the logged-out site, which has no data-testid attributes', () => 
     ]);
   });
 
+  it('puts the mark beside the name link, not an avatar link that carries text', () => {
+    const document = parseDocument(fixture.html);
+    const post = document.getElementById('post-embeds-subject') as Element;
+    const match = resolveXContainer(post, fixture.url.pathname, index, fixture.url.origin);
+    expect(match?.anchor?.textContent?.trim()).toBe('Sam Altman');
+  });
+
   it('does not mark the heading when the URL names another profile or no profile', () => {
     const at = (path: string) => xMatches({ ...fixture, url: new URL(path, fixture.url) });
     expect(at('/someoneelse').some(([where]) => where === 'h1')).toBe(false);

@@ -357,6 +357,15 @@ check(
   JSON.stringify(placement),
 );
 
+const parents = await page.evaluate(() =>
+  [...document.querySelectorAll('article span[data-opencred-mark="1"]')].map((mark) => mark.parentElement.className),
+);
+check(
+  'in logged-out X posts the mark sits in the name group, also when the avatar link carries text',
+  parents.length === 3 && parents.every((name) => name === 'name-group'),
+  parents.join(', '),
+);
+
 // 3. Hovering a mark shows whose record it is.
 await page.hover('span[data-opencred-mark="1"]');
 await sleep(450);
@@ -366,7 +375,6 @@ check(
   insp?.open === 'true' && insp.text.includes('Sam Altman') && /\b83\b/.test(insp.text),
   JSON.stringify(insp?.text ?? null),
 );
-if (SCREENSHOTS) fs.mkdirSync(STORE_DIR, { recursive: true });
 await page.mouse.move(900, 700);
 await sleep(450);
 
@@ -656,48 +664,6 @@ check(
 );
 check('no errors were logged by the pages', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 
-// ---------------------------------------------------------------- screenshots
-
-if (SCREENSHOTS) {
-  const demo = {
-    name: 'demo',
-    url: 'https://x.com/sama',
-    css: fs.readFileSync(path.join(STORE_DIR, 'demo', 'demo.css'), 'utf8'),
-    html: fs.readFileSync(path.join(STORE_DIR, 'demo', 'profile.html'), 'utf8'),
-  };
-  await unmockApi(worker);
-  await mockApi(worker, {});
-  await worker.evaluate((details) => {
-    // Screenshots show the bundled records as they are, not the test records above.
-    const previous = globalThis.fetch;
-    globalThis.fetch = async (input) => {
-      const url = String(input?.url ?? input);
-      const match = url.match(/\/api\/subjects\/([a-z0-9-]+)$/);
-      if (match && details[match[1]]) {
-        return new Response(JSON.stringify(details[match[1]]), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return previous(input);
-    };
-  }, bundledBySlug);
-  await clearStorage(worker);
-  await context.clearCookies();
-  const shots = await context.newPage();
-  await shots.setViewportSize({ width: 1280, height: 800 });
-  served.set('https://x.com/sama', pageHtml(demo.html, demo.css));
-  await shots.goto(demo.url, { waitUntil: 'load' });
-  await sleep(900);
-  await shots.screenshot({ path: path.join(STORE_DIR, '1-marks-beside-names-1280x800.png') });
-  await shots.hover('article span[data-opencred-mark="1"]');
-  await sleep(600);
-  await shots.screenshot({ path: path.join(STORE_DIR, '2-hover-inspector-1280x800.png') });
-  await shots.click('article span[data-opencred-mark="1"]');
-  await sleep(1200);
-  await shots.screenshot({ path: path.join(STORE_DIR, '3-deep-view-1280x800.png') });
-  await shots.close();
-  note(`screenshots written to ${STORE_DIR}`);
-  await mockApi(worker);
-}
-
 // ----------------------------------------------------------------------- live
 
 if (LIVE) {
@@ -779,6 +745,63 @@ if (LIVE) {
 
 await context.close();
 fs.rmSync(profileDir, { recursive: true, force: true });
+
+// ---------------------------------------------------------------- screenshots
+
+// A fresh browser, so nothing from the checks above (test records, cached details) is on screen.
+// The page is store-assets/demo/profile.html served at https://x.com/sama; the records are the
+// ones bundled with the extension, shown exactly as the extension shows them.
+if (SCREENSHOTS) {
+  const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opencred-shots-'));
+  const shotContext = await chromium.launchPersistentContext(shotDir, {
+    channel: 'chromium',
+    headless: true,
+    viewport: { width: 1280, height: 800 },
+    args: [`--disable-extensions-except=${BUILD_DIR}`, `--load-extension=${BUILD_DIR}`],
+  });
+  const demoHtml = pageHtml(
+    fs.readFileSync(path.join(STORE_DIR, 'demo', 'profile.html'), 'utf8'),
+    fs.readFileSync(path.join(STORE_DIR, 'demo', 'demo.css'), 'utf8'),
+  );
+  await shotContext.route('**/*', (route) => {
+    const request = route.request();
+    if (request.url().startsWith('chrome-extension:')) return route.continue();
+    if (request.isNavigationRequest() && request.url() === 'https://x.com/sama') {
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: demoHtml });
+    }
+    return route.abort();
+  });
+  const shotWorker =
+    shotContext.serviceWorkers()[0] ?? (await shotContext.waitForEvent('serviceworker', { timeout: 15000 }));
+  await shotWorker.evaluate((records) => {
+    globalThis.fetch = async (input) => {
+      const url = String(input?.url ?? input);
+      const slug = url.match(/\/api\/subjects\/([a-z0-9-]+)$/)?.[1];
+      const body = slug && records[slug] ? records[slug] : { error: 'unavailable' };
+      return new Response(JSON.stringify(body), {
+        status: slug && records[slug] ? 200 : 503,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+  }, bundledBySlug);
+
+  const shots = await shotContext.newPage();
+  await shots.goto('https://x.com/sama', { waitUntil: 'load' });
+  await sleep(900);
+  fs.mkdirSync(STORE_DIR, { recursive: true });
+  await shots.screenshot({ path: path.join(STORE_DIR, '1-marks-beside-names-1280x800.png') });
+  await shots.hover('#quoted span[data-opencred-mark="1"]');
+  await sleep(700);
+  await shots.screenshot({ path: path.join(STORE_DIR, '2-hover-inspector-1280x800.png') });
+  await shots.mouse.move(1100, 700);
+  await sleep(400);
+  await shots.click('main h1 ~ span[data-opencred-mark="1"], .name-group > span[data-opencred-mark="1"]');
+  await sleep(1300);
+  await shots.screenshot({ path: path.join(STORE_DIR, '3-deep-view-1280x800.png') });
+  await shotContext.close();
+  fs.rmSync(shotDir, { recursive: true, force: true });
+  note(`screenshots written to ${STORE_DIR}`);
+}
 
 const failed = results.filter((result) => !result.ok);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed.`);
