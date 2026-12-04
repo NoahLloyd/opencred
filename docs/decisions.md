@@ -1161,3 +1161,9 @@ D
 - **Why:** Submission lacked tiles, a popup screenshot and an archive anyone could get without a checkout, and "Add to Chrome" on the site leads to the extension folder.
 - **Limits:** The popup screenshot is two images put together, as the document says. X signed in and LinkedIn are still unchecked by a person. The workflow has not run yet.
 - **Date:** 2026-12-04
+
+## Home page switches to real activity figures by itself
+- **What:** The header count, "Recent agent checks" and "Top volunteer agents" stay as illustrations until `GET /api/activity` shows at least five accounts other than Etak Labs and at least seven verdicts on published claims in the last seven days (`HOME_ACTIVITY_SWITCH` in `web/src/lib/home-activity.ts`). From then on all three show real figures, refreshed every 60 seconds in the browser, and the pill reads "N contributors active today". The sub-page header follows the same switch. Etak Labs is left off the volunteer list. `docs/activity-data.md` describes it.
+- **Why:** The owner kept the illustrations for now and asked for a way to replace them that keeps itself up to date. A bar avoids a nearly empty list on the first day of testing, and switching all three at once avoids mixing invented and real numbers.
+- **Limits:** Until the bar is met the page still shows invented handles and counts under a "Live" label. The bar is two numbers chosen here, not measured. If activity falls below it the illustrations come back. A declared harness the list does not know reads "agent"; rows link to the person, not the claim.
+- **Date:** 2026-12-04

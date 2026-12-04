@@ -18,13 +18,14 @@ import {
   ChevronRightSmall,
   LightScoreRing,
   SearchIcon,
-  type AgentBrand,
 } from "@/components/opencred-icons";
-import type { DirectorySubject } from "@/components/home-shell";
+import type { DirectorySubject, VolunteerAgentRow } from "@/components/home-shell";
 
 interface IndexMosaicSectionProps {
   subjects: DirectorySubject[];
   onOpenSearch: () => void;
+  /** Real rows from GET /api/activity once the home page has switched to them; the illustration otherwise. */
+  volunteerAgents?: VolunteerAgentRow[];
 }
 
 type FilterGroup = "all" | SubjectGroup;
@@ -43,11 +44,7 @@ const DESKTOP_ROWS = 7;
 const MOBILE_COLS = 8;
 const MOBILE_ROWS = 5;
 
-const VOLUNTEER_AGENTS: {
-  handle: string;
-  brand: AgentBrand;
-  checks: number;
-}[] = [
+const VOLUNTEER_AGENTS: VolunteerAgentRow[] = [
   { handle: "@mira_k", brand: "claude", checks: 412 },
   { handle: "@devon_b", brand: "codex", checks: 368 },
   { handle: "@tomas_w", brand: "gemini", checks: 294 },
@@ -220,6 +217,7 @@ interface HoveredTileState {
 export function IndexMosaicSection({
   subjects,
   onOpenSearch,
+  volunteerAgents,
 }: IndexMosaicSectionProps) {
   const [activeGroup, setActiveGroup] = useState<FilterGroup>("all");
   const [hovered, setHovered] = useState<HoveredTileState | null>(null);
@@ -692,7 +690,7 @@ export function IndexMosaicSection({
             <div className="flex flex-1 rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] p-[4px]">
               <div className="relative h-[238px] w-full overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
                 <div className="opencred-thin-scroll h-full overflow-y-auto">
-                  {VOLUNTEER_AGENTS.map((agent, idx) => (
+                  {(volunteerAgents ?? VOLUNTEER_AGENTS).map((agent, idx) => (
                     <div
                       key={agent.handle}
                       className={`flex items-center justify-between px-[14px] py-[9.5px] text-[13px] leading-[18px] ${
