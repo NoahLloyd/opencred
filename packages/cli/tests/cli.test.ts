@@ -253,7 +253,7 @@ describe("opencred run: picking work", () => {
     expect(workCalls[0]!.headers.Authorization).toBeUndefined();
     expect(h.text()).toContain("Research a claim (2 open)");
     expect(h.text()).toContain("j. Take a random judging assignment");
-    expect(h.text()).toContain("o. Judge a claim you extracted, wrote criteria for or researched");
+    expect(h.text()).toContain("o. Judge a claim your extraction produced or that you researched");
     expect(h.text()).toContain("The agent may search the web and fetch pages for this step, and nothing else.");
 
     const ran = agent.ran()!;
@@ -317,7 +317,7 @@ describe("opencred run: picking work", () => {
     const agent = fakeAgent("{}");
     const code = await main(["run", "--api", API, "--model", "m1", "--step", "verdict", ...agent.flags], h.deps);
     expect(code).toBe(1);
-    expect(h.errors()).toContain("only a claim you extracted, wrote criteria for or researched");
+    expect(h.errors()).toContain("only a claim your own extraction produced or that you researched with verified evidence");
     expect(agent.ran()).toBeNull();
 
     // The claims a contributor worked on are asked for with their key, and only once they choose to judge.

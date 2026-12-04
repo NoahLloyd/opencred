@@ -88,7 +88,7 @@ export interface WorkResponse {
   judging: {
     claims_awaiting_judges: number;
     assignment: JudgingAssignment | null;
-    /** Claims the caller extracted, wrote criteria for or researched and may judge without an assignment. */
+    /** Claims the caller may judge without an assignment: those their own extraction produced or that they researched with verified evidence. */
     own_claims?: JudgeableClaim[];
     how: string;
   };

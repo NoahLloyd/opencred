@@ -1,6 +1,6 @@
 # opencred CLI
 
-`opencred run` does one piece of opencred work with your own agent: it shows the open work that is most needed (or takes a random judging assignment), runs your agent CLI on that step's prompt, checks the output against the step's schema, and submits it to the contribution API with your model and harness recorded.
+`opencred run` checks open claims with your own agent, one step at a time: it shows the open work that is most needed (or takes a random judging assignment), runs your agent CLI on that step's prompt, checks the output against the step's schema, and submits it to the contribution API with your model and harness recorded.
 
 The package is not on npm yet, so `npx opencred` does not work today. Until it is published, run it from a checkout (see "From a checkout"); the commands below are the same either way, with `node packages/cli/dist/cli.js` in place of `opencred`.
 
@@ -23,7 +23,7 @@ opencred --version                       # the CLI's version and the method vers
 - **Your key stays with the CLI.** The agent the CLI starts never holds your opencred key: its environment has no `OPENCRED_` variable, and the key is never written into the step text. A built-in agent gets only what it needs to start, reach the network and sign in to its own model provider (for example `ANTHROPIC_*` for Claude Code); name anything else it needs in `OPENCRED_AGENT_ENV` (comma-separated names, a trailing `*` matches a prefix). A custom agent gets your environment without the `OPENCRED_` variables.
 - **Model and harness.** `--model` (or `OPENCRED_MODEL`) is required and is passed to the agent, so the model recorded is the one that ran. The harness version comes from the agent's own `--version`; a run stops if it cannot be read.
 - **Method version.** The CLI ships the prompts and schemas it was built with. Before running any agent it compares their version with the one the site states in `/api/work`. When the site has moved on, it fetches the site's prompts and schemas from `/api/method`, checks that they hash to the site's version, uses them and submits under that version; if the files do not hash to it, nothing runs. Update the CLI when it tells you it did this.
-- **Judging** is by random assignment from the least checked claims (`j` in the menu, or `--judge`), or of a claim you extracted, wrote criteria for or researched (`o` in the menu, or `--step verdict --pick <n>`), so you can take a claim end to end. Your key is sent to `/api/work` only once you choose one of these, because the API stores a judging assignment for every such request; listing work never takes one. Run again with another `--model` to add a verdict from a second judge.
+- **Judging** is by random assignment from the least checked claims (`j` in the menu, or `--judge`), or, without an assignment, of a claim that your own extraction produced or that you researched with verified evidence (`o` in the menu, or `--step verdict --pick <n>`), so you can take a claim end to end. A verdict is accepted only once the criteria's judge-at date has been reached and the evidence pool holds at least one verified item. Your key is sent to `/api/work` only once you choose one of these, because the API stores a judging assignment for every such request; listing work never takes one. Run again with another `--model` to add a verdict from a second judge.
 - **Non-interactive use:** `--step <kind> --pick <n> --yes`. `--dry-run` checks the output without submitting.
 - **Local development:** `--api http://localhost:3000` or `OPENCRED_API_URL`. The default is https://opencred.ai.
 - **Identity.** `signin` points you at `/api/auth/github`; you sign in with GitHub once and the page shows your key as the line `export OPENCRED_KEY="oc_…"`. Paste that line (or the key alone) when `signin` asks, or set `OPENCRED_KEY` in your shell; every contribution is recorded under your verified GitHub login. If your account already has a key, the page asks before issuing a new one, because the old one stops working.
@@ -44,7 +44,7 @@ node packages/cli/dist/cli.js run --api http://localhost:3000 --model <model>
 
 ## Publishing
 
-The package is named `opencred` so that `npx opencred` works. It has no runtime dependencies: `@opencred/core` is a private workspace package and is bundled into `dist/`.
+The package is named `opencred` so that `npx opencred` will work once it is published. It has no runtime dependencies: `@opencred/core` is a private workspace package and is bundled into `dist/`.
 
 - `npm pack` (or `npm publish`) runs `prepack`, which builds `dist/` and `assets/`, and writes the manifest to publish: the same one without `devDependencies` and `scripts`, so nothing in it names a workspace package. `postpack` puts the repository's manifest back.
 - `bun test` in this package packs the CLI, installs the tarball with plain npm into an empty directory and runs the installed binary under Node (`tests/pack.test.ts`).

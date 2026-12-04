@@ -170,7 +170,7 @@ async function pickTarget(values: Record<string, unknown>, identity: Identity, a
   if (picked === "own") {
     const own = (await api.judgingWork(Math.max(limit, Number(values.pick ?? 0) || 0))).judging.own_claims ?? [];
     if (own.length === 0) {
-      throw new CliError("you may choose to judge only a claim you extracted, wrote criteria for or researched, and none is open; use --judge for a random assignment");
+      throw new CliError("you may choose to judge only a claim your own extraction produced or that you researched with verified evidence, and none is open; use --judge for a random assignment");
     }
     const menu = ownClaimsMenu(own, typeof values.step === "string" ? Number.MAX_SAFE_INTEGER : limit);
     if (typeof values.step === "string") {
