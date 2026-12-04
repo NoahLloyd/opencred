@@ -773,3 +773,45 @@ D
 - **Why:** The duplicate check read state loaded before the write, so an agent retrying a verdict in parallel got every copy stored as passed. `decidePublication` then threw on each load, and `/api/work`, `/api/contributions`, `/api/claims/*` and the cron run answered 500 until a file was deleted by hand.
 - **Limits:** A slot whose contribution was never written is released after a minute. Other check-then-write paths (the hourly limit, two extractions of one quote) are unchanged.
 - **Date:** 2026-12-04
+
+## Unknown addresses answer 404
+
+- **What:** `web/src/app/[slug]/page.tsx` sets `ensureStatic = "navigation"`. An address that names nobody answers HTTP 404 and an alias (X handle, LinkedIn slug, Bluesky handle, other casing) answers 307 to the canonical slug. A person who exists only in the contribution store is resolved in a `'use cache'` function with `cacheLife("minutes")`. A store read error throws, giving an error page and no cached result. This supersedes in part the earlier entry that store people's pages render on each request: the page is rendered once and refreshed about every minute, and the client still follows the API.
+- **Why:** With partial prerendering the shell was sent before the lookup, so `notFound()` came too late and unknown addresses answered 200.
+- **Limits:** A newly published person's page can answer 404 for about a minute after their first claim publishes, and a removed one lingers about as long. Each unknown address requested writes one cached 404 entry.
+- **Date:** 2026-12-04
+
+## One list of reserved addresses
+
+- **What:** `RESERVED_SLUGS` in `web/src/lib/subjects.ts` lists every top-level route, metadata file and public file, plus names held for likely future routes. The person page and the sitemap refuse them. A test fails if a route or public file is added without being listed, or if an imported slug or handle is reserved.
+- **Why:** A contributed slug such as `about` or `api` must never shadow a real route.
+- **Limits:** The contribution service does not yet refuse these slugs at creation; such a person would exist in the data with no page.
+- **Date:** 2026-12-04
+
+## About, Corrections and Terms pages; corrections go through a GitHub issue form
+
+- **What:** `/about`, `/corrections` and `/terms` are added in the canonical light layout and linked from both footers and the sitemap. Correction requests use the "Record correction" issue form (record or claim URL, what is wrong, a public source). Outbound addresses and the footer page list live in `web/src/lib/links.ts`, including the single "Add to Chrome" address.
+- **Why:** The site had no statement of what it is, no route for a named person to dispute a record, and no terms. The header linked to sections that did not exist.
+- **Limits:** A request needs a GitHub account and is public. The pages state only what the repo documents, with no response time or contact address. `/terms` is a draft for Alex's review. The "record correction" label must be created in the repo.
+- **Date:** 2026-12-04
+
+## Home page mock posts quote the dataset exactly
+
+- **What:** Every mock post body (X, LinkedIn, Bluesky) in `web/src/app/featured-posts.ts` is a claim quote of that person from `web/src/data/subjects.json`, character for character, and any calendar date shown is the claim's `said_on`. Four posts that were paraphrased or absent from the dataset were replaced. `web/tests/featured-posts.test.ts` enforces this.
+- **Why:** The posts are illustrative (Alex, 4 Dec 2026: the illustrations stay until real activity data can replace them), but they put words next to a real person's name, so the words must be ones the record holds.
+- **Limits:** Relative ages, engagement counts, the "live agents" count, the recent-checks feed and the volunteer leaderboard are still illustrative and unchecked. Switching them to real data is planned.
+- **Date:** 2026-12-04
+
+## The index shows everyone; insufficient records carry no score
+
+- **What:** People without a picture get an initials tile on the index wall. People with an insufficient record are labelled "insufficient record", placed in the neutral middle of the wall, and left out of group medians and distributions. Outcome labels at the ends of the scale read "Resolved true" and "Resolved false".
+- **Why:** Leaving people out for lack of a picture hid records. The placeholder score of 50 for an insufficient record was being shown and averaged as if it were a score.
+- **Limits:** A group made up only of such people shows "Insufficient record" in place of a median.
+- **Date:** 2026-12-04
+
+## Canonical link and og:url on every page
+
+- **What:** `pageMetadata` in `web/src/app/page-metadata.ts` sets `alternates.canonical`, `openGraph.url`, the title, description and preview image for a page. The home, about, corrections, terms, measurement and person pages use it.
+- **Why:** Aliases and query strings otherwise look like separate pages to crawlers.
+- **Limits:** `/privacy` does not use it yet.
+- **Date:** 2026-12-04
