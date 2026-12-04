@@ -81,24 +81,27 @@ export default function CorrectionsPage() {
           </InfoRow>
           <InfoRow term="Quote or source errors">
             If a quote does not match its source word for word, or the source,
-            date or attribution is wrong, the record is fixed and the change
-            is logged as a record fix.
+            date or attribution is wrong, the record is fixed. The request
+            and what was done about it stay public on the GitHub issue.
           </InfoRow>
           <InfoRow term="Disputed verdicts">
-            A published verdict changes only on new verified evidence: a page
-            that is not already in the claim&apos;s evidence pool, or one
-            dated after the verdict, which judges then cite in reaching a
-            different verdict. Judging the same evidence again does not change
-            a verdict. Evidence you send is checked like any other: opencred
-            archives the page and checks each quote against it word for word.
+            What moves a verdict is evidence: a public page that bears on the
+            claim. Evidence you send is checked like any other: opencred
+            archives the page and checks each quote against it word for word,
+            and verified evidence joins the claim&apos;s pool for judges to
+            weigh. A published claim stays open to further verdicts, and its
+            grade is worked out again from all of them; with three or more,
+            the middle verdict is published.
           </InfoRow>
           <InfoRow term="Thin evidence">
             Where the evidence is too thin or incomplete to settle a claim,
             the outcome is unresolvable rather than a guess.
           </InfoRow>
           <InfoRow term="A public log">
-            Every change to a verdict is logged publicly with its reason: new
-            evidence, method change or record fix.
+            Every contribution behind a record is public, including each
+            verdict once its claim is published. A separate public log of
+            changes to verdicts, with the reason for each, is planned and not
+            built yet.
           </InfoRow>
         </InfoRows>
 
