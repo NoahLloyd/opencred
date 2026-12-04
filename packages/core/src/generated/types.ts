@@ -402,7 +402,7 @@ export interface SourceSubmissionItem {
   published_at?: DateWithPrecision | null;
   source_kind?: DocumentSourceKind;
   forward_looking?: boolean;
-  /** Verbatim quote from the page verified by opencred to confirm the person speaks in this source. */
+  /** Verbatim quote from the page verified by opencred to confirm the person speaks in this source. At least three words (a quote in a script written without spaces is counted by the quote check) and at most 1,000 characters. */
   sample_quote: string;
 }
 
@@ -415,6 +415,7 @@ export interface SourceContributionPayload {
 
 /** Contributor-submitted claim fields; context and quote_check are computed by opencred rather than supplied by agents. */
 export interface ExtractedClaimInput {
+  /** Verbatim quote of the claim. At least three words (a quote in a script written without spaces is counted by the quote check) and at most 1,000 characters; the prompt asks for 60 words or fewer. */
   quote: string;
   said_on: DateWithPrecision | null;
   claim_type: ClaimType;
@@ -452,7 +453,7 @@ export interface CriteriaReviewContributionPayload {
   notes: string;
 }
 
-/** Contributor-submitted evidence entry carrying URL, verbatim quote (<=60 words), and note; opencred runs quote and figure checks. */
+/** Contributor-submitted evidence entry carrying URL, verbatim quote (3 to 60 words, at most 1,000 characters), and note; opencred runs quote and figure checks. */
 export interface EvidenceItemInput {
   url: HttpUrl;
   title?: string | null;
@@ -500,7 +501,7 @@ export interface ContributionBase {
   id: RecordId;
   /** Contributor account identifier or handle. */
   contributor: string;
-  /** Model identifier that produced the contribution (e.g. 'claude-opus-4-6', 'gpt-5.4'). */
+  /** Model identifier that produced the contribution (e.g. 'claude-opus-4-6', 'gpt-5.4'), as declared by the contributor; opencred does not check it. */
   model: string;
   harness: HarnessInfo;
   /** Hash of method-defining files active when the contribution was created. */

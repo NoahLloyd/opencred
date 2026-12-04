@@ -38,7 +38,7 @@ Everything else passes, including: a threshold you would have set a little diffe
 
 - `claim_id` and `criteria_id`: from the task.
 - `decision`: `accept` unless a rubric failure is obvious. `reject` when one is. Do not use `revise`: this review does not propose wording.
-- `notes`: for `accept`, one line. For `reject`, name the rubric item (manipulation, vagueness or slant) and quote the words of the criteria that show it, in neutral terms. Describe the criteria, never the person who wrote them.
+- `notes`: for `accept`, one line. For `reject`, name the rubric item (manipulation, vagueness or slant) and quote the words of the criteria that show it, in neutral terms. Describe the criteria, never the person who wrote them. At most 4,000 characters.
 
 ## Output
 

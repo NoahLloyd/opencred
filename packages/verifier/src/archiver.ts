@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { systemClock, type VerifierClock } from "./clock.js";
-import { extractPageText } from "./extract.js";
+import { archiveRefusal, extractPageText, isXUrl, TextExtractionError } from "./extract.js";
 import type { PageFetcher } from "./fetcher.js";
 import type { ArchiveRecord, ArchiveSnapshot, ArchiveStore } from "./store.js";
 import { hostMatches, type SnapshotRequester } from "./wayback.js";
@@ -80,13 +80,21 @@ export class PageArchiver {
     this.reuseWithinMs = options.reuseWithinMs ?? DEFAULT_ARCHIVE_REUSE_MS;
   }
 
-  /** Archives a URL. Throws PageFetchError or TextExtractionError when the page cannot be archived. */
+  /**
+   * Archives a URL. Throws PageFetchError or TextExtractionError when the page cannot be archived;
+   * nothing is stored then, so the caller can try again later. An HTTP 200 answer is not enough: a
+   * body with almost no text, a redirect to a sign-in page, or a short page with the wording of a
+   * robot check or sign-in wall is a failed attempt (see archiveRefusal), never a document's text.
+   * From an X (Twitter) status page only the main post is archived, and the record says so.
+   */
   async archive(url: string): Promise<ArchivedPage> {
     const reused = await this.reusable(url);
     if (reused) return reused;
 
     const page = await this.fetcher.fetch(url);
-    const extracted = await extractPageText(page.body, page.contentType);
+    const extracted = await extractPageText(page.body, page.contentType, page.finalUrl);
+    const refusal = archiveRefusal(extracted, { url, finalUrl: page.finalUrl });
+    if (refusal) throw new TextExtractionError(refusal.code, refusal.message);
     const textSha256 = await this.store.putText(extracted.text);
     const fetchedAt = this.clock.now().toISOString();
     const record: ArchiveRecord = {
@@ -101,6 +109,8 @@ export class PageArchiver {
       byte_length: page.body.length,
       title: extracted.title,
       text_sha256: textSha256,
+      ...(extracted.text_scope ? { text_scope: extracted.text_scope } : {}),
+      ...(extracted.text_truncated ? { text_truncated: true as const } : {}),
       snapshot: this.skipsSnapshot(url)
         ? { status: "skipped", reason: SKIP_REASON }
         : this.snapshots
@@ -116,8 +126,12 @@ export class PageArchiver {
     if (!record) return null;
     const age = this.clock.now().getTime() - Date.parse(record.fetched_at);
     if (!(age >= 0 && age < this.reuseWithinMs)) return null;
+    // An X page archived before only the main post was kept holds the whole page: fetch it again.
+    if ((isXUrl(record.final_url) || isXUrl(record.url)) && record.text_scope !== "main_post") return null;
     const text = await this.store.getText(record.text_sha256);
     if (text === null) return null;
+    // A stored text that would be refused today (for example an archived robot check) is not reused.
+    if (archiveRefusal({ format: record.format, text, title: record.title, text_scope: record.text_scope }, { url: record.url, finalUrl: record.final_url })) return null;
     return { record, text, reused: true, snapshot: Promise.resolve(record) };
   }
 

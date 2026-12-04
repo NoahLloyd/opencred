@@ -15,12 +15,38 @@ import {
   type CriteriaReviewerSlot,
   type Document,
   type FigureCheckResult,
+  type QuoteCheckBudget,
   type QuoteCheckPage,
   type QuoteCheckResult,
 } from "@opencred/core";
 import type { ArchivedPage, PageArchiver } from "./archiver.js";
 import { systemClock, type VerifierClock } from "./clock.js";
 import type { ArchiveStore } from "./store.js";
+
+/** Pages of one contribution fetched at the same time; the rest wait their turn. */
+export const DEFAULT_ARCHIVE_CONCURRENCY = 4;
+
+/**
+ * Largest contribution checked, in characters of its JSON. A contribution within the schema's own
+ * limits is far smaller unless nearly every text in it is at its maximum length; anything larger
+ * fails the schema check without being validated.
+ */
+export const MAX_CONTRIBUTION_CHARS = 1_000_000;
+
+/**
+ * Quote-by-page comparisons all the quotes of one contribution may spend on the diagnostic closest
+ * match of quotes that did not verify (see QuoteCheckBudget). Once it is used up, further unverified
+ * quotes get no closest-match figure. Whether a quote verifies never depends on it.
+ */
+export const QUOTE_CHECK_FUZZY_CELLS_PER_CONTRIBUTION = 400_000_000;
+
+/**
+ * Character comparisons all the quotes of one contribution may spend searching across line-break
+ * hyphens (see QuoteCheckBudget). Four hundred quotes that are not on a 5 MB page of ordinary
+ * hyphenated text use about this much; a page built to make the search slow uses it up, and its
+ * remaining quotes are then unverified unless they are on the page exactly as written.
+ */
+export const QUOTE_CHECK_HYPHEN_STEPS_PER_CONTRIBUTION = 200_000_000;
 
 /** The records the checks read. The production implementation is chosen with the contribution API (5.1). */
 export interface VerifierRecords {
@@ -92,6 +118,8 @@ export interface ContributionVerifierOptions {
   clock?: VerifierClock;
   /** The reviewer slots criteria must pass; defaults to the method's (CRITERIA_REVIEWER_SLOTS). */
   criteriaReviewerSlots?: readonly CriteriaReviewerSlot[];
+  /** Pages of one contribution fetched at the same time; defaults to DEFAULT_ARCHIVE_CONCURRENCY. */
+  archiveConcurrency?: number;
 }
 
 type PageText =
@@ -106,6 +134,44 @@ interface QuoteItem {
 
 const PLACEHOLDER_CHECK_RESULTS: ContributionCheckResults = { status: "skipped" };
 
+/** Runs at most max tasks at once; the rest start, in order, as earlier ones finish. */
+function limiter(max: number): <T>(task: () => Promise<T>) => Promise<T> {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    // A finishing task hands its place straight to the next waiting one, so active never exceeds max.
+    if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    else active++;
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
+
+/** The URL without its fragment, which never reaches the server: URLs with the same key are one page. */
+function pageKey(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.hash = "";
+    return parsed.href;
+  } catch {
+    return url;
+  }
+}
+
+/** Length of the value as JSON, or null when it cannot be written as JSON. */
+function jsonLength(value: unknown): number | null {
+  try {
+    return JSON.stringify(value)?.length ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -113,13 +179,19 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /**
  * Runs opencred's mechanical checks on one submitted contribution:
  *
- * - schema: the contribution must match the Contribution schema; any check_results it carries are
- *   ignored and replaced.
+ * - schema: the contribution must match the Contribution schema, which limits how many items it may
+ *   carry and how long its texts may be, and be at most MAX_CONTRIBUTION_CHARS of JSON; any
+ *   check_results it carries are ignored and replaced.
  * - quote check: every quote (a source's sample_quote, an extracted claim's quote, an evidence quote)
  *   is checked word for word against opencred's own archived text of its page, never text the
  *   contributor supplied. Claims are checked against the stored Document text when opencred holds it,
  *   otherwise against a fresh archive of the Document's URL (or document_url for a new document).
  *   quote_checks is in the order of the quotes in the payload; an unverified quote drops its item.
+ *   Each page is fetched once per contribution however many items cite it (URLs that differ only in
+ *   their fragment are one page), at most archiveConcurrency pages at a time. The work the quotes of
+ *   one contribution may cost is bounded: the closest-match figure of unverified quotes shares one
+ *   allowance (QUOTE_CHECK_FUZZY_CELLS_PER_CONTRIBUTION), and so does the search across line-break
+ *   hyphens (QUOTE_CHECK_HYPHEN_STEPS_PER_CONTRIBUTION).
  * - figure check: every evidence note against its quote, in evidence order; a failed note is hidden.
  * - criteria before evidence (research): see checkCriteriaBeforeEvidence in @opencred/core.
  * - judge independence (verdict): recorded, never a failure; see checkJudgeIndependence in @opencred/core.
@@ -133,6 +205,7 @@ export class ContributionVerifier {
   private readonly records: VerifierRecords;
   private readonly clock: VerifierClock;
   private readonly criteriaReviewerSlots: readonly CriteriaReviewerSlot[];
+  private readonly archiveConcurrency: number;
 
   constructor(options: ContributionVerifierOptions) {
     this.archiver = options.archiver;
@@ -140,6 +213,7 @@ export class ContributionVerifier {
     this.records = options.records;
     this.clock = options.clock ?? systemClock;
     this.criteriaReviewerSlots = options.criteriaReviewerSlots ?? CRITERIA_REVIEWER_SLOTS;
+    this.archiveConcurrency = Math.max(1, Math.floor(options.archiveConcurrency ?? DEFAULT_ARCHIVE_CONCURRENCY));
   }
 
   async verify(input: unknown): Promise<ContributionVerification> {
@@ -158,11 +232,14 @@ export class ContributionVerifier {
       errors,
     };
 
-    const validation = isPlainObject(input)
-      ? validateContribution({ ...input, check_results: PLACEHOLDER_CHECK_RESULTS })
-      : null;
+    const size = isPlainObject(input) ? jsonLength(input) : null;
+    const validation =
+      isPlainObject(input) && size !== null && size <= MAX_CONTRIBUTION_CHARS
+        ? validateContribution({ ...input, check_results: PLACEHOLDER_CHECK_RESULTS })
+        : null;
     if (validation === null || !validation.valid) {
-      if (validation === null) errors.push("schema: contribution must be a JSON object");
+      if (size === null) errors.push("schema: contribution must be a JSON object");
+      else if (validation === null) errors.push(`schema: contribution is ${size} characters of JSON; the limit is ${MAX_CONTRIBUTION_CHARS}`);
       else for (const e of validation.errors) errors.push(`schema: ${e.path} ${e.message}`);
       return { check_results: results, contribution: null, quote_targets: [], archives: [] };
     }
@@ -174,6 +251,7 @@ export class ContributionVerifier {
     const items = await this.quoteItems(contribution, archives, pages);
 
     const quoteTargets: QuoteCheckTarget[] = [];
+    const budget: QuoteCheckBudget = { fuzzy_cells: QUOTE_CHECK_FUZZY_CELLS_PER_CONTRIBUTION, hyphen_steps: QUOTE_CHECK_HYPHEN_STEPS_PER_CONTRIBUTION };
     let verified = 0;
     for (const item of items) {
       const page = await item.page;
@@ -183,7 +261,7 @@ export class ContributionVerifier {
         errors.push(`${item.path}: not checked, ${page.error}`);
         continue;
       }
-      const result = checkQuote(item.quote, page.text, { checkedAt });
+      const result = checkQuote(item.quote, page.text, { checkedAt, budget });
       quoteChecks.push(result);
       quoteTargets.push({ path: item.path, url: page.url, archive_record_id: page.archiveRecordId, text_sha256: page.sha256 });
       if (result.verified) verified++;
@@ -233,17 +311,19 @@ export class ContributionVerifier {
   }
 
   private async quoteItems(contribution: Contribution, archives: ArchivedPage[], pages: Map<string, Promise<PageText>>): Promise<QuoteItem[]> {
+    const limit = limiter(this.archiveConcurrency);
     const fromUrl = (url: string): Promise<PageText> => {
-      let page = pages.get(url);
+      const key = pageKey(url);
+      let page = pages.get(key);
       if (!page) {
-        page = this.archiver.archive(url).then(
+        page = limit(() => this.archiver.archive(url)).then(
           (archived): PageText => {
             archives.push(archived);
             return { ok: true, url, text: prepareQuoteCheckPage(archived.text), archiveRecordId: archived.record.id, sha256: archived.record.text_sha256 };
           },
           (error: unknown): PageText => ({ ok: false, url, error: `could not archive ${url}: ${(error as Error).message}` }),
         );
-        pages.set(url, page);
+        pages.set(key, page);
       }
       return page;
     };

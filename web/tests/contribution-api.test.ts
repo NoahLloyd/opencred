@@ -437,7 +437,7 @@ describe("criteria, research, judging and verdict visibility", () => {
         expect(first.publication).toMatchObject({
           status: "published",
           grade: "true",
-          label: { verdicts: 1, contributors: 1, model_families: ["anthropic"], text: "1 verdict from 1 contributor, 1 model family (anthropic)" },
+          label: { verdicts: 1, contributors: 1, model_families: ["anthropic"], text: "1 verdict from 1 contributor, 1 model family (anthropic), model name as declared by the contributor" },
         });
         expect(first.provenance.steps.verdict).toEqual(["frank"]);
         const listed = await contributions(context, "?kind=verdict");
@@ -449,8 +449,8 @@ describe("criteria, research, judging and verdict visibility", () => {
     }
 
     const published = (await (await handleClaimEvidenceGet(context, claimId)).json()) as any;
-    expect(published.publication).toMatchObject({ status: "published", grade: "mostly_true", shown_alongside: ["true"] });
-    expect(published.publication.label.text).toBe("3 verdicts from 3 contributors, 3 model families (anthropic, google, openai)");
+    expect(published.publication).toMatchObject({ status: "published", grade: "true", shown_alongside: ["mostly_true"] });
+    expect(published.publication.label.text).toBe("3 verdicts from 3 contributors, 3 model families (anthropic, google, openai), model names as declared by the contributors");
     expect(published.provenance.steps.verdict).toEqual(["frank", "henry", "ivan"]);
     expect(published.provenance.multi_step_contributors).toEqual([{ contributor: "frank", steps: ["research", "verdict"] }]);
     // A published claim stays open to more verdicts, but no longer counts as awaiting its first.
@@ -793,7 +793,7 @@ describe("spot checks, dispute flags and abuse detection", () => {
       type: "promise",
       source_url: KEYNOTE,
       rationale: "Per the filing.",
-      checked: { verdicts: 1, model_families: ["anthropic"], one_contributor_did_every_step: true, source: "contributions", text: "1 verdict from 1 contributor, 1 model family (anthropic), one contributor did every step" },
+      checked: { verdicts: 1, model_families: ["anthropic"], one_contributor_did_every_step: true, source: "contributions", text: "1 verdict from 1 contributor, 1 model family (anthropic), model name as declared by the contributor, one contributor did every step" },
     });
     expect(subject.claims[0]!.evidence).toEqual([{ title: "Stats Example", url: REPORT, published: null }]);
     expect(subject).toMatchObject({ insufficient_record: true, n_resolved: 1, n_total_claims: 1 });
