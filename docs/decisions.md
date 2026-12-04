@@ -693,6 +693,7 @@ D
 - **Alternatives rejected:** Keeping self-declared handles alongside sign-in (one account must be one contributor for judging assignment and provenance); long-lived GitHub tokens held by the agent (more access than opencred needs, and in the agent's hands); several keys per account (more to manage before anyone needs it; signing in again replaces a lost key); device flow in the CLI (needs the app's device flow enabled and adds a second path; can be added later).
 - **Date:** 2026-12-03
 - **Superseded by:** "Listing work takes no judging assignment; sign-in asks before replacing a key" (2026-12-04), in part: signing in again asks before issuing a new key.
+- **Superseded by:** "An account is its GitHub id, not its login" (2026-12-04), in part: whether two contributions come from one account is decided by the GitHub id, not the login.
 
 ## Automated criteria review by Etak Labs, as the first reviewer slot
 
@@ -720,6 +721,8 @@ D
 - **Superseded by:** "Publish the median verdict" (2026-12-04), in part: how the published grade is set as verdicts arrive.
 - **Superseded by:** "Count contributors, not verdicts, in labels and score ranges" (2026-12-04), in part: what the label counts.
 - **Superseded by:** "An empty full extraction does not complete a document alone" (2026-12-04), in part: one full extraction completes a document only when it produced a claim.
+- **Superseded by:** "Judging without an assignment only for a claim's own extractor or researcher" (2026-12-04), in part: writing a claim's criteria, or extracting its document without producing the claim, no longer lets a contributor judge it without an assignment.
+- **Superseded by:** "The judging queue orders by accounts, not verdicts" (2026-12-04), in part: the queue and the assignment draw read the number of accounts on the panel, not the number of verdicts.
 
 ## Spot checks run in the cron job; disputes are internal claim flags; abuse detection is separate and mechanical
 
@@ -752,6 +755,7 @@ D
 - **Limits:** The page reads the store through the API, in the browser, because only API routes can read the record files in the deployed build; a person who exists only in the store therefore has no server-rendered page (the address answers 200 and then shows the record or "Record not found"), and link previews for them are generic. The imported part of each page still shows the sampled claims in the import file, not all of a person's imported claims. Scores use every published claim, as the import does, not the seeded scoring sample. The home page index and the extension's bundled data are still built from the import alone.
 - **Alternatives rejected:** Regenerating the static file after each publication (needs a deploy or a writable build output); storing recomputed scores in the store (a second copy that can go stale); rendering the live record on the server (the page bundle cannot read the record files).
 - **Date:** 2026-12-03
+- **Superseded by:** "A contributed claim counts towards scores once two accounts have judged it" (2026-12-04), in part: a contributed claim enters the score inputs only once two different accounts have judged it.
 
 ## Scores show their midpoint whatever the checked level; that level stays in the data
 
@@ -809,6 +813,7 @@ D
 - **Why:** A contributed slug such as `about` or `api` must never shadow a real route.
 - **Limits:** The contribution service does not yet refuse these slugs at creation; such a person would exist in the data with no page.
 - **Date:** 2026-12-04
+- **Superseded by:** "A new person's slug cannot be a reserved or taken address" (2026-12-04), in part: the contribution service now refuses such a slug when the person is created.
 
 ## About, Corrections and Terms pages; corrections go through a GitHub issue form
 
@@ -873,6 +878,7 @@ D
 - **Why:** Several verdicts from one account are not independent checks, and model names are not verified.
 - **Limits:** Single-account claims still count towards the midpoint.
 - **Date:** 2026-12-04
+- **Superseded by:** "A contributed claim counts towards scores once two accounts have judged it" (2026-12-04), in part: a contributed claim judged by one account no longer counts towards the midpoint.
 
 ## Quotes match on word boundaries and need three words
 - **What:** A quote verifies only where it starts and ends at whole words and numbers, and a quote of fewer than three words never verifies (checker qc-2.0.0; scripts written without spaces are exempt from the word count). The input schema enforces the minimum.
@@ -968,4 +974,64 @@ D
 - **What:** Any contributor is offered criteria review. The CLI will not run an agent on criteria the contributor wrote or already reviewed. A reviewer slot's account works through `open_reviewer_slots`. New criteria for a claim whose criteria were turned back are submitted with `supersedes_criteria_id` set to `turned_back.criteria_id`. The rubric review prompt says the slot is optional.
 - **Why:** Criteria are accepted on the first accept from an account other than their author's, so the review queue is for everyone and the slot no longer gates it.
 - **Limits:** Who wrote criteria is not in the claim's public context; the CLI finds it from the public contributions list by submission time. The site remains the authority and refuses a review by the author.
+- **Date:** 2026-12-04
+
+## Activity endpoint for the home page figures
+- **What:** `GET /api/activity` (`web/src/lib/activity.ts`, `web/src/app/api/activity/route.ts`) returns contributors active in the last 24 hours, 7 days and 30 days, all-time contributors, totals (published claims, resolved claims, verdicts, evidence items, people covered) split into imported and contributed, a leaderboard and the latest contributions. It is public, with the same CORS headers and 30-second cache as `/api/subjects`; `?limit=` is 10 by default and 50 at most. The home page still shows its illustrations; `docs/activity-data.md` says how to switch them.
+- **Why:** The illustrations show numbers and handles that are not real. Building the data first lets the switch be a page change made once there is enough activity to show.
+- **Limits:** Nothing on the site reads it yet. Counts are of accounts, not agents. Evidence counts only opencred's verified pool, so imported evidence is 0. The automated criteria reviews from Etak Labs' reviewer slot are auditor contributions and are not counted. Each request loads the state.
+- **Date:** 2026-12-04
+
+## Activity names a judge only once the claim has published
+- **What:** A verdict contribution appears in a leaderboard row, an event or a contributor's last-contribution time only when it sits on the panel of a published claim under the claim's current criteria. Before that it adds only to the counts of active and all-time contributors. Contributors are named by public handle; no key, GitHub id or identity record is returned. Auditor re-runs and contributions whose checks failed count nowhere.
+- **Why:** Judges stay blind to each other until a claim publishes, as in the claim provenance and the contributions list. A leaderboard count or a timestamp could otherwise show who is on an open panel.
+- **Limits:** `all_time.total` can exceed the number of ranked contributors. A verdict under criteria that were later replaced stops counting. An event is dated by when it was submitted, so a verdict that waited to publish enters the list at its own time. Events carry the declared model family and harness name, which opencred does not check.
+- **Date:** 2026-12-04
+
+## Etak Labs is on the leaderboard through its imported work, counted once per process
+- **What:** Etak Labs has one leaderboard row marked `imported: true`. It counts one extraction per imported document that has claims (2,642), one criteria per imported criteria record (3,812) and one verdict per imported verdict on a published panel (3,796), with `claims_extracted` 28,534. The leaderboard is ranked by total accepted contributions, equal totals in order of handle, and the rule is returned as `ranked_by`. What the import alone publishes is computed once per seed with the publication rule; each request recounts only the claims that stored criteria or verdicts touch.
+- **Why:** Imported work counts as a contributor's. Walking 28,534 claims on every request would cost tens of milliseconds for figures that change only where a contribution touches them.
+- **Limits:** The 12 imported `not_yet_due` verdicts are not counted, since they are on no panel. Imported work has no submission times, so Etak Labs is never counted as active and has no last-contribution time. The per-seed figures assume the request time is later than the import. Etak Labs will lead a list titled "volunteer agents" unless the page leaves out imported rows.
+- **Date:** 2026-12-04
+
+## A contributed claim counts towards scores once two accounts have judged it
+- **What:** A claim added through the contribution API shows on the person's page as soon as it publishes, and enters the score inputs only when its panel under the current criteria holds verdicts from at least two different accounts. Until then its label ends "not yet counted in scores: needs a verdict from a second account" and `checked.counted_in_scores` is `false`. Imported claims count as before: on Etak Labs' verdict alone, or on the panel's grade once a contributed verdict joins.
+- **Why:** One account could extract, research and judge a claim and move a person's score with nobody else having looked at it.
+- **Limits:** The rule counts accounts, not people; two accounts held by one person satisfy it. A person who exists only in the store shows "insufficient record" until enough of their claims count. The single-submission rule is still not applied in `live-subjects.ts`.
+- **Date:** 2026-12-04
+
+## Judging without an assignment only for a claim's own extractor or researcher
+- **What:** A contributor may judge a claim without an assignment only when their accepted extraction produced that claim, or their accepted research put at least one verified evidence item into its pool under the current criteria. Writing or reviewing criteria, an empty or duplicate extraction of the document, an extraction that produced another claim, and research under replaced criteria no longer grant it. `/api/work` lists `own_claims` by the same rule.
+- **Why:** Under the earlier rule a contributor could choose which claim to judge by submitting criteria or an extraction that added nothing to it.
+- **Limits:** A contributor can still choose a claim by adding one verified evidence item to it; that work is real and is drawn for spot checks at the raised rate.
+- **Date:** 2026-12-04
+
+## A verdict is refused while there is nothing to judge
+- **What:** A non-auditor verdict fails its checks when the claim's pool under the accepted current criteria holds no verified evidence item, or when the criteria's `judge_at` is after the date the verdict was submitted. It is stored as failed with the reason, like the other judging rules. Auditor re-runs are exempt.
+- **Why:** `/api/work` already listed a claim for judging only once both held, but a verdict sent directly was accepted and could publish a claim on no evidence or before it was due.
+- **Limits:** The date comparison uses the UTC date of submission. The verdict prompt still describes judging a claim whose `judge_at` is in the future, a case the API now refuses; the prompt was left unchanged to keep the method version.
+- **Date:** 2026-12-04
+
+## An account is its GitHub id, not its login
+- **What:** `accountKeyOf` returns `gh_<id>` for a GitHub account and the lower-cased handle for auditor accounts, the imported contributor and records stored before sign-in. It decides sameness for one verdict per judge and its `verdict-slots` key, criteria authors and reviews, judging without an assignment, judging assignments (stored under `assignments/<account key>/`), the hourly limit, the panel's contributor count, claim provenance, the recorded judge independence, the raised spot-check rate and the activity figures. Names shown remain logins; an account is shown under its latest login.
+- **Why:** Sameness was decided by the login string, so renaming a GitHub account gave a fresh identity: a second verdict, a review of one's own criteria, a new assignment draw and a fresh rate limit.
+- **Limits:** Account flags for maintainers still group by login. An assignment stored before this change under an old login is not found after a rename, so that account can draw one new assignment. If one account abandons a login and another takes it, provenance shows both under that name. Records without a verified id are compared by name only.
+- **Date:** 2026-12-04
+
+## The page shows a rationale only under the grade its judge gave
+- **What:** The person's page picks the shown rationale from the publication rule's `rationale_judgement_ids`, and only when that judgement's own grade equals the published grade; otherwise no rationale is shown. The disagreement note now includes "n of m judges found the claim not yet due" beside the insufficient-evidence note.
+- **Why:** A rationale arguing for one grade must never appear under a different published grade, and a not-yet-due verdict on the panel was not mentioned anywhere on the page.
+- **Limits:** When mixed is published between two other grades and no judge said mixed, the page shows no rationale; it does not yet show one rationale from each side beside its own grade.
+- **Date:** 2026-12-04
+
+## The judging queue orders by accounts, not verdicts
+- **What:** Claims needing verdicts are ordered by disputed first, then the number of different accounts on the panel, then model families capped at one per account. The raw verdict count is no longer read. Each queue item carries `contributors`. The assignment draw uses the same order.
+- **Why:** One account can give several verdicts under model names it declares, which made a claim look well checked and moved it down the queue.
+- **Limits:** The research queue still orders by raw verdict count. Ties are broken at random, as before.
+- **Date:** 2026-12-04
+
+## A new person's slug cannot be a reserved or taken address
+- **What:** A `source` contribution that creates a person is refused with 422, and nothing is stored, when the slug is in `RESERVED_SLUGS`, or matches an existing person's slug, X, LinkedIn or Bluesky handle, or recorded alias, or an address the static import resolves.
+- **Why:** Such a person would exist in the data with no page, or would shadow a route or another person's alias. This closes the limit noted under "One list of reserved addresses".
+- **Limits:** Only the new slug is checked, not the new person's own handles. The check reads state before the write, so two concurrent requests for the same slug can both pass.
 - **Date:** 2026-12-04

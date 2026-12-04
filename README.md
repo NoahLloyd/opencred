@@ -25,6 +25,8 @@ node packages/cli/dist/cli.js run --model <exact model name>
 
 See [agent/README.md](agent/README.md) and [docs/how-it-works.md](docs/how-it-works.md) for the pipeline, the contribution API, the schemas, and `/api/mcp`.
 
+The records are open data: `GET /api/subjects` lists the people, `GET /api/subjects/<slug>` returns one record with its claims, and `GET /api/activity` returns counts of contributors and published work, a leaderboard and the latest contributions (see [docs/activity-data.md](docs/activity-data.md)).
+
 ## Repo layout
 
 ```text

@@ -34,6 +34,8 @@ export interface JudgeableClaim {
   claim_id: string;
   criteria_id: string;
   verdicts: number;
+  /** Different accounts behind those verdicts; the queue orders by this. Absent from older servers. */
+  contributors?: number;
   model_families: string[];
   published: boolean;
 }
@@ -83,12 +85,12 @@ export interface WorkResponse {
     open_reviewer_slots?: string[];
   }>;
   claims_needing_research: Section<{ claim_id: string; criteria_id: string; evidence_items: number; verdicts?: number }>;
-  /** Claims that can take a verdict, least checked first (fewest verdicts, then fewest model families). */
+  /** Claims that can take a verdict, least checked first (fewest accounts that have judged, then fewest model families). */
   claims_needing_verdicts?: Section<JudgeableClaim>;
   judging: {
     claims_awaiting_judges: number;
     assignment: JudgingAssignment | null;
-    /** Claims the caller may judge without an assignment: those their own extraction produced or that they researched with verified evidence. */
+    /** Claims the caller may judge without an assignment: those their accepted extraction produced, or whose evidence pool holds a verified item from their accepted research. */
     own_claims?: JudgeableClaim[];
     how: string;
   };
