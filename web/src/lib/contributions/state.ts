@@ -7,18 +7,22 @@ import {
   isSpotCheckAuditor,
   type Claim,
   type ClaimProvenance,
+  type ClaimStep,
   type Contribution,
   type Criteria,
   type CriteriaReview,
   type Document,
+  type DocumentExtractionEntry,
   type EvidenceItem,
+  type ImportedClaimSteps,
   type Person,
   type PublicationDecision,
   type PublicationJudgement,
+  type Verdict,
 } from "@opencred/core";
 import type { QuoteCheckTarget } from "@opencred/verifier";
 import type { ContributorIdentity } from "./auth";
-import type { SeedRecords } from "./seed";
+import { IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL, type SeedRecords } from "./seed";
 import type { RecordStore } from "./store";
 
 /** A contribution as stored: the core record, how its contributor was identified, and which archived text each quote was checked against. */
@@ -28,6 +32,49 @@ export interface StoredContribution {
   quote_targets: QuoteCheckTarget[];
 }
 
+/**
+ * The imported work in the seed, indexed. It is Etak Labs' contribution and counts like any
+ * contributor's: its extraction of each imported document, its criteria and its verdicts. None of it
+ * is a stored contribution, so it is never drawn for a spot check and never counts against a rate limit.
+ */
+export interface ImportedWork {
+  /** Ids of the imported claims. */
+  claimIds: ReadonlySet<string>;
+  /** Ids of the claims that have imported criteria. */
+  criteriaClaimIds: ReadonlySet<string>;
+  /** The imported verdict of each claim that has one. */
+  verdicts: ReadonlyMap<string, Verdict>;
+  /**
+   * The full extraction of each imported document that has claims, as the completeness rule reads it.
+   * Its quotes are the imported claims' quotes: Etak Labs' extraction, which opencred has not re-checked.
+   */
+  extractions: ReadonlyMap<string, DocumentExtractionEntry>;
+}
+
+const importedWorkBySeed = new WeakMap<SeedRecords, ImportedWork>();
+
+/** The seed's imported work, indexed once per seed (the seed is read once per server instance). */
+export function importedWork(seed: SeedRecords): ImportedWork {
+  const known = importedWorkBySeed.get(seed);
+  if (known) return known;
+  const quotes = new Map<string, string[]>();
+  for (const claim of seed.claims) {
+    const list = quotes.get(claim.document_id);
+    if (list) list.push(claim.quote);
+    else quotes.set(claim.document_id, [claim.quote]);
+  }
+  const work: ImportedWork = {
+    claimIds: new Set(seed.claims.map((claim) => claim.id)),
+    criteriaClaimIds: new Set(seed.criteria.map((record) => record.claim_id)),
+    verdicts: new Map(seed.verdicts.map((verdict) => [verdict.claim_id, verdict])),
+    extractions: new Map(
+      [...quotes].map(([documentId, verified]) => [documentId, { contributor: IMPORTED_CONTRIBUTOR, intake_kind: "document_extraction", verified_quotes: verified }]),
+    ),
+  };
+  importedWorkBySeed.set(seed, work);
+  return work;
+}
+
 /** Everything the API reads, assembled from the seed records and the record store. */
 export interface ApiState {
   persons: Map<string, Person>;
@@ -35,7 +82,7 @@ export interface ApiState {
   claims: Map<string, Claim>;
   /** Criteria records with their reviews, seed and contributed. */
   criteria: Map<string, Criteria>;
-  /** Who wrote each criteria record: the contributor, or the import source for seed records. */
+  /** Who wrote each criteria record: the contributor, or Etak Labs (IMPORTED_CONTRIBUTOR) for imported records. */
   criteriaAuthors: Map<string, string>;
   evidence: Map<string, EvidenceItem>;
   /** Every stored contribution, oldest first. */
@@ -44,6 +91,8 @@ export interface ApiState {
   criteriaByClaim: Map<string, Criteria[]>;
   /** Research and verdict contributions that enter the record, by claim id, oldest first. */
   workByClaim: Map<string, StoredContribution[]>;
+  /** The imported work that counts as Etak Labs' contribution. */
+  imported: ImportedWork;
 }
 
 /** The part of a contribution id after "ct_", shared by the records derived from it. */
@@ -84,11 +133,33 @@ export function reviewerSlotOf(stored: StoredContribution): string | null {
   return criteriaReviewerSlotFor(contribution.contributor)?.id ?? null;
 }
 
-/** Required reviewer slots that have not yet reviewed the criteria, by slot id. */
+/**
+ * Required reviewer slots that have not yet reviewed the criteria, by slot id. No slot is required
+ * today (CRITERIA_REVIEWER_SLOTS), so this is empty: criteria wait for one review from any account
+ * other than their author's, not for a slot.
+ */
 export function awaitingReviewers(criteria: Criteria, at: string): string[] {
   return criteriaSlotDecisions(criteria, at)
     .filter(({ slot, decision }) => slot.required && decision === null)
     .map(({ slot }) => slot.id);
+}
+
+/**
+ * Reviewer slots, required or optional, that have not yet reviewed the criteria, by slot id. A slot's
+ * account reads this to find the criteria it can still review; nothing waits for an optional slot.
+ */
+export function openReviewerSlots(criteria: Criteria, at: string): string[] {
+  return criteriaSlotDecisions(criteria, at)
+    .filter(({ decision }) => decision === null)
+    .map(({ slot }) => slot.id);
+}
+
+/**
+ * True when the criteria were turned back: not accepted at `at`, with a revise or reject review on
+ * record. Their claim needs a new criteria version, which supersedes them once it is accepted.
+ */
+export function isCriteriaTurnedBack(criteria: Criteria, at: string): boolean {
+  return criteria.reviews.some((review) => review.decision !== "accept") && !isCriteriaAcceptedAt(criteria, at);
 }
 
 async function readAll<T>(store: RecordStore, prefix: string): Promise<T[]> {
@@ -114,8 +185,9 @@ export async function loadState(store: RecordStore, seed: SeedRecords): Promise<
     return time !== 0 ? time : a.contribution.id < b.contribution.id ? -1 : 1;
   });
 
-  const criteria = byId(seed.criteria.map((record) => ({ ...record, reviews: [...record.reviews] })));
-  const criteriaAuthors = new Map<string, string>(seed.criteria.map((record) => [record.id, record.origin?.source ?? "opencred"]));
+  // Seed records are shared between requests and never changed: a review of one replaces the map entry with a copy.
+  const criteria = byId(seed.criteria);
+  const criteriaAuthors = new Map<string, string>(seed.criteria.map((record) => [record.id, IMPORTED_CONTRIBUTOR]));
   for (const stored of contributions) {
     const contribution = stored.contribution;
     const slot = reviewerSlotOf(stored);
@@ -146,7 +218,8 @@ export async function loadState(store: RecordStore, seed: SeedRecords): Promise<
         contribution_id: contribution.id,
         ...(slot !== null ? { reviewer_slot: slot } : {}),
       };
-      criteria.get(contribution.payload.criteria_id)?.reviews.push(review);
+      const reviewed = criteria.get(contribution.payload.criteria_id);
+      if (reviewed) criteria.set(reviewed.id, { ...reviewed, reviews: [...reviewed.reviews, review] });
     }
   }
 
@@ -175,6 +248,7 @@ export async function loadState(store: RecordStore, seed: SeedRecords): Promise<
     contributions,
     criteriaByClaim,
     workByClaim,
+    imported: importedWork(seed),
   };
 }
 
@@ -225,12 +299,32 @@ export function judgeKey(contributor: string, model: string): string {
   return JSON.stringify([contributor, model.trim().toLowerCase()]);
 }
 
-/** Accepted verdict contributions for a claim under the given criteria, as the publication rule reads them. */
+/**
+ * The imported verdict that sits on a claim's panel under the given criteria, or null. An imported
+ * not_yet_due is not on the panel: it records that the claim could not be judged when it was imported,
+ * and the publication rule would hold the claim on it whatever later verdicts say, since an imported
+ * verdict is never re-run.
+ */
+export function importedVerdictFor(state: ApiState, claimId: string, criteriaId: string): Verdict | null {
+  const imported = state.imported.verdicts.get(claimId);
+  return imported && imported.criteria_id === criteriaId && imported.grade !== "not_yet_due" ? imported : null;
+}
+
+/**
+ * The verdicts on a claim under the given criteria, as the publication rule reads them: the imported
+ * verdict first, when the claim has one under these criteria, then the accepted verdict contributions.
+ * The imported verdict is Etak Labs' and joins the panel like any contributor's; its model is not recorded.
+ */
 export function judgementsFor(state: ApiState, claimId: string, criteriaId: string): PublicationJudgement[] {
   const judgements: PublicationJudgement[] = [];
   // One verdict per contributor and model: the earliest stored one counts. submitContribution refuses a
   // second, but a stored duplicate (two requests racing) must never stop the record from loading.
   const judges = new Set<string>();
+  const imported = importedVerdictFor(state, claimId, criteriaId);
+  if (imported) {
+    judges.add(judgeKey(IMPORTED_CONTRIBUTOR, IMPORTED_VERDICT_MODEL));
+    judgements.push({ id: imported.id, contributor: IMPORTED_CONTRIBUTOR, model: IMPORTED_VERDICT_MODEL, grade: imported.grade });
+  }
   for (const stored of state.workByClaim.get(claimId) ?? []) {
     const contribution = stored.contribution;
     if (contribution.kind !== "verdict" || contribution.payload.criteria_id !== criteriaId) continue;
@@ -254,15 +348,32 @@ export function isPublished(state: ApiState, claimId: string, at: string): boole
 }
 
 /**
+ * The steps Etak Labs did on a claim through the import: the extraction of an imported claim, its
+ * imported criteria and, when `verdictCriteriaId` names the criteria its imported verdict was given
+ * under, that verdict. Research is not listed: Etak's evidence is not in opencred's pool, so the
+ * record holds no research step from it, and no imported claim counts as one contributor's work
+ * end to end.
+ */
+export function importedStepsFor(state: ApiState, claimId: string, verdictCriteriaId: string | null): ImportedClaimSteps[] {
+  const steps: ClaimStep[] = [];
+  if (state.imported.claimIds.has(claimId)) steps.push("extraction");
+  if (state.imported.criteriaClaimIds.has(claimId)) steps.push("criteria");
+  if (verdictCriteriaId !== null && importedVerdictFor(state, claimId, verdictCriteriaId)) steps.push("verdict");
+  return steps.length > 0 ? [{ contributor: IMPORTED_CONTRIBUTOR, steps }] : [];
+}
+
+/**
  * Who did which steps on a claim: its document's extractors, its criteria writers, and the
- * researchers and judges under its current criteria's claim. Judges are named only once the claim
- * has published, so the provenance never shows who is on an open panel.
+ * researchers and judges under its current criteria's claim, with Etak Labs named for the steps that
+ * were imported. Judges are named only once the claim has published, so the provenance never shows
+ * who is on an open panel.
  */
 export function provenanceFor(state: ApiState, claim: Claim, at: string): ClaimProvenance {
   const published = isPublished(state, claim.id, at);
   const contributions = state.contributions
     .map((stored) => stored.contribution)
     .filter((c) => published || c.kind !== "verdict");
-  return claimProvenance(claim, contributions);
+  const current = published ? currentCriteria(state, claim.id, at) : null;
+  return claimProvenance(claim, contributions, importedStepsFor(state, claim.id, current?.criteria.id ?? null));
 }
 

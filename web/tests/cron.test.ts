@@ -67,7 +67,7 @@ function setup(documents: Document[], fetchMs = 500, options: { skipHosts?: stri
   };
   const snapshotSkipHosts = options.skipHosts ?? [];
   const background: Promise<unknown>[] = [];
-  const seed: SeedRecords = { persons: [{ id: "s_ada", slug: "ada", name: "Ada", kind: "person", public_links: {} }], documents, claims: [], criteria: [] };
+  const seed: SeedRecords = { persons: [{ id: "s_ada", slug: "ada", name: "Ada", kind: "person", public_links: {} }], documents, claims: [], criteria: [], verdicts: [] };
   const context: ApiContext = {
     store,
     archiveStore,

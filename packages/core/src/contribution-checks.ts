@@ -14,14 +14,18 @@ export interface CriteriaReviewerSlot {
   kind: "automated";
   /** Repo-relative path of the prompt and rubric the slot applies; part of the method version. */
   prompt: string;
-  /** When true, criteria are not accepted until this slot has accepted them. */
+  /**
+   * When true, criteria are not accepted until this slot has accepted them. When false the slot is
+   * optional: its accept counts like any reviewer's, and a revise or reject from it at or before
+   * the first accept turns the criteria back (see criteriaAcceptedTime).
+   */
   required: boolean;
 }
 
 /**
- * The reviewer slots in force. Etak Labs, as the first external auditor, runs a low-cost model over
- * every criteria record against the published rubric, leniently: it turns criteria back only for
- * obvious manipulation, vagueness or slant.
+ * The reviewer slots in force. Etak Labs, as the first external auditor, may run a low-cost model
+ * over criteria records against the published rubric, leniently: it turns criteria back only for
+ * obvious manipulation, vagueness or slant. The slot is optional, so criteria do not wait for it.
  */
 export const CRITERIA_REVIEWER_SLOTS: readonly CriteriaReviewerSlot[] = [
   {
@@ -29,7 +33,7 @@ export const CRITERIA_REVIEWER_SLOTS: readonly CriteriaReviewerSlot[] = [
     label: "Etak Labs automated rubric review",
     kind: "automated",
     prompt: "agent/prompts/criteria_rubric_review.md",
-    required: true,
+    required: false,
   },
 ];
 
@@ -70,16 +74,50 @@ export function criteriaSlotDecisions(
 }
 
 /**
- * True when the criteria were accepted strictly before `at`: every required reviewer slot's latest
- * review, dated after the criteria and before `at`, accepts them. Reviews from other contributors
- * are recorded with the criteria and shown, and do not decide acceptance.
+ * When criteria were accepted, as epoch milliseconds, or null when they are not accepted.
+ *
+ * Imported criteria (records with an `origin`) were written and reviewed in the pipeline they came
+ * from, and count as accepted from their submission. Any other criteria are accepted at their first
+ * `accept` review dated at or after the criteria, from a contributor or a reviewer slot; the
+ * contribution API stores no review by the criteria's own author. They are not accepted when a
+ * reviewer slot turned them back (`revise` or `reject`) at or before that first accept. Where a slot
+ * is required, it must also have accepted, and acceptance dates from the last such accept.
+ *
+ * Acceptance is sticky: a review after it is recorded and shown, and never undoes it. Better
+ * criteria replace accepted ones through a new record that supersedes them.
  */
+export function criteriaAcceptedTime(criteria: Criteria, slots: readonly CriteriaReviewerSlot[] = CRITERIA_REVIEWER_SLOTS): number | null {
+  const criteriaTime = parseTimestamp(criteria.submitted_at);
+  if (criteriaTime === null) return null;
+  if (criteria.origin) return criteriaTime;
+
+  const reviews: { time: number; accept: boolean; slot: string | undefined }[] = [];
+  for (const review of criteria.reviews) {
+    const time = parseTimestamp(review.submitted_at);
+    if (time === null || time < criteriaTime) continue;
+    reviews.push({ time, accept: review.decision === "accept", slot: review.reviewer_slot });
+  }
+  const accepts = reviews.filter((review) => review.accept);
+  if (accepts.length === 0) return null;
+  const firstAccept = Math.min(...accepts.map((review) => review.time));
+  const slotIds = new Set(slots.map((slot) => slot.id));
+  if (reviews.some((review) => !review.accept && review.slot !== undefined && slotIds.has(review.slot) && review.time <= firstAccept)) return null;
+
+  let acceptedAt = firstAccept;
+  for (const slot of slots) {
+    if (!slot.required) continue;
+    const own = accepts.filter((review) => review.slot === slot.id);
+    if (own.length === 0) return null;
+    acceptedAt = Math.max(acceptedAt, Math.min(...own.map((review) => review.time)));
+  }
+  return acceptedAt;
+}
+
+/** True when the criteria were accepted strictly before `at` (see criteriaAcceptedTime). */
 export function isCriteriaAcceptedAt(criteria: Criteria, at: string, slots: readonly CriteriaReviewerSlot[] = CRITERIA_REVIEWER_SLOTS): boolean {
   const atTime = parseTimestamp(at);
-  const criteriaTime = parseTimestamp(criteria.submitted_at);
-  if (atTime === null || criteriaTime === null || criteriaTime >= atTime) return false;
-  const required = criteriaSlotDecisions(criteria, at, slots).filter(({ slot }) => slot.required);
-  return required.length > 0 && required.every(({ decision }) => decision === "accept");
+  const acceptedAt = criteriaAcceptedTime(criteria, slots);
+  return atTime !== null && acceptedAt !== null && acceptedAt < atTime;
 }
 
 /**
@@ -165,14 +203,28 @@ export interface ClaimProvenance {
   one_contributor_did_every_step: boolean;
 }
 
+/** Steps done on a claim outside the contribution API: imported work, credited to the contributor it came from. */
+export interface ImportedClaimSteps {
+  contributor: string;
+  steps: readonly ClaimStep[];
+}
+
 /**
  * Provenance of a claim: which contributors did which steps, and who did more than one. Counts
  * contributions from ordinary contributors whose checks did not fail; auditor re-runs and reviewer
  * slots are not steps of the claim. `contributions` may hold any contributions; only those for this
- * claim and its document are used.
+ * claim and its document are used. `imported` names steps that reached the record through an import
+ * instead of a contribution, so the source of an import is listed like any contributor.
  */
-export function claimProvenance(claim: Pick<Claim, "id" | "document_id">, contributions: readonly Contribution[]): ClaimProvenance {
+export function claimProvenance(
+  claim: Pick<Claim, "id" | "document_id">,
+  contributions: readonly Contribution[],
+  imported: readonly ImportedClaimSteps[] = [],
+): ClaimProvenance {
   const sets: Record<ClaimStep, Set<string>> = { extraction: new Set(), criteria: new Set(), research: new Set(), verdict: new Set() };
+  for (const { contributor, steps } of imported) {
+    for (const step of steps) sets[step].add(contributor);
+  }
   for (const contribution of contributions) {
     if (contribution.contributor_role === "auditor" || contribution.check_results.status === "failed") continue;
     if (contribution.kind === "extraction") {
