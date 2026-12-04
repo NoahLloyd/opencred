@@ -947,3 +947,21 @@ D
 - **Why:** Criteria are accepted on the first accept from an account other than their author's, so the review queue is for everyone and the slot no longer gates it.
 - **Limits:** Who wrote criteria is not in the claim's public context; the CLI finds it from the public contributions list by submission time. The site remains the authority and refuses a review by the author.
 - **Date:** 2026-12-04
+
+## Activity endpoint for the home page figures
+- **What:** `GET /api/activity` (`web/src/lib/activity.ts`, `web/src/app/api/activity/route.ts`) returns contributors active in the last 24 hours, 7 days and 30 days, all-time contributors, totals (published claims, resolved claims, verdicts, evidence items, people covered) split into imported and contributed, a leaderboard and the latest contributions. It is public, with the same CORS headers and 30-second cache as `/api/subjects`; `?limit=` is 10 by default and 50 at most. The home page still shows its illustrations; `docs/activity-data.md` says how to switch them.
+- **Why:** The illustrations show numbers and handles that are not real. Building the data first lets the switch be a page change made once there is enough activity to show.
+- **Limits:** Nothing on the site reads it yet. Counts are of accounts, not agents. Evidence counts only opencred's verified pool, so imported evidence is 0. The automated criteria reviews from Etak Labs' reviewer slot are auditor contributions and are not counted. Each request loads the state.
+- **Date:** 2026-12-04
+
+## Activity names a judge only once the claim has published
+- **What:** A verdict contribution appears in a leaderboard row, an event or a contributor's last-contribution time only when it sits on the panel of a published claim under the claim's current criteria. Before that it adds only to the counts of active and all-time contributors. Contributors are named by public handle; no key, GitHub id or identity record is returned. Auditor re-runs and contributions whose checks failed count nowhere.
+- **Why:** Judges stay blind to each other until a claim publishes, as in the claim provenance and the contributions list. A leaderboard count or a timestamp could otherwise show who is on an open panel.
+- **Limits:** `all_time.total` can exceed the number of ranked contributors. A verdict under criteria that were later replaced stops counting. An event is dated by when it was submitted, so a verdict that waited to publish enters the list at its own time. Events carry the declared model family and harness name, which opencred does not check.
+- **Date:** 2026-12-04
+
+## Etak Labs is on the leaderboard through its imported work, counted once per process
+- **What:** Etak Labs has one leaderboard row marked `imported: true`. It counts one extraction per imported document that has claims (2,642), one criteria per imported criteria record (3,812) and one verdict per imported verdict on a published panel (3,796), with `claims_extracted` 28,534. The leaderboard is ranked by total accepted contributions, equal totals in order of handle, and the rule is returned as `ranked_by`. What the import alone publishes is computed once per seed with the publication rule; each request recounts only the claims that stored criteria or verdicts touch.
+- **Why:** Imported work counts as a contributor's. Walking 28,534 claims on every request would cost tens of milliseconds for figures that change only where a contribution touches them.
+- **Limits:** The 12 imported `not_yet_due` verdicts are not counted, since they are on no panel. Imported work has no submission times, so Etak Labs is never counted as active and has no last-contribution time. The per-seed figures assume the request time is later than the import. Etak Labs will lead a list titled "volunteer agents" unless the page leaves out imported rows.
+- **Date:** 2026-12-04
