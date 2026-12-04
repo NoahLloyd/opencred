@@ -1,6 +1,6 @@
 import type { Document, Person } from "@opencred/core";
-import type { SeedRecords } from "./seed";
 import type { ApiContext } from "./service";
+import { loadState, type ApiState } from "./state";
 import { StorageNotConfiguredError } from "./store";
 
 /**
@@ -14,8 +14,6 @@ import { StorageNotConfiguredError } from "./store";
 export const MAX_DOCUMENT_TEXT_CHARS = 200_000;
 /** Most documents one listing carries. */
 export const MAX_DOCUMENT_LIST = 500;
-
-const RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 const READ_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -41,31 +39,14 @@ export function documentsPreflight(): Response {
   return new Response(null, { status: 204, headers: READ_HEADERS });
 }
 
-const seedIndexes = new WeakMap<SeedRecords, { documents: Map<string, Document>; persons: Map<string, Person> }>();
-
-function seedIndex(seed: SeedRecords) {
-  let index = seedIndexes.get(seed);
-  if (!index) {
-    index = { documents: new Map(seed.documents.map((d) => [d.id, d])), persons: new Map(seed.persons.map((p) => [p.id, p])) };
-    seedIndexes.set(seed, index);
-  }
-  return index;
-}
-
-/** A record the store holds replaces the seed record of the same id, as in loadState. */
-async function findRecord<T>(context: ApiContext, prefix: "documents/" | "persons/", id: string, fromSeed: (seed: SeedRecords) => T | undefined): Promise<T | null> {
-  if (!RECORD_ID.test(id)) return null;
-  const stored = await context.store.read(prefix + id + ".json");
-  if (stored !== null) return JSON.parse(stored) as T;
-  return fromSeed(await context.seed()) ?? null;
-}
-
-function findDocument(context: ApiContext, id: string): Promise<Document | null> {
-  return findRecord<Document>(context, "documents/", id, (seed) => seedIndex(seed).documents.get(id));
-}
-
-function findPerson(context: ApiContext, id: string): Promise<Person | null> {
-  return findRecord<Person>(context, "persons/", id, (seed) => seedIndex(seed).persons.get(id));
+/**
+ * The records these views read: the state every other route reads (loadState), in which a record the
+ * store holds replaces the seed record of the same id. It is kept in memory between requests, so a
+ * view costs no read of every stored document, and a stored record that does not parse is skipped
+ * and reported there rather than failing the request.
+ */
+async function records(context: ApiContext): Promise<ApiState> {
+  return loadState(context.store, await context.seed());
 }
 
 function personView(person: Person) {
@@ -115,9 +96,10 @@ async function guarded(run: () => Promise<Response>): Promise<Response> {
 /** GET /api/documents/<document_id>: the document, the tracked people who speak in it, and where its archived text is. */
 export function handleDocumentGet(context: ApiContext, documentId: string): Promise<Response> {
   return guarded(async () => {
-    const document = await findDocument(context, documentId);
+    const state = await records(context);
+    const document = state.documents.get(documentId);
     if (!document) return json({ error: "Document not found", document_id: documentId }, 404);
-    const persons = (await Promise.all((document.person_ids ?? []).map((id) => findPerson(context, id)))).filter((p): p is Person => p !== null);
+    const persons = (document.person_ids ?? []).map((id) => state.persons.get(id)).filter((p): p is Person => p !== undefined);
     return json(
       {
         document: documentView(document),
@@ -140,21 +122,14 @@ export function handleDocumentsGet(request: Request, context: ApiContext): Promi
     const query = new URL(request.url).searchParams;
     const personId = query.get("person_id");
     if (!personId) return json({ error: "Give person_id: GET /api/documents?person_id=<person id> lists that person's source documents" }, 400);
-    const person = await findPerson(context, personId);
+    const state = await records(context);
+    const person = state.persons.get(personId);
     if (!person) return json({ error: "Person not found", person_id: personId }, 404);
-    const seed = await context.seed();
-    const documents = new Map<string, Document>();
-    for (const document of seed.documents) {
-      if (document.person_ids?.includes(person.id)) documents.set(document.id, document);
+    const documents: Document[] = [];
+    for (const document of state.documents.values()) {
+      if (document.person_ids?.includes(person.id)) documents.push(document);
     }
-    const keys = (await context.store.list("documents/")).filter((key) => key.endsWith(".json"));
-    for (const body of await Promise.all(keys.map((key) => context.store.read(key)))) {
-      if (body === null) continue;
-      const document = JSON.parse(body) as Document;
-      if (document.person_ids?.includes(person.id)) documents.set(document.id, document);
-      else documents.delete(document.id);
-    }
-    const sorted = [...documents.values()].sort((a, b) => {
+    const sorted = documents.sort((a, b) => {
       const left = a.published_at?.date ?? "";
       const right = b.published_at?.date ?? "";
       return left === right ? (a.id < b.id ? -1 : 1) : left < right ? 1 : -1;
@@ -177,7 +152,7 @@ function wholeNumber(value: string | null, fallback: number): number {
  */
 export function handleDocumentTextGet(request: Request, context: ApiContext, documentId: string): Promise<Response> {
   return guarded(async () => {
-    const document = await findDocument(context, documentId);
+    const document = (await records(context)).documents.get(documentId);
     if (!document) return json({ error: "Document not found", document_id: documentId }, 404);
     if (!isArchived(document)) {
       return json({ error: "opencred has not archived this document yet; fetch the page's raw text yourself", document_id: document.id, url: document.url, archive_status: "pending" }, 404);

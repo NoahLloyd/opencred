@@ -20,11 +20,12 @@ import { watchRecordWrites, type CacheableRecordStore } from "./store";
  *
  * A stamp younger than STAMP_SETTLE_MS is not relied on: file systems record modification times in
  * coarse steps, so a second change within the same step would leave the stamp as it was. Until the
- * stamp has settled the keys are listed again on every sync.
+ * stamp has settled the keys are listed again on every sync, and the first sync that finds it
+ * settled compares the signatures once more, which catches a record replaced within that step.
  *
  * Limits: a record under a create-once prefix that another process rewrites in place is not seen
- * until the server restarts, and a replaceable record changed by another process in the same moment
- * as a write of this process's own can take up to VERIFY_INTERVAL_MS to be seen.
+ * until the server restarts, and a replaceable record changed by another process while this process
+ * keeps writing under the same prefix can take up to VERIFY_INTERVAL_MS to be seen.
  */
 
 /** A stamp is relied on only once it is this old. */
@@ -137,7 +138,10 @@ export class RecordCache {
     const now = Date.now();
     const first = state.stamp === undefined;
     const changed = first || (stamp?.value ?? null) !== state.stamp;
-    const verify = first || now - state.verifiedAt >= VERIFY_INTERVAL_MS;
+    const settledNow = stamp === null || now - stamp.at_ms >= STAMP_SETTLE_MS;
+    // The stamp was too young to rely on at the last sync and has not moved since: now that it is settled, one full comparison closes the gap.
+    const settling = !first && !changed && !state.settled && settledNow;
+    const verify = first || settling || now - state.verifiedAt >= VERIFY_INTERVAL_MS;
     if (!changed && state.settled && written.length === 0 && !verify) return;
 
     try {
@@ -204,7 +208,7 @@ export class RecordCache {
         state.sorted = null;
       }
       state.stamp = stamp?.value ?? null;
-      state.settled = stamp === null || now - stamp.at_ms >= STAMP_SETTLE_MS;
+      state.settled = settledNow;
       if (verify) state.verifiedAt = now;
     } catch (error) {
       // Nothing about the prefix can be relied on as complete: the next sync starts from the listing and compares every signature.

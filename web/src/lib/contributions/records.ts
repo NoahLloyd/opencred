@@ -102,6 +102,14 @@ export async function readJsonRecords<T = Record<string, unknown>>(
   shape: RecordShape<T> = ANY_RECORD as unknown as RecordShape<T>,
 ): Promise<T[]> {
   const keys = (await store.list(prefix)).filter((key) => key.endsWith(".json"));
+  // A record reported earlier and since removed leaves the list of unreadable records.
+  const registry = registryOf(store);
+  if (registry.size > 0) {
+    const present = new Set(keys);
+    for (const key of [...registry.keys()]) {
+      if (key.startsWith(prefix) && !present.has(key)) registry.delete(key);
+    }
+  }
   const bodies = await Promise.all(keys.map((key) => store.read(key)));
   const records: T[] = [];
   bodies.forEach((body, index) => {

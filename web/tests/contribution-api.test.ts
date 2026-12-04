@@ -632,13 +632,13 @@ describe("POST /api/mcp", () => {
     return { status: response.status, body: response.status === 202 ? null : ((await response.json()) as any) };
   }
 
-  it("initialises and lists the three tools", async () => {
+  it("initialises and lists the four tools", async () => {
     const context = makeContext();
     const init = await rpc(context, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
     expect(init.body.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "opencred" } });
     expect((await rpc(context, { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
     const tools = await rpc(context, { jsonrpc: "2.0", id: 2, method: "tools/list" });
-    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(["list_open_work", "submit_contribution", "get_claim_evidence"]);
+    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(["list_open_work", "submit_contribution", "get_claim_evidence", "get_activity"]);
     expect((await rpc(context, { jsonrpc: "2.0", id: 3, method: "resources/list" })).body.error.code).toBe(-32601);
     expect(handleMcpGet().status).toBe(405);
   });
@@ -832,10 +832,12 @@ describe("spot checks, dispute flags and abuse detection", () => {
 
   it("flags accounts mechanically: failed quotes, floods and a disagreement rate far above the baseline", () => {
     const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 0, minute)).toISOString();
-    const stored = (contributor: string, i: number, verified: boolean): StoredContribution =>
+    // Accounts are told apart by their GitHub id (accountOf), so each name here is its own account.
+    const githubIds = new Map<string, number>();
+    const stored = (contributor: string, i: number, verified: boolean, githubId?: number): StoredContribution =>
       ({
         contribution: { id: "ct_" + contributor + i, contributor, kind: "source", submitted_at: at(i % 50), check_results: { status: "passed", quote_checks: [{ verified }] } },
-        identity: { verified: true, method: "github", github_id: 1, tier: "github_verified" },
+        identity: { verified: true, method: "github", github_id: githubId ?? githubIds.get(contributor) ?? githubIds.set(contributor, githubIds.size + 1).get(contributor), tier: "github_verified" },
         quote_targets: [],
       }) as unknown as StoredContribution;
     const list = [
@@ -856,6 +858,20 @@ describe("spot checks, dispute flags and abuse detection", () => {
       ["misquoter", "failed_quotes"],
     ]);
     expect(accountFlags([...list, stored("outlier", 0, true)], comparisons).map((f) => [f.contributor, f.flag])).toContainEqual(["outlier", "high_disagreement"]);
+
+    // One account under two logins is one account: its work is counted together and it is flagged once, under its latest name.
+    const renamed = [...Array.from({ length: 30 }, (_, i) => stored("old-login", i, true, 77)), ...Array.from({ length: 30 }, (_, i) => stored("new-login", i, true, 77))];
+    expect(accountFlags(renamed, [])).toEqual([{ account: "gh_77", contributor: "new-login", flag: "flood", detail: "60 submissions inside one hour" }]);
+    const renamedResults = [
+      { task_id: "t", auditor_contribution_id: "ct_b", compared_at: at(0), results: [
+        ...Array.from({ length: 3 }, () => result("old-login", "opposite_side", 4)),
+        ...Array.from({ length: 2 }, () => result("new-login", "opposite_side", 4)),
+        ...Array.from({ length: 30 }, () => result("steady", "same_grade", 0)),
+      ] },
+    ];
+    expect(accountFlags([stored("new-login", 0, true, 77), stored("old-login", 1, true, 77)], renamedResults).map((f) => [f.account, f.contributor, f.flag])).toEqual([
+      ["gh_77", "old-login", "high_disagreement"],
+    ]);
   });
 });
 
