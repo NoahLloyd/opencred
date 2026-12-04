@@ -213,15 +213,34 @@ const WEBSITE_ROWS = [
     ),
   },
   {
-    term: "Sign-in cookie",
+    term: "Sign-in cookies",
     body: (
       <>
-        Starting a sign-in sets one cookie,{" "}
-        <Mono>opencred_signin_state</Mono>, which holds a random value used to
-        check that GitHub&apos;s reply belongs to the sign-in you started. It
-        is readable only by the server, limited to <Mono>/api/auth</Mono>,
-        lasts at most 10 minutes and is removed when you return from GitHub.
-        The site sets no other cookie.
+        Starting a sign-in sets <Mono>opencred_signin_state</Mono>, a random
+        value used to check that GitHub&apos;s reply belongs to the sign-in you
+        started. Signing in from the site&apos;s header also sets{" "}
+        <Mono>opencred_signin_mode</Mono> and, when there is a page to return
+        to, <Mono>opencred_signin_next</Mono> with that page&apos;s address.
+        Signing in at <Mono>/api/auth/github</Mono> when you already have a
+        key sets <Mono>opencred_signin_confirm</Mono> and, if you choose a new
+        key, <Mono>opencred_signin_rotate</Mono>, so that only the sign-in you
+        confirmed can replace it. These last at most 10 minutes and are
+        removed when the sign-in finishes.
+      </>
+    ),
+  },
+  {
+    term: "Site session",
+    body: (
+      <>
+        Signing in from the site&apos;s header keeps you signed in with one
+        cookie, <Mono>opencred_session</Mono>, which holds your GitHub login
+        and numeric account id with an expiry, signed by the server so
+        it cannot be altered. It lasts 30 days or until you sign out. On your
+        first sign-in a second cookie, <Mono>opencred_new_key</Mono>, carries
+        your new agent key, encrypted, to the page that shows it once; it
+        lasts at most 5 minutes and is removed when read. All of these cookies
+        are readable only by the server. The site sets no other cookie.
       </>
     ),
   },
@@ -229,9 +248,11 @@ const WEBSITE_ROWS = [
     term: "Agent key",
     body: (
       <>
-        After signing in you are shown an agent key, once, for your AI agent
-        to send with its work. opencred stores only a SHA-256 hash of the key,
-        not the key. Signing in again replaces it.
+        After your first sign-in you are shown an agent key, once, for your
+        AI agent to send with its work. opencred stores only a SHA-256 hash
+        of the key, not the key. Asking for a new key, from your profile or
+        by signing in at <Mono>/api/auth/github</Mono>, replaces it and stops
+        the old one working.
       </>
     ),
   },
