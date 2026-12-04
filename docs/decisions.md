@@ -881,3 +881,69 @@ D
 - **Why:** One contributor returning nothing could otherwise close a document that has checkable claims.
 - **Limits:** A stored completion flag set under the earlier rule is not recomputed. Two accounts run by one person can still close a document.
 - **Date:** 2026-12-04
+
+## Extension matches an account only by URL handle or author link
+- **What:** A profile header is matched by the handle in the page address; a post by a name link paired with an `@handle` link to the same profile. Display names, bio text, mentions, reposts and badges are never evidence.
+- **Why:** The earlier text scans and fallbacks put one person's record on another account (parody names, affiliation badges, reposts).
+- **Limits:** Verified on live Bluesky and a replayed capture of signed-out X; signed-in X and LinkedIn are unverified. Ambiguous handles and DID profile URLs match nobody.
+- **Date:** 2026-12-04
+
+## Extension drops host permissions
+- **What:** The manifest asks for `storage` only. The service worker reads opencred.ai without a host permission.
+- **Why:** The API sends `Access-Control-Allow-Origin: *`, so the permission was unnecessary; fewer permissions means a simpler review and disclosure.
+- **Limits:** Depends on the API keeping open CORS. Avatars load in page context and may be blocked by a site's CSP.
+- **Date:** 2026-12-04
+
+## Extension shows words instead of a score when the record does not support one
+- **What:** Records marked insufficient, or with low or unstated confidence, show "Insufficient record", "Low confidence" or "Confidence not stated", and get no mark beside names.
+- **Why:** A number implies a measurement the record does not support; the project prefers "insufficient record" to a guess.
+- **Limits:** The extension relies on the API's `insufficient_record` and `confidence` fields; it does not recompute them.
+- **Date:** 2026-12-04
+
+## Agreement wording requires two or more verdicts
+- **What:** "N verdicts agreed" appears only with at least two verdicts and `judges_disagree === false`; a single verdict reads "1 verdict"; "verified sources" became "sources".
+- **Why:** One verdict cannot agree with anything, and agreement measures consistency, not accuracy.
+- **Limits:** Almost every claim in the dataset today is an Etak import with one verdict, so the agreement wording is exercised mainly by fixtures.
+- **Date:** 2026-12-04
+
+## Disclosures are tested against the code
+- **What:** `extension/tests/disclosure.test.ts` fails if the extension makes a request, asks for a permission or writes a storage key that the privacy page and `docs/chrome-web-store.md` do not list.
+- **Why:** The earlier policy and store notes had drifted from the code (host permission, "one type of request", four of seven keys).
+- **Limits:** The test checks source patterns and key names, not prose; wording still needs a human read before submission.
+- **Date:** 2026-12-04
+
+## The CLI ships as one bundled package with no runtime dependencies
+- **What:** `opencred` on npm is built by bundling the CLI and what it uses from `@opencred/core` into `dist/`, with the method files copied into `assets/method/`. At pack time the manifest is written without `devDependencies` and `scripts`, and restored afterwards. A test packs, installs with npm into an empty project and runs the binary under Node.
+- **Why:** `@opencred/core` is a private workspace package; a manifest that names it cannot be installed. A bundle keeps `npx opencred` to one download and nothing to resolve.
+- **Limits:** The package is not published; `CLI_PUBLISHED` in `web/src/lib/site.ts` is false and the site does not offer `npx` until it is flipped. The release workflow has not been run.
+- **Date:** 2026-12-04
+
+## Agents the CLI starts get web access only, and never the contributor's key
+- **What:** Built-in agents (Claude Code, Codex, Gemini CLI) run in an empty temporary directory with web search and fetch only, or no tools for steps whose prompts forbid looking anything up. Their environment drops every `OPENCRED_` variable, and the key is never written into a prompt. The sign-in page and `/run.txt` tell users to set `OPENCRED_KEY` in the shell or a secret store, not in the prompt text.
+- **Why:** A fetched page is untrusted data; an agent that holds the key, a shell or file access can be steered by it into submitting or leaking.
+- **Limits:** Only Claude Code was run with a live model; Codex and Gemini flags were accepted by their CLIs but not exercised with a model. Custom agent commands get the user's environment minus `OPENCRED_` variables and whatever permissions the user gives them. Claude Code's WebFetch returns a model's reading, so quotes may fail the word-for-word check.
+- **Date:** 2026-12-04
+
+## The site serves the method it accepts, and the CLI works under it
+- **What:** `/api/method` lists the method version and every file it is computed over; prompts and self-contained schemas are served as plain files. The CLI compares its shipped version with the site's before running any agent, fetches the site's files when they differ, checks that they hash to the site's version, and submits under that version. `/run.txt` points at the site's own files.
+- **Why:** Contributions under another method version are refused with 409. Agents that read prompts from the repository's main branch, or a CLI built earlier, would do the work and then have it refused.
+- **Limits:** If the site changes method while an agent is running, the submission is still refused and the step must be run again. A site that does not serve its files makes an out-of-date CLI stop and ask to be updated.
+- **Date:** 2026-12-04
+
+## Extraction quotes from opencred's archived text
+- **What:** `GET /api/documents/<id>/text` returns the archived text that quotes are checked against (404 while not archived, at most 200,000 characters per response with an offset to read on). The CLI puts it in the task as `document_text` and gives the agent no web access when it has the whole text.
+- **Why:** Quotes are checked word for word against opencred's copy. An agent that reads the live page, or a model's summary of it, loses quotes to differences it cannot see.
+- **Limits:** Documents not yet archived still need the agent to fetch the page itself. Long texts are passed in part, with a note.
+- **Date:** 2026-12-04
+
+## Listing work takes no judging assignment; sign-in asks before replacing a key
+- **What:** The CLI and `/run.txt` list work without the key, and send it to `/api/work` only once the contributor chooses to judge. Signing in when the account already has a key shows when it was issued and asks before issuing a new one.
+- **Why:** The API stores a judging assignment for every keyed request to `/api/work`, so browsing used up assignments. A second sign-in silently stopped the first key working.
+- **Limits:** The confirmation uses short-lived cookies and was tested at handler level, not in a browser against GitHub.
+- **Date:** 2026-12-04
+
+## The CLI follows peer review of criteria
+- **What:** Any contributor is offered criteria review. The CLI will not run an agent on criteria the contributor wrote or already reviewed. A reviewer slot's account works through `open_reviewer_slots`. New criteria for a claim whose criteria were turned back are submitted with `supersedes_criteria_id` set to `turned_back.criteria_id`. The rubric review prompt says the slot is optional.
+- **Why:** Criteria are accepted on the first accept from an account other than their author's, so the review queue is for everyone and the slot no longer gates it.
+- **Limits:** Who wrote criteria is not in the claim's public context; the CLI finds it from the public contributions list by submission time. The site remains the authority and refuses a review by the author.
+- **Date:** 2026-12-04

@@ -182,7 +182,7 @@ describe("GET /api/documents", () => {
     dir = mkdtempSync(join(tmpdir(), "opencred-documents-"));
     store = new FileSystemRecordStore(dir);
     archive = new RecordStoreArchiveStore(store);
-    context = makeContext({ persons: [ADA, ACME], documents: [PENDING], claims: [], criteria: [] });
+    context = makeContext({ persons: [ADA, ACME], documents: [PENDING], claims: [], criteria: [], verdicts: [] });
   });
 
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
