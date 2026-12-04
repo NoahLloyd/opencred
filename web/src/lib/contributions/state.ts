@@ -220,12 +220,23 @@ export function pooledEvidence(state: ApiState, claimId: string, at: string): Ev
   return items;
 }
 
+/** A judge is a contributor running a model; the publication rule compares model names trimmed and lower-cased. */
+export function judgeKey(contributor: string, model: string): string {
+  return JSON.stringify([contributor, model.trim().toLowerCase()]);
+}
+
 /** Accepted verdict contributions for a claim under the given criteria, as the publication rule reads them. */
 export function judgementsFor(state: ApiState, claimId: string, criteriaId: string): PublicationJudgement[] {
   const judgements: PublicationJudgement[] = [];
+  // One verdict per contributor and model: the earliest stored one counts. submitContribution refuses a
+  // second, but a stored duplicate (two requests racing) must never stop the record from loading.
+  const judges = new Set<string>();
   for (const stored of state.workByClaim.get(claimId) ?? []) {
     const contribution = stored.contribution;
     if (contribution.kind !== "verdict" || contribution.payload.criteria_id !== criteriaId) continue;
+    const judge = judgeKey(contribution.contributor, contribution.model);
+    if (judges.has(judge)) continue;
+    judges.add(judge);
     judgements.push({ id: contribution.id, contributor: contribution.contributor, model: contribution.model, grade: contribution.payload.grade });
   }
   return judgements;

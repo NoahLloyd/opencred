@@ -766,3 +766,10 @@ D
 - **Why:** Alex expects contributors to add new people soon (3 Dec 2026). Before this, such a person had an empty page until the browser fetched the record, and a generic link preview. The earlier limit ("the page bundle cannot read the record files") was a path problem: in page bundles the bundled Etak files resolve to their served asset path, which `seedFilePath` now maps to the file in the build output.
 - **Limits:** The extension's bundled data still comes from the import alone. The home page's search list of claims and its featured people are built from the import.
 - **Date:** 2026-12-03
+
+## One stored verdict per judge, reserved atomically; a stored duplicate never stops the record loading
+
+- **What:** Before a passed verdict is stored, the API creates a `verdict-slots/` record keyed by claim, criteria, contributor and model. Creating it is atomic, so of several identical verdicts arriving together one is stored and the rest get 409 with nothing stored. `judgementsFor` also counts only the earliest stored verdict per contributor and model.
+- **Why:** The duplicate check read state loaded before the write, so an agent retrying a verdict in parallel got every copy stored as passed. `decidePublication` then threw on each load, and `/api/work`, `/api/contributions`, `/api/claims/*` and the cron run answered 500 until a file was deleted by hand.
+- **Limits:** A slot whose contribution was never written is released after a minute. Other check-then-write paths (the hourly limit, two extractions of one quote) are unchanged.
+- **Date:** 2026-12-04

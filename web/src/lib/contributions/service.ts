@@ -31,6 +31,7 @@ import {
   evidenceIdFor,
   entersRecord,
   isPublished,
+  judgeKey,
   judgementsFor,
   loadState,
   provenanceFor,
@@ -40,7 +41,7 @@ import {
   type ApiState,
   type StoredContribution,
 } from "./state";
-import type { RecordStore } from "./store";
+import { RecordExistsError, type RecordStore } from "./store";
 
 /** Everything the contribution API needs from its environment, injected so tests run on the file system with a fake network. */
 export interface ApiContext {
@@ -433,11 +434,51 @@ export async function submitContribution(context: ApiContext, request: Request, 
     identity: contributor.identity,
     quote_targets: verification.quote_targets,
   };
+  const verdict = stored.contribution;
+  if (verdict.kind === "verdict" && entersRecord(stored) && !(await reserveVerdictSlot(context.store, verdict, now))) {
+    return {
+      status: 409,
+      body: {
+        error:
+          verdict.contributor + " already judged claim " + verdict.payload.claim_id + " under criteria " + verdict.payload.criteria_id +
+          " with model " + verdict.model + "; nothing was stored",
+      },
+    };
+  }
   await context.store.create("contributions/" + stored.contribution.id + ".json", json(stored));
   const records = entersRecord(stored)
     ? await materialize(context, state, stored)
     : { persons: [], documents: [], claims: [], evidence: [] };
   return { status: 201, body: { ...stored, records } };
+}
+
+const STALE_VERDICT_SLOT_MS = 60_000;
+
+/**
+ * Reserves the one verdict a contributor's model may give on a claim under its criteria. The check in
+ * apiRuleErrors reads state loaded before the write, so two requests arriving together both pass it;
+ * creating this record is atomic, so only one of them is stored. A slot whose contribution was never
+ * stored (the write after it failed) is released once it is a minute old.
+ */
+async function reserveVerdictSlot(
+  store: RecordStore,
+  verdict: { id: string; contributor: string; model: string; payload: { claim_id: string; criteria_id: string } },
+  now: Date,
+): Promise<boolean> {
+  const key = "verdict-slots/" + sha256Text([verdict.payload.claim_id, verdict.payload.criteria_id, judgeKey(verdict.contributor, verdict.model)].join("\n")) + ".json";
+  const body = json({ contribution_id: verdict.id, reserved_at: now.toISOString() });
+  try {
+    await store.create(key, body);
+    return true;
+  } catch (error) {
+    if (!(error instanceof RecordExistsError)) throw error;
+  }
+  const holder = JSON.parse((await store.read(key)) ?? "{}") as { contribution_id?: string; reserved_at?: string };
+  const age = now.getTime() - Date.parse(holder.reserved_at ?? "");
+  const stale = !(age < STALE_VERDICT_SLOT_MS) && (!holder.contribution_id || (await store.read("contributions/" + holder.contribution_id + ".json")) === null);
+  if (!stale) return false;
+  await store.write(key, body);
+  return true;
 }
 
 /** A contribution as the public sees it: everything, except a verdict on a claim that has not published. */
