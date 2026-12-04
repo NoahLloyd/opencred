@@ -2,6 +2,14 @@
 
 Shows a person's opencred public track record beside their name on X, Bluesky and LinkedIn: a score mark, a hover panel, and Deep View with the claims behind the score. Built with WXT, React and TypeScript (Manifest V3).
 
+## Install before it is in the Chrome Web Store
+
+1. Get the build: download the `-chrome.zip` from the latest [extension release](https://github.com/opencred-ai/opencred/releases) and unzip it, or build it yourself with `bun install && bun run --cwd extension build` (the folder is then `extension/.output/chrome-mv3/`).
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Choose **Load unpacked** and pick the unzipped folder.
+
+Open a profile such as `https://bsky.app/profile/garymarcus.bsky.social`: a score mark appears beside the name. Loaded this way the extension does not update itself; repeat the steps for a newer build.
+
 ## Commands
 
 Run from `extension/`, or from the repository root with `bun --cwd extension …`.
@@ -10,7 +18,7 @@ Run from `extension/`, or from the repository root with `bun --cwd extension …
 |---|---|
 | `bun run dev` | Development build with reload |
 | `bun run build` | Production build in `.output/chrome-mv3/` (load it at `chrome://extensions` → Load unpacked) |
-| `bun run zip` | The archive for the Chrome Web Store, in `.output/` |
+| `bun run zip` | The archive for the Chrome Web Store, in `.output/` (also built by the "Release extension" workflow) |
 | `bun test` | Unit tests: matching rules against the fixture pages, record wording, disclosures |
 | `bun run compile` | Type check |
 | `bun run verify` | Runs the built extension in headless Chromium against the fixture pages |
@@ -21,7 +29,7 @@ Run from `extension/`, or from the repository root with `bun --cwd extension …
 bun run build
 NODE_PATH=/path/to/node_modules bun run verify
 NODE_PATH=/path/to/node_modules node scripts/verify.mjs --live          # also the live API, bsky.app and x.com
-NODE_PATH=/path/to/node_modules node scripts/verify.mjs --screenshots   # rewrites store-assets/*.png
+NODE_PATH=/path/to/node_modules node scripts/verify.mjs --screenshots   # rewrites store-assets/*.png (see docs/chrome-web-store.md)
 ```
 
 ## Layout
@@ -33,7 +41,7 @@ NODE_PATH=/path/to/node_modules node scripts/verify.mjs --screenshots   # rewrit
 - `src/content/matchers.ts`, `mark.ts`, `popover.ts`, `deep-view.ts`: scanning, the mark, the hover panel, Deep View.
 - `src/lib/`: subject list parsing, storage, score and wording helpers.
 - `tests/fixtures/`: reduced and reconstructed pages. The first line of each gives the address it is served at and the marks it must produce.
-- `store-assets/`: Chrome Web Store screenshots and the demonstration page they are made from. Not part of the build.
+- `store-assets/`: Chrome Web Store screenshots and promotional tiles, and the demonstration pages they are made from. Not part of the build.
 
 ## Matching rules
 

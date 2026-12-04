@@ -1,0 +1,73 @@
+name: Release extension
+
+# Builds the browser extension and attaches the Chrome archive to a GitHub release.
+#
+# Runs when a tag `extension-v<version>` is pushed, or by hand from the Actions tab. A run by hand
+# builds, tests and keeps the archive as a workflow artifact without making a release. The archive
+# is the file to upload to the Chrome Web Store (docs/chrome-web-store.md) and the one testers
+# unpack and load at chrome://extensions before the extension is in the store.
+
+on:
+  push:
+    tags:
+      - "extension-v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-extension
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, test and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check the tag matches the extension version
+        if: startsWith(github.ref, 'refs/tags/extension-v')
+        run: |
+          version="$(bun -e "console.log(require('./extension/package.json').version)")"
+          if [ "extension-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match extension/package.json version $version (expected tag extension-v$version)."
+            exit 1
+          fi
+
+      - name: Test
+        run: bun test
+        working-directory: extension
+
+      - name: Package
+        run: bun run --cwd extension zip
+
+      - name: Keep the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencred-extension-chrome
+          path: extension/.output/*-chrome.zip
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/extension-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" extension/.output/*-chrome.zip \
+            --title "opencred extension ${GITHUB_REF_NAME#extension-v}" \
+            --notes "Chrome archive of the opencred extension. To try it before it is in the Chrome Web Store: unzip it, open chrome://extensions, turn on Developer mode, choose Load unpacked and pick the unzipped folder."

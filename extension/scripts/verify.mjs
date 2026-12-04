@@ -5,7 +5,8 @@
  *   bun run build                        (in extension/)
  *   node scripts/verify.mjs              fixtures only; no request leaves the machine
  *   node scripts/verify.mjs --live       also the live opencred.ai API, bsky.app and x.com
- *   node scripts/verify.mjs --screenshots  also writes the store screenshots to store-assets/
+ *   node scripts/verify.mjs --screenshots  also writes the store screenshots and promo tiles to store-assets/
+ *   node scripts/verify.mjs --screenshots --records <dir>  with full records saved from the API
  *
  * Playwright is not a dependency of this repo. Install it anywhere and point NODE_PATH at it:
  *   NODE_PATH=/path/to/node_modules node scripts/verify.mjs
@@ -31,6 +32,9 @@ const FIXTURE_DIR = path.join(EXTENSION_DIR, 'tests', 'fixtures');
 const STORE_DIR = path.join(EXTENSION_DIR, 'store-assets');
 const LIVE = process.argv.includes('--live');
 const SCREENSHOTS = process.argv.includes('--screenshots');
+// --records <dir>: full records for the screenshots, one <slug>.json per person as served by
+// https://opencred.ai/api/subjects/<slug>. Without it Deep View shows the bundled summaries.
+const RECORDS_DIR = process.argv.includes('--records') ? process.argv[process.argv.indexOf('--records') + 1] : null;
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -771,6 +775,13 @@ if (SCREENSHOTS) {
     viewport: { width: 1280, height: 800 },
     args: [`--disable-extensions-except=${BUILD_DIR}`, `--load-extension=${BUILD_DIR}`],
   });
+  const shotRecords = { ...bundledBySlug };
+  if (RECORDS_DIR) {
+    for (const file of fs.readdirSync(RECORDS_DIR).filter((name) => name.endsWith('.json'))) {
+      const record = JSON.parse(fs.readFileSync(path.join(RECORDS_DIR, file), 'utf8'));
+      if (typeof record?.slug === 'string') shotRecords[record.slug] = record;
+    }
+  }
   const demoHtml = pageHtml(
     fs.readFileSync(path.join(STORE_DIR, 'demo', 'profile.html'), 'utf8'),
     fs.readFileSync(path.join(STORE_DIR, 'demo', 'demo.css'), 'utf8'),
@@ -795,13 +806,13 @@ if (SCREENSHOTS) {
         headers: { 'content-type': 'application/json' },
       });
     };
-  }, bundledBySlug);
+  }, shotRecords);
 
   const shots = await shotContext.newPage();
   await shots.goto('https://x.com/sama', { waitUntil: 'load' });
   await sleep(900);
   fs.mkdirSync(STORE_DIR, { recursive: true });
-  await shots.screenshot({ path: path.join(STORE_DIR, '1-marks-beside-names-1280x800.png') });
+  const marksShot = await shots.screenshot({ path: path.join(STORE_DIR, '1-marks-beside-names-1280x800.png') });
   await shots.hover('#quoted span[data-opencred-mark="1"]');
   await sleep(700);
   await shots.screenshot({ path: path.join(STORE_DIR, '2-hover-inspector-1280x800.png') });
@@ -810,6 +821,34 @@ if (SCREENSHOTS) {
   await shots.click('main h1 ~ span[data-opencred-mark="1"], .name-group > span[data-opencred-mark="1"]');
   await sleep(1300);
   await shots.screenshot({ path: path.join(STORE_DIR, '3-deep-view-1280x800.png') });
+
+  // 4. The toolbar popup, photographed on its own page and placed over the first screenshot where
+  // the browser shows it. Headless Chromium cannot open a toolbar popup in place.
+  const dataUri = (png) => `data:image/png;base64,${png.toString('base64')}`;
+  const popupShot = await shotContext.newPage();
+  await popupShot.setViewportSize({ width: 308, height: 200 });
+  await popupShot.goto(`chrome-extension://${new URL(shotWorker.url()).host}/popup.html`);
+  await popupShot.fill('input', 'sam');
+  await sleep(500);
+  const popupPng = await popupShot.locator('body').screenshot();
+  const composed = await shotContext.newPage();
+  await composed.setContent(
+    `<body style="margin:0;width:1280px;height:800px;overflow:hidden;position:relative">
+       <img src="${dataUri(marksShot)}" style="display:block;width:1280px;height:800px">
+       <img src="${dataUri(popupPng)}" style="position:absolute;top:10px;right:22px;width:308px;border-radius:10px;border:1px solid rgba(0,0,0,.14);box-shadow:0 12px 36px rgba(0,0,0,.22)">
+     </body>`,
+  );
+  await composed.screenshot({ path: path.join(STORE_DIR, '4-popup-1280x800.png') });
+
+  // Promotional tiles: the icon, the name and the listing's one-line summary.
+  const tileHtml = fs.readFileSync(path.join(STORE_DIR, 'demo', 'tile.html'), 'utf8');
+  const icon = dataUri(fs.readFileSync(path.join(EXTENSION_DIR, 'public', 'icon', '128.png')));
+  for (const [size, width, height] of [['small', 440, 280], ['marquee', 1400, 560]]) {
+    await composed.setViewportSize({ width, height });
+    await composed.setContent(tileHtml.replace('{{ICON}}', icon).replace('{{SIZE}}', size));
+    await sleep(200);
+    await composed.screenshot({ path: path.join(STORE_DIR, `promo-${size}-${width}x${height}.png`) });
+  }
   await shotContext.close();
   fs.rmSync(shotDir, { recursive: true, force: true });
   note(`screenshots written to ${STORE_DIR}`);
