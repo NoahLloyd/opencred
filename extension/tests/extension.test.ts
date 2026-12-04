@@ -9,6 +9,7 @@ import {
   initialsForName,
   isSafeHttpUrl,
   parseRationaleBullets,
+  parseRationaleParts,
   resolveAssetUrl,
   summarizeCriteria,
 } from '../src/lib/format';
@@ -58,6 +59,25 @@ describe('extension format helpers', () => {
     expect(bullets[0]?.text).not.toContain('(E1)');
     expect(bullets[1]?.citations).toEqual([2]);
     expect(bullets[2]?.citations).toEqual([3, 4]);
+  });
+
+  it('splits rationale prose into inline text and citation parts cleanly', () => {
+    expect(parseRationaleParts(null)).toEqual([]);
+    expect(parseRationaleParts('   ')).toEqual([]);
+    expect(parseRationaleParts('Plain explanation with no tags.')).toEqual([
+      { kind: 'text', text: 'Plain explanation with no tags.' },
+    ]);
+
+    const parts = parseRationaleParts(
+      'Weekly news use is 31% for YouTube (E1). Later reviews agree (E2, E3).',
+    );
+    expect(parts).toEqual([
+      { kind: 'text', text: 'Weekly news use is 31% for YouTube' },
+      { kind: 'cite', nums: [1] },
+      { kind: 'text', text: '. Later reviews agree' },
+      { kind: 'cite', nums: [2, 3] },
+      { kind: 'text', text: '.' },
+    ]);
   });
 
   it('detects source kinds and host labels', () => {

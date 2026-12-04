@@ -194,6 +194,7 @@ const PRELUDE = `
     return {
       label: win.getAttribute('aria-label'),
       text: win.innerText,
+      claimBody: root.querySelector('.oc-canvas-stack')?.innerText ?? null,
       focus: root.activeElement ? root.activeElement.getAttribute('data-oc-focus') ?? root.activeElement.className : null,
       selected: root.querySelector('[data-oc-claim-id][aria-selected="true"]')?.getAttribute('data-oc-claim-id') ?? null,
       claims: [...root.querySelectorAll('[data-oc-claim-id]')].map((el) => el.getAttribute('data-oc-claim-id')),
@@ -475,9 +476,20 @@ check(
   view.text.includes('Unknown outcome') && !view.text.includes('Mixed'),
 );
 view = await readClaim('no-type');
-check('a claim with no verdict count says nothing about judges', !/verdict|agreed|Judges/.test(view.text.split('Fixture quote no-type').pop() ?? ''));
+check(
+  'a claim with no verdict count says nothing about judges',
+  !/verdict|agreed|Judges/.test(view.claimBody ?? view.text.split('Fixture quote no-type').pop() ?? ''),
+);
 view = await readClaim('disagreed');
 check('a claim the record marks as disagreed says "Judges disagreed"', view.text.includes('Judges disagreed'));
+await inContentScript(page, `(() => { deep().querySelector('[data-oc-focus="checks-toggle"]')?.click(); return true; })()`);
+await sleep(120);
+view = await inContentScript(page, 'deepView()');
+check(
+  'expanding the agent checks row reveals the disagreement note',
+  Boolean(view?.claimBody?.includes('One judge resolved false.')),
+);
+await inContentScript(page, `(() => { deep().querySelector('[data-oc-claim-id="disagreed"]')?.focus(); return true; })()`);
 
 await page.keyboard.press('ArrowUp');
 await sleep(120);
