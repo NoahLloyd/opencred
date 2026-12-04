@@ -9,7 +9,7 @@ import {
   type SpotCheckTask,
 } from "@opencred/core";
 import { bearerToken, parseNamedKeys, sameSecret } from "./auth";
-import { publicationFor, type ApiState, type StoredContribution } from "./state";
+import { accountOf, contributionsByAccountName, publicationFor, type ApiState, type StoredContribution } from "./state";
 import type { RecordStore } from "./store";
 
 /**
@@ -229,7 +229,9 @@ export async function runSpotChecks(
   }
   // The whole record is passed so the selection can tell who did several steps on a claim; only
   // contributions new to this run, and those on a claim published on an opposite-side split, are kept.
-  const selection = selectSpotChecks(contributions, { ...options, seed, claims: [...state.claims.values()], publication_decisions: decisions });
+  // An account that changed its login is one contributor here too (contributionsByAccountName), so its
+  // work on a claim under two names is still drawn at the raised rate. The draw itself reads only ids.
+  const selection = selectSpotChecks(contributionsByAccountName(state), { ...options, seed, claims: [...state.claims.values()], publication_decisions: decisions });
   const freshIds = new Set(fresh.map((c) => c.id));
   const split = new Set(selection.opposite_split_claim_ids);
   const drawn: string[] = [];
@@ -278,10 +280,10 @@ export async function openSpotCheckTasks(store: RecordStore) {
     });
 }
 
-/** How many contributions an account submitted in the hour before `at`. */
-export function submissionsInLastHour(state: ApiState, contributor: string, at: Date): number {
+/** How many contributions an account, named by its stable key (accountOf), submitted in the hour before `at`, under any login. */
+export function submissionsInLastHour(state: ApiState, account: string, at: Date): number {
   const from = at.getTime() - HOUR_MS;
-  return state.contributions.filter((stored) => stored.contribution.contributor === contributor && Date.parse(stored.contribution.submitted_at) > from).length;
+  return state.contributions.filter((stored) => accountOf(stored) === account && Date.parse(stored.contribution.submitted_at) > from).length;
 }
 
 export type AccountFlagKind = "failed_quotes" | "flood" | "high_disagreement";

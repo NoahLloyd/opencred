@@ -32,6 +32,23 @@ export type ContributorIdentity =
   | { verified: true; method: "auditor_key" }
   | { verified: false; method: "self_declared" };
 
+/**
+ * The stable key of the account behind a contributor name: "gh_<id>" for a GitHub account, whose
+ * numeric id stays the same when its login is renamed, and otherwise the name itself in lower case
+ * (an auditor account's handle, the imported contributor, or a name on a record stored before sign-in
+ * existed, which carries no verified id). A GitHub login cannot contain an underscore, so a name
+ * never equals another account's "gh_<id>" key.
+ *
+ * This is the one place "the same account" is decided. Everything that asks whether two pieces of
+ * work came from one account compares these keys, never the names; the name stays what is shown.
+ */
+export function accountKeyOf(contributor: string, identity: ContributorIdentity | { method?: string; github_id?: unknown } | null | undefined): string {
+  if (identity?.method === "github" && typeof identity.github_id === "number" && Number.isSafeInteger(identity.github_id)) {
+    return "gh_" + identity.github_id;
+  }
+  return contributor.trim().toLowerCase();
+}
+
 export type ContributorResolution =
   | { ok: true; contributor: string; role: ContributorRole; identity: ContributorIdentity; permissions: TierPermissions }
   | { ok: false; status: 400 | 401 | 403; error: string };

@@ -135,8 +135,10 @@ export default function AboutPage() {
           <p>
             Claims published by contributors through opencred&apos;s open
             pipeline are added to the same pages, labelled with how they were
-            checked, and a person&apos;s scores are recomputed over both. The
-            records are open data: the index is at{" "}
+            checked, and a person&apos;s scores are recomputed over both. A
+            claim added by contributors counts towards a score once two
+            different accounts have judged it; until then its label says it is
+            not yet counted. The records are open data: the index is at{" "}
             <InfoLink href="/api/subjects">
               <InfoMono>/api/subjects</InfoMono>
             </InfoLink>

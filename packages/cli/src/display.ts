@@ -87,7 +87,7 @@ export function workMenu(work: WorkResponse, limit: number): { entries: MenuEntr
   entries.push({ key: "j", target: "judge", line: "Take a random judging assignment" });
   lines.push("  j. Take a random judging assignment from the least checked claims");
   entries.push({ key: "o", target: "own", line: "Judge a claim you worked on" });
-  lines.push("  o. Judge a claim you extracted, wrote criteria for or researched");
+  lines.push("  o. Judge a claim you extracted or added verified evidence to");
   return { entries, lines };
 }
 

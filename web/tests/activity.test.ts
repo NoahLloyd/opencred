@@ -75,7 +75,12 @@ const SEED: SeedRecords = {
 };
 
 const GITHUB_ID = 424242;
-const SIGNED_IN: ContributorIdentity = { verified: true, method: "github", github_id: GITHUB_ID, tier: "github_verified" };
+/** Each contributor is its own GitHub account: ids count up from GITHUB_ID in order of first use. */
+const githubIds = new Map<string, number>();
+function signedIn(contributor: string): ContributorIdentity {
+  if (!githubIds.has(contributor)) githubIds.set(contributor, GITHUB_ID + githubIds.size);
+  return { verified: true, method: "github", github_id: githubIds.get(contributor)!, tier: "github_verified" };
+}
 
 type Work = { [K in Contribution["kind"]]: { kind: K; payload: Extract<Contribution, { kind: K }>["payload"] } }[Contribution["kind"]];
 
@@ -98,7 +103,7 @@ function stored(
     contributor_role: extra.role ?? "contributor",
     ...work,
   } as Contribution;
-  return { contribution, identity: extra.role === "auditor" ? { verified: true, method: "auditor_key" } : SIGNED_IN, quote_targets: [] };
+  return { contribution, identity: extra.role === "auditor" ? { verified: true, method: "auditor_key" } : signedIn(contributor), quote_targets: [] };
 }
 
 const source = (personId: string, person?: Person): Work => ({
@@ -296,7 +301,19 @@ describe("activity summary with contributions", () => {
     const one = await summary(SEED, AT, 1);
     expect([one.recent.map((item) => item.id), one.recent_verdicts.map((item) => item.id)]).toEqual([["ct_07"], ["ct_07"]]);
     const text = JSON.stringify(result);
-    for (const secret of [String(GITHUB_ID), "github", "identity", "quote_targets", "key"]) expect(text).not.toContain(secret);
+    for (const secret of [...[...githubIds.values()].map(String), "gh_", "github", "identity", "quote_targets", "key"]) expect(text).not.toContain(secret);
+  });
+
+  it("counts an account that changed its login as one contributor, under its latest name", async () => {
+    signedIn("alice");
+    githubIds.set("alice-renamed", githubIds.get("alice")!);
+    await save(stored("ct_01", "alice", ago(2 * DAY), source("s_ada")), stored("ct_02", "alice-renamed", ago(HOUR), source("s_ada")));
+    const result = await summary();
+    expect(result.contributors.all_time.contributed).toBe(1);
+    expect(result.contributors.active.last_7_days).toBe(1);
+    expect(result.leaderboard.rows.map((row) => row.contributor)).toEqual(["etak-labs", "alice-renamed"]);
+    expect(result.leaderboard.rows[1]).toMatchObject({ total: 2 });
+    expect(result.recent.map((event) => event.contributor)).toEqual(["alice-renamed", "alice-renamed"]);
   });
 
   it("does not name a judge until the claim's panel publishes", async () => {
