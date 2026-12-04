@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, type ReactNode, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   type Claim,
   type ClaimOutcome,
@@ -616,12 +615,12 @@ export function ClaimsList({
                     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[12px] text-[#7C828D]">
                       <span className="font-mono">{claim.id}</span>
                       <span aria-hidden="true">·</span>
-                      <Link
+                      <a
                         href={`/api/subjects/${slug}`}
                         className="text-[#9BA1A6] underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#F7F8F8] hover:decoration-white/60"
                       >
                         JSON record
-                      </Link>
+                      </a>
                       <span aria-hidden="true">·</span>
                       <a
                         href="https://github.com/opencred-ai/opencred/blob/main/docs/how-it-works.md"

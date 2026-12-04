@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EXTENSION_INSTALL_URL } from "@/lib/links";
 import { REPO_URL } from "@/lib/site";
 import { StageMark } from "@/components/stage-mark";
 
@@ -26,14 +27,16 @@ export function SiteHeader() {
           >
             Index
           </Link>
-          <Link
-            href="/#extension"
+          <a
+            href={EXTENSION_INSTALL_URL}
+            target="_blank"
+            rel="noreferrer"
             className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:text-[#F7F8F8]"
           >
             Extension
-          </Link>
+          </a>
           <Link
-            href="/#method"
+            href="/about#method"
             className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:text-[#F7F8F8]"
           >
             How it works
@@ -45,7 +48,7 @@ export function SiteHeader() {
             Measurement
           </Link>
           <Link
-            href="/#contribute"
+            href="/about#contribute"
             className="inline-flex h-8 items-center rounded-[6px] px-3 transition-colors hover:text-[#F7F8F8]"
           >
             Contribute
@@ -63,7 +66,7 @@ export function SiteHeader() {
             GitHub
           </a>
           <Link
-            href="/#contribute"
+            href="/about#contribute"
             className="inline-flex h-8 items-center rounded-[7px] border border-white/[0.11] bg-white/[0.06] px-3 text-[13px] font-medium leading-none text-[#F7F8F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:border-white/[0.18] hover:bg-white/[0.10]"
           >
             Run agent

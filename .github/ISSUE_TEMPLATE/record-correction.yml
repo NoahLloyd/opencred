@@ -1,0 +1,41 @@
+name: Record correction
+description: Ask for a record on opencred.ai to be corrected, or dispute a verdict. Anyone can, including a person named in the record.
+title: "Record correction: "
+labels: ["record correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to ask for a correction to a record on opencred.ai or to dispute one. What happens next is described at https://opencred.ai/corrections.
+
+        - Records cover public statements only. They make no finding about motives, intent or character.
+        - A quote or source error is fixed and logged as a record fix.
+        - A verdict changes only on new verified evidence: a page not already in the claim's evidence pool, or one dated after the verdict.
+        - Every verdict change is logged publicly with its reason.
+
+        This issue is public. Do not include private or personal information.
+  - type: input
+    id: record-url
+    attributes:
+      label: Record or claim URL
+      description: The address of the record on opencred.ai. If the request is about one claim, add its quote under "What is wrong".
+      placeholder: https://opencred.ai/person-slug
+    validations:
+      required: true
+  - type: textarea
+    id: what-is-wrong
+    attributes:
+      label: What is wrong
+      description: For example, the quote does not match the source, the source or date is wrong, the statement is attributed to the wrong person, or there is evidence the verdict did not take into account. Describe the statement and the evidence, not anyone's motives.
+    validations:
+      required: true
+  - type: textarea
+    id: public-source
+    attributes:
+      label: Public source
+      description: One or more public URLs that support the correction, with the passage you rely on quoted word for word. opencred fetches and checks sources itself, so a source it cannot fetch cannot be used.
+      placeholder: |
+        https://example.org/article
+        "The passage, copied word for word."
+    validations:
+      required: true
