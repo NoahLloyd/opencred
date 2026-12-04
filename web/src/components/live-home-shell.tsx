@@ -53,7 +53,38 @@ export function LiveHomeShell(props: ComponentProps<typeof HomeShell>) {
     };
   }, []);
 
-  const { activity, now } = useHomeActivity();
+  const { activity, now, pulseCount } = useHomeActivity();
+
+  // Keep "Top contributors today" in sync when new live checks arrive after initial load.
+  useEffect(() => {
+    if (pulseCount === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const contributorsRes = await fetch("/api/contributors?window=day", {
+          cache: "no-store",
+        });
+        if (!cancelled && contributorsRes.ok) {
+          const lb = (await contributorsRes.json()) as ContributorLeaderboardData;
+          if (Array.isArray(lb.rows)) {
+            setDailyContributors(
+              lb.rows.map((row) => ({
+                handle: "@" + row.handle,
+                brand: row.model_brands[0] ?? "other",
+                checks: row.verified,
+              })),
+            );
+          }
+        }
+      } catch {
+        // Keep current list on transient fetch failures.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pulseCount]);
+
   const subjects = liveSubjects ?? props.subjects;
   const avatars = new Map(subjects.map((subject) => [subject.slug, subject.avatar]));
 
@@ -81,6 +112,7 @@ export function LiveHomeShell(props: ComponentProps<typeof HomeShell>) {
       subjects={subjects}
       activityLoading={!activity}
       activeAgentCount={activity ? activity.activeCount : null}
+      activityPulseCount={pulseCount}
       volunteerAgents={contributorsToday ?? undefined}
       contributorsLoading={contributorsToday === null}
       activityRows={rows}

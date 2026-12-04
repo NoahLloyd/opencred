@@ -22,8 +22,13 @@ export async function OPTIONS() {
  * server instance, so a request costs one read of the state.
  */
 export async function GET(request: Request) {
-  const limit = activityLimit(new URL(request.url).searchParams.get("limit"));
+  const url = new URL(request.url);
+  const limit = activityLimit(url.searchParams.get("limit"));
+  const live = url.searchParams.get("live") === "1";
   const seed = await loadEtakSeed();
   const state = await loadState(storeFromEnvironment(), seed);
-  return NextResponse.json(activitySummary(state, seed, new Date(), { limit }), { headers: CORS_HEADERS });
+  const headers = live
+    ? { ...CORS_HEADERS, "Cache-Control": "no-store" }
+    : CORS_HEADERS;
+  return NextResponse.json(activitySummary(state, seed, new Date(), { limit }), { headers });
 }

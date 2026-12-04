@@ -67,6 +67,122 @@ body {
   animation: opencred-live-pulse 2.8s ease-in-out infinite;
 }
 
+@keyframes opencred-dot-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+.opencred-dot-ripple {
+  animation: opencred-dot-ripple 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.opencred-digit-strip {
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@keyframes opencred-digit-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 45%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.opencred-digit-enter {
+  animation: opencred-digit-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes opencred-count-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.opencred-count-fade {
+  animation: opencred-count-fade 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes opencred-row-enter {
+  0% {
+    height: 0;
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  100% {
+    height: 42px;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.opencred-row-enter {
+  animation: opencred-row-enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes opencred-row-exit {
+  0% {
+    height: 42px;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    height: 0;
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+.opencred-row-exit {
+  animation: opencred-row-exit 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes opencred-row-wash {
+  0% {
+    background-color: rgba(24, 121, 78, 0.085);
+  }
+  30% {
+    background-color: rgba(24, 121, 78, 0.055);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.opencred-row-wash {
+  animation: opencred-row-wash 1900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes opencred-row-accent {
+  0% {
+    opacity: 0.9;
+  }
+  45% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.opencred-row-accent {
+  animation: opencred-row-accent 1900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes opencred-feed-enter {
   from {
     opacity: 0;
@@ -126,9 +242,20 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .opencred-live-dot,
+  .opencred-dot-ripple,
+  .opencred-digit-enter,
+  .opencred-count-fade,
+  .opencred-row-enter,
+  .opencred-row-exit,
+  .opencred-row-wash,
+  .opencred-row-accent,
   .opencred-feed-enter,
   .opencred-search-backdrop,
   .opencred-search-panel {
     animation: none;
+  }
+
+  .opencred-digit-strip {
+    transition: none;
   }
 }

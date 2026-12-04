@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Claim, Contribution, Criteria, Person, Verdict } from "@opencred/core";
 import { GET as getActivityRoute, OPTIONS as optionsActivityRoute } from "../src/app/api/activity/route";
+import { GET as getActivityStreamRoute, OPTIONS as optionsActivityStreamRoute } from "../src/app/api/activity/stream/route";
 import { activityLimit, activitySummary, DEFAULT_ACTIVITY_LIMIT, MAX_ACTIVITY_LIMIT, seedOnlyState, type ActivitySummary } from "../src/lib/activity";
 import type { ContributorIdentity } from "../src/lib/contributions/auth";
 import { IMPORTED_CONTRIBUTOR, type SeedRecords } from "../src/lib/contributions/seed";
@@ -442,5 +443,66 @@ describe("GET /api/activity", () => {
     expect(preflight.headers.get("access-control-allow-methods")).toBe("GET, OPTIONS");
     const response = await getActivityRoute(new Request("http://localhost/api/activity?limit=1"));
     expect(((await response.json()) as ActivitySummary).leaderboard.rows).toHaveLength(1);
+    const liveResponse = await getActivityRoute(new Request("http://localhost/api/activity?limit=1&live=1"));
+    expect(liveResponse.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("streams initial activity over SSE and pushes updates immediately when a contribution is written", async () => {
+    const preflight = await optionsActivityStreamRoute();
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-methods")).toBe("GET, OPTIONS");
+
+    const controller = new AbortController();
+    const response = await getActivityStreamRoute(
+      new Request("http://localhost/api/activity/stream?limit=5", { signal: controller.signal }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("no-cache, no-transform");
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    async function nextActivityEvent(): Promise<ActivitySummary> {
+      for (;;) {
+        const boundary = buffer.indexOf("\n\n");
+        if (boundary !== -1) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const dataLine = block.split("\n").find((line) => line.startsWith("data: "));
+          if (block.includes("event: activity") && dataLine) {
+            return JSON.parse(dataLine.slice("data: ".length)) as ActivitySummary;
+          }
+          continue;
+        }
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error("SSE stream closed before expected event");
+        buffer += decoder.decode(chunk.value, { stream: true });
+      }
+    }
+
+    try {
+      const initial = await nextActivityEvent();
+      expect(initial.recent).toEqual([]);
+      expect(initial.contributors.active.last_hour).toBe(0);
+
+      // Write a real contribution to the active store; the stream should push immediately.
+      const store = new FileSystemRecordStore(dataDir);
+      const firstPerson = getSlimSubjects()[0]!;
+      const nowIso = new Date().toISOString();
+      const entry = stored("ct_stream_live_1", "livebot", nowIso, source(firstPerson.id));
+      await store.create("contributions/ct_stream_live_1.json", JSON.stringify(entry));
+
+      const pushed = await nextActivityEvent();
+      expect(pushed.contributors.active.last_hour).toBe(1);
+      expect(pushed.recent[0]).toMatchObject({
+        id: "ct_stream_live_1",
+        contributor: "livebot",
+      });
+    } finally {
+      controller.abort();
+      await reader.cancel();
+    }
   });
 });

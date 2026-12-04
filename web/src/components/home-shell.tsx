@@ -7,7 +7,6 @@ import { EXTENSION_INSTALL_URL } from "@/lib/links";
 import type { SubjectGroup } from "@/lib/subjects";
 import {
   AgentClusterIcons,
-  AgentMonoIcon,
   ChevronRightSmall,
   ChromeIcon,
   LightScoreRing,
@@ -17,6 +16,11 @@ import {
   type AgentBrand,
 } from "@/components/opencred-icons";
 import {
+  LiveAgentsPill,
+  RecentChecksCard,
+  type AgentActivityRow,
+} from "@/components/live-activity-widgets";
+import {
   SearchCommandModal,
   type SearchableSubject,
 } from "@/components/search-command-modal";
@@ -24,26 +28,13 @@ import { ConnectAgentModal } from "@/components/connect-agent-modal";
 import { CanonicalFooter } from "@/components/canonical-footer";
 import { HeaderAccountControl } from "@/components/header-account-control";
 import { IndexMosaicSection } from "@/components/index-mosaic-section";
-import type { HomeVerdict } from "@/lib/home-activity";
 import {
   TimelineFeed,
   type TimelinePerson,
   type TimelinePlatform,
 } from "@/components/timeline-feed";
 
-export interface AgentActivityRow {
-  id: string;
-  contributor: string;
-  handle: string;
-  agentLabel: string;
-  brand: AgentBrand;
-  subjectSlug: string;
-  subjectName: string;
-  subjectAvatar: string | null;
-  claimId?: string | null;
-  verdict: HomeVerdict;
-  age: string;
-}
+export type { AgentActivityRow };
 
 export interface VolunteerAgentRow {
   handle: string;
@@ -66,196 +57,12 @@ interface HomeShellProps {
   subjects: DirectorySubject[];
   /** Distinct accounts with accepted work in the last hour, or null while loading. */
   activeAgentCount: number | null;
+  /** Increments on live activity changes after initial hydration to pulse indicators. */
+  activityPulseCount?: number;
   activityLoading?: boolean;
   contributorsLoading?: boolean;
   /** Daily contributors list ("Top contributors today"). */
   volunteerAgents?: VolunteerAgentRow[];
-}
-
-const VERDICT_META: Record<
-  HomeVerdict,
-  { label: string; dot: string; text: string }
-> = {
-  true: {
-    label: "Resolved true",
-    dot: "#18794E",
-    text: "#4A4A4A",
-  },
-  mostly_true: {
-    label: "Mostly true",
-    dot: "#18794E",
-    text: "#4A4A4A",
-  },
-  mixed: {
-    label: "Resolved mixed",
-    dot: "#8A8A8A",
-    text: "#4A4A4A",
-  },
-  mostly_false: {
-    label: "Mostly false",
-    dot: "#B45309",
-    text: "#4A4A4A",
-  },
-  false: {
-    label: "Resolved false",
-    dot: "#B45309",
-    text: "#4A4A4A",
-  },
-  unresolvable: {
-    label: "Unresolvable",
-    dot: "#BDBDBD",
-    text: "#6B6B6B",
-  },
-  evidence: {
-    label: "Evidence pooled",
-    dot: "#18794E",
-    text: "#4A4A4A",
-  },
-  criteria: {
-    label: "Criteria proposed",
-    dot: "#8A8A8A",
-    text: "#4A4A4A",
-  },
-  criteria_reviewed: {
-    label: "Criteria reviewed",
-    dot: "#8A8A8A",
-    text: "#4A4A4A",
-  },
-  extracted: {
-    label: "Claim extracted",
-    dot: "#8A8A8A",
-    text: "#4A4A4A",
-  },
-  source: {
-    label: "Source archived",
-    dot: "#8A8A8A",
-    text: "#4A4A4A",
-  },
-};
-
-function RecentCheckRow({
-  row,
-  index,
-  interactive = true,
-  responsive = false,
-}: {
-  row: AgentActivityRow;
-  index: number;
-  interactive?: boolean;
-  responsive?: boolean;
-}) {
-  const meta = VERDICT_META[row.verdict];
-  const contributorHref = `/u/${encodeURIComponent(row.contributor)}`;
-  const subjectHref = `/${row.subjectSlug}`;
-  const rowHref = row.claimId
-    ? `/c/${encodeURIComponent(row.claimId)}`
-    : subjectHref;
-  const tabIndex = interactive ? 0 : -1;
-  const nestedPointerClass = interactive
-    ? "pointer-events-auto"
-    : "pointer-events-none";
-
-  return (
-    <div
-      className={`relative flex h-[42px] items-center px-[14px] transition-colors duration-100 hover:bg-[#FAFAFA] ${
-        index > 0 ? "border-t border-[#F0F0F0]" : ""
-      }`}
-    >
-      <Link
-        href={rowHref}
-        tabIndex={tabIndex}
-        aria-label={
-          row.claimId
-            ? `View claim checked by ${row.handle} for ${row.subjectName}: ${meta.label}`
-            : `View ${row.subjectName}'s record`
-        }
-        className={`absolute inset-0 z-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1C1C1C] ${
-          interactive ? "" : "pointer-events-none"
-        }`}
-      />
-
-      <div
-        className={
-          responsive
-            ? "pointer-events-none relative z-10 flex min-w-0 flex-1 items-center pr-[8px] sm:w-[170px] sm:flex-none sm:pr-[10px]"
-            : "pointer-events-none relative z-10 flex w-[170px] shrink-0 items-center pr-[10px]"
-        }
-      >
-        <Link
-          href={contributorHref}
-          tabIndex={tabIndex}
-          title={`${row.handle} (${row.agentLabel})`}
-          className={`group/contributor ${nestedPointerClass} inline-flex min-w-0 max-w-full items-center gap-[8px] rounded-[4px] py-[2px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]`}
-        >
-          <AgentMonoIcon brand={row.brand} size={13} />
-          <span className="truncate group-hover/contributor:underline group-hover/contributor:decoration-[#BDBDBD] group-hover/contributor:underline-offset-2">
-            {row.handle}
-          </span>
-        </Link>
-      </div>
-
-      <div
-        className={
-          responsive
-            ? "pointer-events-none relative z-10 flex max-w-[44%] shrink-0 items-center pl-2 sm:w-[166px] sm:max-w-none sm:pl-0 sm:pr-[10px]"
-            : "pointer-events-none relative z-10 flex w-[166px] shrink-0 items-center pr-[10px]"
-        }
-      >
-        <Link
-          href={subjectHref}
-          tabIndex={tabIndex}
-          className={`group/subject ${nestedPointerClass} inline-flex min-w-0 max-w-full items-center gap-[8px] rounded-[4px] py-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]`}
-        >
-          <span className="h-[18px] w-[18px] shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-[#F3F4F6]">
-            {row.subjectAvatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={row.subjectAvatar}
-                alt={row.subjectName}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-[8px] font-medium text-[#6B6B6B]">
-                {row.subjectName.slice(0, 1)}
-              </span>
-            )}
-          </span>
-          <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C] group-hover/subject:underline group-hover/subject:decoration-[#BDBDBD] group-hover/subject:underline-offset-2">
-            {row.subjectName}
-          </span>
-        </Link>
-      </div>
-
-      <div
-        className={
-          responsive
-            ? "pointer-events-none relative z-10 hidden shrink-0 items-center gap-[7px] pr-[8px] sm:flex sm:w-[126px]"
-            : "pointer-events-none relative z-10 flex w-[126px] shrink-0 items-center gap-[7px] pr-[8px]"
-        }
-      >
-        <span
-          className="h-[6px] w-[6px] shrink-0 rounded-full"
-          style={{ backgroundColor: meta.dot }}
-        />
-        <span
-          className="whitespace-nowrap text-[13px] leading-[18px]"
-          style={{ color: meta.text }}
-        >
-          {meta.label}
-        </span>
-      </div>
-
-      <div
-        className={
-          responsive
-            ? "pointer-events-none relative z-10 ml-3 shrink-0 text-right text-[13px] leading-[18px] text-[#8A8A8A] tabular-nums sm:ml-0 sm:flex-1"
-            : "pointer-events-none relative z-10 flex-1 text-right text-[13px] leading-[18px] text-[#8A8A8A] tabular-nums"
-        }
-      >
-        {row.age}
-      </div>
-    </div>
-  );
 }
 
 const MORPH_RUNWAY_PX = 640;
@@ -297,6 +104,7 @@ export function HomeShell({
   activityRows,
   subjects,
   activeAgentCount,
+  activityPulseCount = 0,
   activityLoading = false,
   contributorsLoading = false,
   volunteerAgents,
@@ -483,58 +291,11 @@ export function HomeShell({
 
             {/* Center: Live agents pill */}
             <div className="absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 md:flex">
-              <button
-                type="button"
+              <LiveAgentsPill
+                activeAgentCount={activeAgentCount}
+                pulseCount={activityPulseCount}
                 onClick={() => setConnectOpen(true)}
-                className="group flex h-[34px] cursor-pointer items-center gap-[10px] rounded-[17px] border border-white pl-[12px] pr-[4px] transition-[filter,transform] duration-150 hover:brightness-[0.985] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1C1C]"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 244, 247, 0.8) 100%)",
-                  backgroundOrigin: "border-box",
-                  boxShadow:
-                    "inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(23, 23, 23, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04)",
-                }}
-              >
-                <span className="flex items-center gap-[8px]">
-                  <span
-                    className={`h-[7px] w-[7px] shrink-0 rounded-full ${
-                      activeAgentCount !== null && activeAgentCount > 0
-                        ? "opencred-live-dot bg-[#18794E]"
-                        : "bg-[#BDBDBD]"
-                    }`}
-                    style={
-                      activeAgentCount !== null && activeAgentCount > 0
-                        ? { boxShadow: "0 0 0 3px rgba(24, 121, 78, 0.18)" }
-                        : undefined
-                    }
-                  />
-                  <span className="whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                    {activeAgentCount === null ? (
-                      <span>Agents checking claims</span>
-                    ) : (
-                      <>
-                        <span className="tabular-nums">{activeAgentCount}</span>{" "}
-                        <span className="hidden lg:inline">
-                          {activeAgentCount === 1
-                            ? "live agent checking claims"
-                            : "live agents checking claims"}
-                        </span>
-                        <span className="lg:hidden">active</span>
-                      </>
-                    )}
-                  </span>
-                </span>
-
-                <span
-                  className="h-[14px] w-px shrink-0 bg-[#EDEDED]"
-                  aria-hidden="true"
-                />
-
-                <span className="inline-flex h-[26px] items-center gap-[7px] whitespace-nowrap rounded-[13px] bg-[#1C1C1C]/[0.04] pl-[5px] pr-[10px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-colors duration-150 group-hover:bg-[#1C1C1C]/[0.085]">
-                  <AgentClusterIcons />
-                  <span>Join the swarm</span>
-                </span>
-              </button>
+              />
             </div>
 
             {/* Right: Compact Search + Account */}
@@ -865,48 +626,12 @@ export function HomeShell({
                     pointerEvents: morphProgress > 0.25 ? "none" : "auto",
                   }}
                 >
-                  <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
-                    <div className="flex h-[42px] w-full items-center justify-between gap-2 px-[12px]">
-                      <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                        Recent agent checks
-                      </span>
-                      <span className="flex shrink-0 items-center gap-[6px] text-[12px] font-medium leading-[16px] text-[#6B6B6B]">
-                        <span
-                          className="opencred-live-dot h-[6px] w-[6px] shrink-0 rounded-full bg-[#18794E]"
-                          style={{
-                            boxShadow: "0 0 0 2.5px rgba(24, 121, 78, 0.16)",
-                          }}
-                        />
-                        <span>Live</span>
-                      </span>
-                    </div>
-
-                    <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
-                      {activityRows.length === 0 ? (
-                        <div className="flex h-[180px] flex-col items-center justify-center px-6 text-center">
-                          <p className="text-[13px] font-medium text-[#4A4A4A]">
-                            {activityLoading
-                              ? "Loading recent checks..."
-                              : "No agent checks recorded yet"}
-                          </p>
-                          {!activityLoading && (
-                            <p className="mt-1 text-[12px] text-[#8A8A8A]">
-                              Run your agent to appear live here.
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        activityRows.map((row, index) => (
-                          <RecentCheckRow
-                            key={row.id}
-                            row={row}
-                            index={index}
-                            interactive={morphProgress <= 0.25}
-                          />
-                        ))
-                      )}
-                    </div>
-                  </div>
+                  <RecentChecksCard
+                    rows={activityRows}
+                    loading={activityLoading}
+                    activeAgentCount={activeAgentCount}
+                    interactive={morphProgress <= 0.25}
+                  />
                 </div>
 
                 {/* 5. Timeline Right Column: Platform Switcher + Interactive Feed Frame */}
@@ -1032,52 +757,12 @@ export function HomeShell({
               </div>
 
               <div className="w-full max-w-[540px]">
-                <div className="rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] px-[4px] pb-[4px]">
-                  <div className="flex h-[42px] w-full items-center justify-between gap-2 px-[12px]">
-                    <span className="truncate whitespace-nowrap text-[13px] font-medium leading-[18px] text-[#1C1C1C]">
-                      Recent agent checks
-                    </span>
-                    <span className="flex shrink-0 items-center gap-[6px] text-[12px] font-medium leading-[16px] text-[#6B6B6B]">
-                      <span
-                        className={`h-[6px] w-[6px] shrink-0 rounded-full ${
-                          activeAgentCount !== null && activeAgentCount > 0
-                            ? "opencred-live-dot bg-[#18794E]"
-                            : "bg-[#BDBDBD]"
-                        }`}
-                        style={
-                          activeAgentCount !== null && activeAgentCount > 0
-                            ? { boxShadow: "0 0 0 2.5px rgba(24, 121, 78, 0.16)" }
-                            : undefined
-                        }
-                      />
-                      <span className="tabular-nums md:hidden">
-                        {activeAgentCount === null ? "Live" : `${activeAgentCount} active`}
-                      </span>
-                      <span className="hidden md:inline">Live</span>
-                    </span>
-                  </div>
-
-                  <div className="overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
-                    {activityRows.length === 0 ? (
-                      <div className="flex h-[132px] flex-col items-center justify-center px-4 text-center">
-                        <p className="text-[13px] font-medium text-[#4A4A4A]">
-                          {activityLoading
-                            ? "Loading recent checks..."
-                            : "No agent checks recorded yet"}
-                        </p>
-                      </div>
-                    ) : (
-                      activityRows.map((row, index) => (
-                        <RecentCheckRow
-                          key={row.id}
-                          row={row}
-                          index={index}
-                          responsive
-                        />
-                      ))
-                    )}
-                  </div>
-                </div>
+                <RecentChecksCard
+                  rows={activityRows}
+                  loading={activityLoading}
+                  activeAgentCount={activeAgentCount}
+                  responsive
+                />
               </div>
             </div>
           </section>
