@@ -1,8 +1,8 @@
 import {
   BUNDLED_SUBJECTS,
-  isValidSubject,
-  isValidSubjectList,
   mergeSubjectsWithBundled,
+  parseSubject,
+  validSubjectsFrom,
 } from './subjects';
 import type { ExtensionSettings, Subject } from './types';
 
@@ -17,8 +17,19 @@ export const STORAGE_KEYS = {
   subjects: 'opencred_subjects',
   subjectsUpdatedAt: 'opencred_subjects_updated_at',
   subjectsLastFailedAt: 'opencred_subjects_last_failed_at',
-  detailCache: 'opencred_subject_detail_cache',
 } as const;
+
+/** Top-level copies of the three site toggles, kept so older versions of the extension read them. */
+export const LEGACY_SETTING_KEYS = ['enabledX', 'enabledLinkedIn', 'enabledBluesky'] as const;
+
+/**
+ * Every key the extension writes to chrome.storage.local. The privacy policy and the Chrome Web
+ * Store disclosures list exactly these; a test fails if the code writes any other key.
+ */
+export const ALL_STORAGE_KEYS: readonly string[] = [
+  ...Object.values(STORAGE_KEYS),
+  ...LEGACY_SETTING_KEYS,
+];
 
 interface StorageAreaLike {
   get: (keys: string | string[]) => Promise<Record<string, unknown>>;
@@ -119,54 +130,29 @@ export function fetchSubjectDetail(slug: string, options?: { force?: boolean }):
   const existing = inFlightDetails.get(normalized);
   if (existing) return existing;
 
+  // The background service worker makes the request. The content script never fetches by itself:
+  // a request from the page would carry the host site's Origin header.
   const task = (async (): Promise<SubjectDetailResult> => {
-    // 1. Preferred path: ask background service worker (bypasses host CSP/CORB).
     const runtime = getRuntimeApi();
-    if (runtime?.sendMessage) {
-      try {
-        const response = (await runtime.sendMessage({
-          type: 'OPENCRED_FETCH_SUBJECT_DETAIL',
-          slug: normalized,
-          force: Boolean(options?.force),
-        })) as { subject?: unknown; offline?: boolean } | undefined;
-
-        if (response && isValidSubject(response.subject)) {
-          memoryDetailCache.set(normalized, { subject: response.subject, fetchedAt: Date.now() });
-          return { subject: response.subject, offline: false };
-        }
-        if (response && response.offline) {
-          return { subject: null, offline: true };
-        }
-      } catch {
-        // Fall through to direct fetch when running in a non-extension test fixture.
-      }
+    if (!runtime?.sendMessage) {
+      return { subject: null, offline: true };
     }
+    try {
+      const response = (await runtime.sendMessage({
+        type: 'OPENCRED_FETCH_SUBJECT_DETAIL',
+        slug: normalized,
+        force: Boolean(options?.force),
+      })) as { subject?: unknown; offline?: boolean } | undefined;
 
-    // 2. Fallback path for local test harnesses where no background worker is attached.
-    if (typeof fetch === 'function') {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      try {
-        const res = await fetch(`https://opencred.ai/api/subjects/${encodeURIComponent(normalized)}`, {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          signal: controller.signal,
-        });
-        if (res.ok) {
-          const payload: unknown = await res.json();
-          if (isValidSubject(payload)) {
-            memoryDetailCache.set(normalized, { subject: payload, fetchedAt: Date.now() });
-            return { subject: payload, offline: false };
-          }
-        }
-      } catch {
-        return { subject: null, offline: true };
-      } finally {
-        clearTimeout(timer);
+      const subject = response ? parseSubject(response.subject) : null;
+      if (subject) {
+        memoryDetailCache.set(normalized, { subject, fetchedAt: Date.now() });
+        return { subject, offline: false };
       }
+      return { subject: null, offline: Boolean(response?.offline) };
+    } catch {
+      return { subject: null, offline: true };
     }
-
-    return { subject: null, offline: true };
   })().finally(() => {
     inFlightDetails.delete(normalized);
   });
@@ -187,12 +173,7 @@ export async function loadSettings(): Promise<ExtensionSettings> {
   const storage = getStorageApi();
   if (!storage) return { ...DEFAULT_SETTINGS };
   try {
-    const result = await storage.local.get([
-      STORAGE_KEYS.settings,
-      'enabledX',
-      'enabledLinkedIn',
-      'enabledBluesky',
-    ]);
+    const result = await storage.local.get([STORAGE_KEYS.settings, ...LEGACY_SETTING_KEYS]);
     const nested = result[STORAGE_KEYS.settings] as Partial<ExtensionSettings> | undefined;
     return {
       enabledX:
@@ -249,8 +230,8 @@ export async function loadSubjects(): Promise<Subject[]> {
   if (!storage) return BUNDLED_SUBJECTS;
   try {
     const result = await storage.local.get(STORAGE_KEYS.subjects);
-    const cached = result[STORAGE_KEYS.subjects];
-    if (isValidSubjectList(cached)) {
+    const cached = validSubjectsFrom(result[STORAGE_KEYS.subjects]);
+    if (cached.length > 0) {
       return mergeSubjectsWithBundled(cached);
     }
   } catch {
@@ -327,9 +308,9 @@ export function subscribeStorageChanges(
     ) {
       void loadSettings().then(onSettings);
     }
-    const subjectsChange = changes[STORAGE_KEYS.subjects];
-    if (subjectsChange?.newValue && isValidSubjectList(subjectsChange.newValue)) {
-      onSubjects(mergeSubjectsWithBundled(subjectsChange.newValue));
+    const changed = validSubjectsFrom(changes[STORAGE_KEYS.subjects]?.newValue);
+    if (changed.length > 0) {
+      onSubjects(mergeSubjectsWithBundled(changed));
     }
   };
 

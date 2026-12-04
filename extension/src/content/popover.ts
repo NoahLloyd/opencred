@@ -2,8 +2,8 @@ import { formatIntegerScore } from '../lib/format';
 import {
   createStageMarkSvg,
   formatClaimCount,
-  normalizeConfidence,
   orderedSubScores,
+  scoreDisplay,
   scoreTextColor,
   type SurfaceTheme,
 } from '../lib/score';
@@ -152,14 +152,42 @@ const POPOVER_STYLES = `
   all: unset;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
   width: 100%;
   padding: 10px 12px;
   cursor: pointer;
   border-bottom: 1px solid var(--oc-hairline);
   transition: background-color 100ms ease;
+}
+
+/* Whose record this is. The mark sits beside a name on the page; the inspector repeats it so the
+   reader can check the record belongs to the account they are looking at. */
+.oc-insp-name {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  color: var(--oc-ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-insp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.oc-insp-words {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--oc-ink-2);
 }
 
 .oc-insp-head:hover,
@@ -269,6 +297,10 @@ const POPOVER_STYLES = `
   outline: none;
 }
 
+.oc-insp-range-btn:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--oc-focus);
+}
+
 .oc-insp-range-head {
   display: flex;
   align-items: center;
@@ -324,6 +356,9 @@ export class PopoverController {
   private visible = false;
   private hoveringTrigger = false;
   private hoveringInspector = false;
+  private focusInInspector = false;
+  /** A mark that is being given focus back; its focus event must not reopen the inspector. */
+  private quietFocusTrigger: HTMLElement | null = null;
   private openedFromHoverCard = false;
   private enterTimer: number | null = null;
   private leaveTimer: number | null = null;
@@ -405,13 +440,20 @@ export class PopoverController {
     });
     inspector.addEventListener('keydown', (event: KeyboardEvent) => {
       event.stopPropagation();
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        const trigger = this.activeTrigger;
-        this.hideImmediate();
-        if (trigger && trigger.isConnected) {
-          trigger.focus({ preventScroll: true });
-        }
+      this.handleInspectorKeyDown(event);
+    });
+    inspector.addEventListener('focusin', () => {
+      this.focusInInspector = true;
+      this.clearLeaveTimer();
+    });
+    inspector.addEventListener('focusout', (event: FocusEvent) => {
+      const next = event.relatedTarget as Node | null;
+      if (next && inspector.contains(next)) return;
+      this.focusInInspector = false;
+      // Focus going back to the mark keeps the inspector open; anywhere else closes it.
+      if (next && next === this.activeTrigger) return;
+      if (!this.hoveringInspector && !this.hoveringTrigger) {
+        this.scheduleHide();
       }
     });
 
@@ -439,6 +481,8 @@ export class PopoverController {
   private handleKeyDown = (event: KeyboardEvent): void => {
     if (this.deepView?.isModalOpen()) return;
     if (event.key === 'Escape' && this.visible) {
+      // With focus inside the inspector its own handler closes it and gives focus back to the mark.
+      if (this.host && event.composedPath().includes(this.host)) return;
       this.hideImmediate();
     }
   };
@@ -474,6 +518,77 @@ export class PopoverController {
     }
     this.positionInspector(rect);
   };
+
+  private inspectorControls(): HTMLElement[] {
+    if (!this.inspector) return [];
+    return Array.from(this.inspector.querySelectorAll<HTMLElement>('button'));
+  }
+
+  /** Gives focus back to the mark the inspector belongs to, without that reopening the inspector. */
+  private returnFocusToTrigger(trigger: HTMLElement | null, keepOpen: boolean): void {
+    if (!trigger || !trigger.isConnected) return;
+    if (!keepOpen) this.quietFocusTrigger = trigger;
+    trigger.focus({ preventScroll: true });
+    this.quietFocusTrigger = null;
+  }
+
+  /**
+   * Keys inside the inspector. Up and Down move between its controls, Tab and Shift+Tab do the same
+   * and step back out to the mark at either end, Escape closes it and returns to the mark.
+   */
+  private handleInspectorKeyDown(event: KeyboardEvent): void {
+    const trigger = this.activeTrigger;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.hideImmediate();
+      this.returnFocusToTrigger(trigger, false);
+      return;
+    }
+
+    const isTab = event.key === 'Tab';
+    if (!isTab && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+
+    const controls = this.inspectorControls();
+    const active = (this.shadow?.activeElement as HTMLElement | null) ?? null;
+    const index = active ? controls.indexOf(active) : -1;
+    const back = isTab ? event.shiftKey : event.key === 'ArrowUp';
+    const nextIndex = back ? index - 1 : index + 1;
+    event.preventDefault();
+
+    const next = controls[nextIndex];
+    if (index !== -1 && next) {
+      next.focus({ preventScroll: true });
+      return;
+    }
+    if (isTab || index === -1) {
+      // Past either end: back to the mark, from where Tab continues through the page as usual.
+      this.returnFocusToTrigger(trigger, true);
+      return;
+    }
+    // Arrow keys wrap around.
+    const wrapped = back ? controls[controls.length - 1] : controls[0];
+    wrapped?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Keys on a focused mark. While its inspector is showing, Down moves focus to the inspector's
+   * first control and Up to its last, so every control is reachable without a pointer. Tab is left
+   * alone: it moves on through the page as it does without the extension.
+   */
+  public onTriggerKeyDown(trigger: HTMLElement, event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (this.deepView?.isModalOpen()) return;
+    if (!this.visible || this.activeTrigger !== trigger) return;
+    const controls = this.inspectorControls();
+    const target = event.key === 'ArrowDown' ? controls[0] : controls[controls.length - 1];
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.clearLeaveTimer();
+    this.focusInInspector = true;
+    target.focus({ preventScroll: true });
+  }
 
   private clearEnterTimer(): void {
     if (this.enterTimer !== null) {
@@ -515,24 +630,46 @@ export class PopoverController {
 
   private populateInspector(subject: Subject, surface: SurfaceTheme): void {
     if (!this.inspector) return;
-    const confidence = normalizeConfidence(subject.confidence);
+    const display = scoreDisplay(subject);
+    // Rebuilding removes the focused control; remember which one so focus can be given back.
+    const focusedIndex = this.focusInInspector
+      ? this.inspectorControls().indexOf(this.shadow?.activeElement as HTMLElement)
+      : -1;
     this.inspector.replaceChildren();
     this.inspector.setAttribute('data-theme', surface);
     this.inspector.setAttribute('aria-label', `${subject.name} opencred score breakdown`);
 
-    // Header button: [ring] 58  |  94 claims ›  -> opens Deep View unfiltered
+    // Header button, opens Deep View unfiltered:
+    //   Person's name
+    //   [ring] 58        94 claims ›
     const headBtn = document.createElement('button');
     headBtn.type = 'button';
     headBtn.className = 'oc-insp-head';
     headBtn.setAttribute('data-oc-open-deep', 'all');
 
+    const nameEl = document.createElement('span');
+    nameEl.className = 'oc-insp-name';
+    nameEl.textContent = subject.name;
+    headBtn.appendChild(nameEl);
+
+    const headRow = document.createElement('span');
+    headRow.className = 'oc-insp-head-row';
+
     const headLeft = document.createElement('span');
     headLeft.className = 'oc-insp-head-left';
-    headLeft.appendChild(createStageMarkSvg(subject.score, 15, surface, confidence));
-    const scoreEl = document.createElement('span');
-    scoreEl.className = 'oc-insp-score';
-    scoreEl.textContent = formatIntegerScore(subject.score);
-    headLeft.appendChild(scoreEl);
+    if (display.kind === 'score') {
+      headLeft.appendChild(createStageMarkSvg(subject.score, 15, surface, display.confidence));
+      const scoreEl = document.createElement('span');
+      scoreEl.className = 'oc-insp-score';
+      scoreEl.textContent = display.text;
+      headLeft.appendChild(scoreEl);
+    } else {
+      // No number unless the record supports one.
+      const wordsEl = document.createElement('span');
+      wordsEl.className = 'oc-insp-words';
+      wordsEl.textContent = display.label;
+      headLeft.appendChild(wordsEl);
+    }
 
     const headRight = document.createElement('span');
     headRight.className = 'oc-insp-head-right';
@@ -541,8 +678,15 @@ export class PopoverController {
     headRight.appendChild(claimsEl);
     headRight.appendChild(createChevronSvg());
 
-    headBtn.appendChild(headLeft);
-    headBtn.appendChild(headRight);
+    headRow.appendChild(headLeft);
+    headRow.appendChild(headRight);
+    headBtn.appendChild(headRow);
+    headBtn.setAttribute(
+      'aria-label',
+      `${subject.name}, ${
+        display.kind === 'score' ? `score ${display.text}` : display.label
+      }, ${formatClaimCount(subject.n_resolved)}. Open the record`,
+    );
     headBtn.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -551,9 +695,12 @@ export class PopoverController {
     this.inspector.appendChild(headBtn);
 
     // Body: Category rows (Factual / Promises / Predictions) OR 80% range track for medium-confidence single-type
-    const subs = orderedSubScores(subject.sub_scores, { excludeLowConfidence: true }).filter(
-      (item) => item.key !== 'guidance',
-    );
+    const subs =
+      display.kind === 'score'
+        ? orderedSubScores(subject.sub_scores, { excludeLowConfidence: true }).filter(
+            (item) => item.key !== 'guidance',
+          )
+        : [];
     const singleSub = subs.length === 1 ? subs[0] : undefined;
     const redundantSingleSub =
       singleSub && Math.abs(singleSub.value - subject.score) < 0.5 ? singleSub : null;
@@ -565,7 +712,8 @@ export class PopoverController {
       Number.isFinite(subject.interval_80[0]) &&
       Number.isFinite(subject.interval_80[1]);
 
-    if (visibleSubs.length > 0 || (confidence === 'medium' && hasInterval)) {
+    const isMedium = display.kind === 'score' && display.confidence === 'medium';
+    if (visibleSubs.length > 0 || (isMedium && hasInterval)) {
       const body = document.createElement('div');
       body.className = 'oc-insp-body';
 
@@ -638,6 +786,11 @@ export class PopoverController {
       }
 
       this.inspector.appendChild(body);
+    }
+
+    if (focusedIndex !== -1) {
+      const controls = this.inspectorControls();
+      (controls[focusedIndex] ?? controls[0])?.focus({ preventScroll: true });
     }
   }
 
@@ -715,6 +868,7 @@ export class PopoverController {
     this.visible = false;
     this.hoveringTrigger = false;
     this.hoveringInspector = false;
+    this.focusInInspector = false;
     this.openedFromHoverCard = false;
 
     if (!this.inspectorWrap) {
@@ -746,7 +900,7 @@ export class PopoverController {
     this.clearLeaveTimer();
     this.leaveTimer = window.setTimeout(() => {
       this.leaveTimer = null;
-      if (!this.hoveringTrigger && !this.hoveringInspector) {
+      if (!this.hoveringTrigger && !this.hoveringInspector && !this.focusInInspector) {
         this.hideAnimated();
       }
     }, HOVER_LEAVE_DELAY_MS);
@@ -818,15 +972,17 @@ export class PopoverController {
 
   public onTriggerFocus(trigger: HTMLElement, subject: Subject, surface: SurfaceTheme): void {
     if (this.deepView?.isModalOpen()) return;
+    if (this.quietFocusTrigger === trigger) return;
     this.clearEnterTimer();
     this.clearLeaveTimer();
+    if (this.visible && this.activeTrigger === trigger) return;
     this.showInspector(trigger, subject, surface);
   }
 
   public onTriggerBlur(trigger: HTMLElement): void {
     if (this.activeTrigger !== trigger) return;
     window.requestAnimationFrame(() => {
-      if (!this.hoveringInspector && !this.hoveringTrigger) {
+      if (!this.hoveringInspector && !this.hoveringTrigger && !this.focusInInspector) {
         this.scheduleHide();
       }
     });
@@ -848,6 +1004,7 @@ export class PopoverController {
     this.visible = false;
     this.hoveringTrigger = false;
     this.hoveringInspector = false;
+    this.focusInInspector = false;
     this.openedFromHoverCard = false;
     this.activeTrigger = null;
     this.activeSubject = null;

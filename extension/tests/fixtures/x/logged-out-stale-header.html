@@ -1,0 +1,21 @@
+<!-- fixture {"url":"https://x.com/sama","expect":[]} -->
+<!--
+  The address already names /sama but the page still shows the previous profile (the site swaps
+  the address before it swaps the content). The heading displays another handle, so it is not
+  marked; the URL alone is not enough for a heading that says it belongs to someone else.
+-->
+<main>
+  <div>
+    <div>
+      <span class="name-group"
+        ><h1 dir="auto"><span>Someone Else</span></h1
+        ><div class="badges"></div></span
+      >
+      <span><span dir="ltr">@someoneelse</span></span>
+    </div>
+  </div>
+  <!-- A heading with no handle line beside it (a settings or error page) is not a profile header. -->
+  <section>
+    <h1 dir="auto"><span>Something went wrong</span></h1>
+  </section>
+</main>

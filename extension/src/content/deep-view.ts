@@ -9,16 +9,16 @@ import {
   formatIntegerScore,
   initialsForName,
   isSafeHttpUrl,
+  judgesLabel,
   parseRationaleBullets,
   resolveAssetUrl,
   summarizeCriteria,
 } from '../lib/format';
 import {
   createStageMarkSvg,
-  normalizeConfidence,
   orderedSubScores,
   outcomeMeta,
-  scoreColor,
+  scoreDisplay,
   scoreTextColor,
   type SurfaceTheme,
 } from '../lib/score';
@@ -355,6 +355,10 @@ const DEEP_VIEW_STYLES = `
     opacity 135ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+.oc-window:focus {
+  outline: none;
+}
+
 .oc-backdrop[data-open="true"] .oc-window {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
@@ -457,6 +461,13 @@ const DEEP_VIEW_STYLES = `
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--oc-ink-1);
+}
+
+.oc-sb-score--words {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oc-ink-2);
+  white-space: nowrap;
 }
 
 .oc-icon-btn {
@@ -1351,6 +1362,24 @@ export interface DeepViewOpenOptions {
   restoreFocusTo?: HTMLElement | null;
 }
 
+const FOCUSABLE_SELECTOR = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
+const FOCUS_PULL_LIMIT = 5;
+const FOCUS_PULL_WINDOW_MS = 1000;
+
+/** Gives every claim an id to select and focus it by, for records that carry none. */
+function withClaimIds(subject: Subject): Subject {
+  const claims = subject.claims;
+  if (!claims || claims.every((claim) => typeof claim.id === 'string' && claim.id.length > 0)) {
+    return subject;
+  }
+  return {
+    ...subject,
+    claims: claims.map((claim, i) =>
+      typeof claim.id === 'string' && claim.id.length > 0 ? claim : { ...claim, id: `claim-${i + 1}` },
+    ),
+  };
+}
+
 export class DeepViewController {
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
@@ -1373,6 +1402,7 @@ export class DeepViewController {
   private prevHtmlOverflow: string | null = null;
   private closeTimer: number | null = null;
   private openRequestSeq = 0;
+  private focusPulls: number[] = [];
 
   public isOwnNode(node: Node | null): boolean {
     if (!node || !this.host) return false;
@@ -1417,6 +1447,8 @@ export class DeepViewController {
     windowEl.className = 'oc-window';
     windowEl.setAttribute('role', 'dialog');
     windowEl.setAttribute('aria-modal', 'true');
+    // Focusable by script, so focus always has somewhere inside the dialog to land.
+    windowEl.tabIndex = -1;
     backdrop.appendChild(windowEl);
 
     backdrop.addEventListener('pointerdown', (event) => {
@@ -1465,6 +1497,11 @@ export class DeepViewController {
       return;
     }
 
+    if (event.key === 'Tab') {
+      this.trapTab(event);
+      return;
+    }
+
     const activeTag = (this.shadow?.activeElement as HTMLElement | null)?.tagName;
     const inInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
 
@@ -1491,12 +1528,85 @@ export class DeepViewController {
       const nextIdx = (currentIdx + delta + claims.length) % claims.length;
       const nextClaim = claims[nextIdx];
       if (nextClaim) {
+        const focusKey = this.focusedKey();
         this.selectedClaimId = nextClaim.id;
         this.criteriaExpanded = false;
         this.render();
+        // Keep keyboard focus on the claim the arrows moved to.
+        if (focusKey === null || focusKey === 'window' || focusKey.startsWith('claim:')) {
+          const item = this.findByFocusKey(`claim:${nextClaim.id}`);
+          item?.focus({ preventScroll: true });
+          item?.scrollIntoView({ block: 'nearest' });
+        }
       }
     }
   }
+
+  /** The focus key of the focused element inside the dialog, 'window' for the dialog itself, or null. */
+  private focusedKey(): string | null {
+    const active = this.shadow?.activeElement ?? null;
+    if (!active) return null;
+    return active.getAttribute('data-oc-focus') ?? 'window';
+  }
+
+  private findByFocusKey(key: string): HTMLElement | null {
+    if (!this.windowEl) return null;
+    for (const el of Array.from(this.windowEl.querySelectorAll<HTMLElement>('[data-oc-focus]'))) {
+      if (el.getAttribute('data-oc-focus') === key) return el;
+    }
+    return null;
+  }
+
+  /** Puts focus back where it was after the dialog's contents were rebuilt. */
+  private restoreFocus(key: string | null): void {
+    if (key === null || !this.isOpen) return;
+    const target = (key === 'window' ? null : this.findByFocusKey(key)) ?? this.windowEl;
+    target?.focus({ preventScroll: true });
+  }
+
+  private focusableElements(): HTMLElement[] {
+    if (!this.windowEl) return [];
+    return Array.from(this.windowEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
+    );
+  }
+
+  /** Tab and Shift+Tab cycle through the dialog's controls and never leave it. */
+  private trapTab(event: KeyboardEvent): void {
+    const focusables = this.focusableElements();
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+      this.windowEl?.focus({ preventScroll: true });
+      return;
+    }
+    const active = (this.shadow?.activeElement as HTMLElement | null) ?? null;
+    const index = active ? focusables.indexOf(active) : -1;
+    if (event.shiftKey) {
+      if (index <= 0) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      }
+    } else if (index === -1 || index === focusables.length - 1) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  }
+
+  /** While the dialog is open, focus that lands on the page behind it is brought back. */
+  private handleGlobalFocusIn = (event: FocusEvent): void => {
+    if (!this.isOpen || !this.host || !this.windowEl) return;
+    if (event.composedPath().includes(this.host)) return;
+    // If the host page keeps taking focus back (its own focus trap), stop contesting it.
+    const now = Date.now();
+    this.focusPulls = this.focusPulls.filter((at) => now - at < FOCUS_PULL_WINDOW_MS);
+    if (this.focusPulls.length >= FOCUS_PULL_LIMIT) return;
+    this.focusPulls.push(now);
+    const target =
+      this.shadow?.querySelector<HTMLElement>('[data-oc-close="1"]') ?? this.windowEl;
+    target.focus({ preventScroll: true });
+  };
 
   private clearCloseTimer(): void {
     if (this.closeTimer !== null) {
@@ -1559,7 +1669,7 @@ export class DeepViewController {
 
     const cached = getCachedSubjectDetail(options.subject.slug);
     this.surface = options.surface;
-    this.subject = cached ?? options.subject;
+    this.subject = withClaimIds(cached ?? options.subject);
     this.selectedCategory = options.initialCategory ?? null;
     this.searchOpen = false;
     this.searchQuery = '';
@@ -1582,6 +1692,8 @@ export class DeepViewController {
     document.addEventListener('keydown', this.handleGlobalKeyDown, true);
     document.addEventListener('keyup', this.handleGlobalKeyDown, true);
     document.addEventListener('keypress', this.handleGlobalKeyDown, true);
+    document.addEventListener('focusin', this.handleGlobalFocusIn, true);
+    this.focusPulls = [];
 
     // Commit initial off-frame keyframe before toggling data-open so the entry transition never skips.
     void this.backdrop.offsetWidth;
@@ -1617,7 +1729,7 @@ export class DeepViewController {
 
     this.loadingDetail = false;
     if (result.subject) {
-      this.subject = result.subject;
+      this.subject = withClaimIds(result.subject);
       this.offlineError = false;
       const filtered = this.getFilteredClaims();
       if (!filtered.some((c) => c.id === this.selectedClaimId)) {
@@ -1637,6 +1749,7 @@ export class DeepViewController {
     document.removeEventListener('keydown', this.handleGlobalKeyDown, true);
     document.removeEventListener('keyup', this.handleGlobalKeyDown, true);
     document.removeEventListener('keypress', this.handleGlobalKeyDown, true);
+    document.removeEventListener('focusin', this.handleGlobalFocusIn, true);
 
     const target = this.restoreFocusTo;
     this.restoreFocusTo = null;
@@ -1694,7 +1807,7 @@ export class DeepViewController {
     const claims = this.subject?.claims ?? [];
     const q = this.searchQuery.trim().toLowerCase();
     return claims.filter((claim) => {
-      if (this.selectedCategory && claim.type.toLowerCase() !== this.selectedCategory) {
+      if (this.selectedCategory && (claim.type ?? '').toLowerCase() !== this.selectedCategory) {
         return false;
       }
       if (!q) return true;
@@ -1713,10 +1826,12 @@ export class DeepViewController {
           : 'oc-avatar';
     const src = resolveAssetUrl(subject.avatar);
     if (src) {
+      // The one request the page itself makes for the extension: the person's picture, from
+      // opencred.ai only (resolveAssetUrl refuses any other host), sent without a referrer.
       const img = document.createElement('img');
-      img.src = src;
-      img.alt = '';
       img.referrerPolicy = 'no-referrer';
+      img.alt = '';
+      img.src = src;
       img.addEventListener('error', () => {
         wrap.replaceChildren(document.createTextNode(initialsForName(subject.name)));
       });
@@ -1730,12 +1845,16 @@ export class DeepViewController {
   private render(): void {
     if (!this.windowEl || !this.subject) return;
     const subject = this.subject;
-    const confidence = normalizeConfidence(subject.confidence);
+    const display = scoreDisplay(subject);
     const filteredClaims = this.getFilteredClaims();
     if (!filteredClaims.some((c) => c.id === this.selectedClaimId)) {
       this.selectedClaimId = filteredClaims[0]?.id ?? null;
     }
     const activeClaim = filteredClaims.find((c) => c.id === this.selectedClaimId) ?? null;
+
+    // Rebuilding removes the focused element. Remember which control had focus so it can be given
+    // back to its replacement instead of falling through to the page behind the dialog.
+    const focusKey = this.focusedKey();
 
     this.windowEl.setAttribute('aria-label', `${subject.name} opencred record`);
     this.windowEl.replaceChildren();
@@ -1757,17 +1876,25 @@ export class DeepViewController {
     nameEl.textContent = subject.name;
     sbPerson.appendChild(nameEl);
 
+    // A number only when the record supports one; otherwise the reason, in words.
     const scoreWrap = document.createElement('span');
-    scoreWrap.className = 'oc-sb-score';
-    scoreWrap.appendChild(createStageMarkSvg(subject.score, 13, this.surface, confidence));
-    const scoreNum = document.createElement('span');
-    scoreNum.textContent = formatIntegerScore(subject.score);
-    scoreWrap.appendChild(scoreNum);
+    if (display.kind === 'score') {
+      scoreWrap.className = 'oc-sb-score';
+      scoreWrap.appendChild(createStageMarkSvg(subject.score, 13, this.surface, display.confidence));
+      const scoreNum = document.createElement('span');
+      scoreNum.textContent = display.text;
+      scoreWrap.appendChild(scoreNum);
+    } else {
+      scoreWrap.className = 'oc-sb-score oc-sb-score--words';
+      scoreWrap.setAttribute('data-oc-score-kind', display.kind);
+      scoreWrap.textContent = display.label;
+    }
     sbPerson.appendChild(scoreWrap);
 
     const searchBtn = document.createElement('button');
     searchBtn.type = 'button';
     searchBtn.className = 'oc-icon-btn';
+    searchBtn.setAttribute('data-oc-focus', 'search-toggle');
     searchBtn.setAttribute('aria-label', 'Search claims');
     searchBtn.setAttribute('aria-pressed', String(this.searchOpen));
     searchBtn.title = 'Search claims (/)';
@@ -1798,6 +1925,7 @@ export class DeepViewController {
       const input = document.createElement('input');
       input.type = 'text';
       input.className = 'oc-sb-search-input';
+      input.setAttribute('data-oc-focus', 'search-input');
       input.placeholder = 'Filter claims...';
       input.value = this.searchQuery;
       input.setAttribute('aria-label', 'Filter claims');
@@ -1811,6 +1939,7 @@ export class DeepViewController {
         const clearBtn = document.createElement('button');
         clearBtn.type = 'button';
         clearBtn.className = 'oc-sb-search-clear';
+        clearBtn.setAttribute('data-oc-focus', 'search-input');
         clearBtn.setAttribute('aria-label', 'Clear filter');
         clearBtn.appendChild(createCloseSvg(11));
         clearBtn.addEventListener('click', () => {
@@ -1825,11 +1954,12 @@ export class DeepViewController {
       sidebar.appendChild(searchWrap);
     }
 
-    // 3-row category score-filter card (no "All" row; none selected = all claims)
+    // 3-row category score-filter card (no "All" row; none selected = all claims). Only sub-scores
+    // the record states as high or medium confidence are listed, and none for an insufficient record.
     const subs = orderedSubScores(subject.sub_scores, { excludeLowConfidence: true }).filter(
       (s) => s.key !== 'guidance',
     );
-    if (subs.length > 0) {
+    if (subs.length > 0 && display.kind !== 'insufficient') {
       const catWrap = document.createElement('div');
       catWrap.className = 'oc-cat-wrap';
 
@@ -1845,6 +1975,7 @@ export class DeepViewController {
         row.className = 'oc-cat-row';
         row.setAttribute('aria-pressed', String(isActive));
         row.setAttribute('data-oc-cat', item.key);
+        row.setAttribute('data-oc-focus', `cat:${item.key}`);
 
         const left = document.createElement('span');
         left.className = 'oc-cat-left';
@@ -1904,7 +2035,12 @@ export class DeepViewController {
         : `${resolvedCount} resolved`;
     sbFoot.appendChild(resolvedSpan);
 
-    if (
+    if (display.kind === 'insufficient') {
+      // No range either: with fewer than five resolved claims there is no score to bracket.
+      const needSpan = document.createElement('span');
+      needSpan.textContent = 'A score needs five';
+      sbFoot.appendChild(needSpan);
+    } else if (
       Array.isArray(subject.interval_80) &&
       subject.interval_80.length === 2 &&
       Number.isFinite(subject.interval_80[0]) &&
@@ -1923,6 +2059,8 @@ export class DeepViewController {
 
     this.windowEl.appendChild(sidebar);
     this.windowEl.appendChild(canvas);
+
+    this.restoreFocus(focusKey);
   }
 
   private renderClaimListOnly(): void {
@@ -1955,6 +2093,7 @@ export class DeepViewController {
         const resetBtn = document.createElement('button');
         resetBtn.type = 'button';
         resetBtn.className = 'oc-text-btn';
+        resetBtn.setAttribute('data-oc-focus', 'clear-filter');
         resetBtn.textContent = 'Clear filter';
         resetBtn.addEventListener('click', () => {
           this.selectedCategory = null;
@@ -1977,6 +2116,7 @@ export class DeepViewController {
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(isSelected));
       item.setAttribute('data-oc-claim-id', claim.id);
+      item.setAttribute('data-oc-focus', `claim:${claim.id}`);
 
       const left = document.createElement('span');
       left.className = 'oc-claim-item-left';
@@ -2035,6 +2175,7 @@ export class DeepViewController {
           isSafeHttpUrl(subject.etak_url) ?? `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
         const link = document.createElement('a');
         link.className = 'oc-sb-sample-link';
+        link.setAttribute('data-oc-focus', 'full-report');
         link.href = reportUrl;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -2084,6 +2225,7 @@ export class DeepViewController {
 
     const openFullLink = document.createElement('a');
     openFullLink.className = 'oc-icon-btn';
+    openFullLink.setAttribute('data-oc-focus', 'open-full');
     openFullLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
     openFullLink.target = '_blank';
     openFullLink.rel = 'noopener noreferrer';
@@ -2096,6 +2238,7 @@ export class DeepViewController {
     closeBtn.type = 'button';
     closeBtn.className = 'oc-icon-btn';
     closeBtn.setAttribute('data-oc-close', '1');
+    closeBtn.setAttribute('data-oc-focus', 'close');
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.title = 'Close (Esc)';
     closeBtn.appendChild(createCloseSvg(14));
@@ -2127,6 +2270,7 @@ export class DeepViewController {
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'oc-text-btn';
+      retry.setAttribute('data-oc-focus', 'retry');
       retry.textContent = 'Retry';
       retry.addEventListener('click', () => {
         void this.loadFullDetail(subject.slug, this.openRequestSeq, true);
@@ -2183,6 +2327,7 @@ export class DeepViewController {
             const chip = document.createElement('button');
             chip.type = 'button';
             chip.className = 'oc-cite-chip';
+            chip.setAttribute('aria-label', `Jump to source ${num}`);
             chip.textContent = String(num);
             chip.title = `Jump to source ${num}`;
             chip.addEventListener('click', () => this.flashEvidenceCard(num));
@@ -2207,6 +2352,7 @@ export class DeepViewController {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'oc-criteria-btn';
+      btn.setAttribute('data-oc-focus', 'criteria');
       btn.setAttribute('aria-expanded', String(this.criteriaExpanded));
 
       const head = document.createElement('div');
@@ -2237,7 +2383,8 @@ export class DeepViewController {
       inner.appendChild(wrap);
     }
 
-    // 4. Evidence cards (real verified sources)
+    // 4. Evidence cards: the sources the record lists for this claim. The count is the number
+    //    listed; the record has no field saying a source was verified, so none is claimed.
     const evidence = (claim.evidence ?? []).filter((item) => Boolean(item?.title && isSafeHttpUrl(item.url)));
     if (evidence.length > 0) {
       const sec = document.createElement('div');
@@ -2248,7 +2395,7 @@ export class DeepViewController {
       title.textContent = 'Evidence';
       const count = document.createElement('span');
       count.className = 'oc-sec-meta';
-      count.textContent = `${evidence.length} verified ${evidence.length === 1 ? 'source' : 'sources'}`;
+      count.textContent = `${evidence.length} ${evidence.length === 1 ? 'source' : 'sources'}`;
       head.appendChild(title);
       head.appendChild(count);
       sec.appendChild(head);
@@ -2267,6 +2414,7 @@ export class DeepViewController {
         card.target = '_blank';
         card.rel = 'noopener noreferrer';
         card.setAttribute('data-oc-evidence', String(num));
+        card.setAttribute('data-oc-focus', `evidence:${num}`);
 
         const band = document.createElement('div');
         band.className = 'oc-evidence-band';
@@ -2308,7 +2456,7 @@ export class DeepViewController {
       inner.appendChild(sec);
     }
 
-    // 5. Agent checks / check provenance tray (real data only, never fabricated handles)
+    // 5. How the claim was checked: the record's own words (claim.checked.text), nothing added.
     inner.appendChild(this.buildChecksTray(subject, claim));
 
     body.appendChild(inner);
@@ -2431,6 +2579,7 @@ export class DeepViewController {
     if (safeSourceUrl) {
       const ext = document.createElement('a');
       ext.className = 'oc-source-ext';
+      ext.setAttribute('data-oc-focus', 'source');
       ext.href = safeSourceUrl;
       ext.target = '_blank';
       ext.rel = 'noopener noreferrer';
@@ -2479,10 +2628,14 @@ export class DeepViewController {
 
     foot.appendChild(footLeft);
 
-    const judgesTag = document.createElement('span');
-    judgesTag.className = 'oc-judges-tag';
-    judgesTag.textContent = claim.judges_disagree ? 'Judges split' : 'Judges agreed';
-    foot.appendChild(judgesTag);
+    // Agreement is stated only for a claim with two or more verdicts (see judgesLabel).
+    const judgesText = judgesLabel(claim);
+    if (judgesText) {
+      const judgesTag = document.createElement('span');
+      judgesTag.className = 'oc-judges-tag';
+      judgesTag.textContent = judgesText;
+      foot.appendChild(judgesTag);
+    }
 
     card.appendChild(foot);
     return card;
@@ -2495,7 +2648,9 @@ export class DeepViewController {
     head.className = 'oc-sec-head';
     const title = document.createElement('span');
     title.className = 'oc-sec-title';
-    title.textContent = 'Agent checks';
+    // The record says who checked a claim (volunteers' agents, or an import); the heading
+    // does not assume either.
+    title.textContent = 'How this was checked';
     head.appendChild(title);
 
     if (claim.checked && claim.checked.verdicts > 0) {
@@ -2540,14 +2695,16 @@ export class DeepViewController {
 
     const fullLink = document.createElement('a');
     fullLink.className = 'oc-tray-link';
+    fullLink.setAttribute('data-oc-focus', 'all-claims');
     fullLink.href = `https://opencred.ai/${encodeURIComponent(subject.slug)}`;
     fullLink.target = '_blank';
     fullLink.rel = 'noopener noreferrer';
-    fullLink.textContent = `All ${Math.max(0, Math.round(subject.n_resolved))} claims on opencred.ai`;
+    fullLink.textContent = 'Full record on opencred.ai';
     foot.appendChild(fullLink);
 
     const agentLink = document.createElement('a');
     agentLink.className = 'oc-tray-link';
+    agentLink.setAttribute('data-oc-focus', 'connect');
     agentLink.href = 'https://opencred.ai/#connect';
     agentLink.target = '_blank';
     agentLink.rel = 'noopener noreferrer';

@@ -31,9 +31,12 @@ describe('extension format helpers', () => {
     expect(isSafeHttpUrl(null)).toBeNull();
   });
 
-  it('resolves relative avatar paths to opencred.ai origin', () => {
+  it('resolves avatar paths to opencred.ai and refuses any other host', () => {
     expect(resolveAssetUrl('/avatars/elon-musk.jpg')).toBe('https://opencred.ai/avatars/elon-musk.jpg');
-    expect(resolveAssetUrl('https://cdn.example.com/a.jpg')).toBe('https://cdn.example.com/a.jpg');
+    expect(resolveAssetUrl('https://opencred.ai/avatars/a.jpg')).toBe('https://opencred.ai/avatars/a.jpg');
+    expect(resolveAssetUrl('https://cdn.example.com/a.jpg')).toBeNull();
+    expect(resolveAssetUrl('//cdn.example.com/a.jpg')).toBeNull();
+    expect(resolveAssetUrl('http://opencred.ai/avatars/a.jpg')).toBeNull();
     expect(resolveAssetUrl('javascript:evil()')).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 import bundledData from '../data/subjects.json';
-import type { Claim, ConfidenceLevel, Interval80, Subject } from './types';
+import type { Claim, Interval80, Subject } from './types';
 
 export const BUNDLED_SUBJECTS: Subject[] = bundledData as Subject[];
 
@@ -66,6 +66,34 @@ export function extractXHandleFromHref(href: string, baseOrigin = 'https://x.com
   }
 }
 
+/** The tabs of an X profile page. On each of them the page header is the profile's own header. */
+const X_PROFILE_TABS = new Set(['with_replies', 'reposts', 'media', 'highlights', 'articles', 'likes']);
+
+/**
+ * The handle an X page URL names as its profile: `/handle` or `/handle/<profile tab>`. Any other
+ * path (a post, a list, search, settings) names no profile.
+ */
+export function xProfilePageHandle(pathname: string): string | null {
+  const match = pathname.match(/^\/([A-Za-z0-9_]{1,15})(?:\/([a-z_]+))?\/?$/);
+  const rawHandle = match?.[1];
+  if (!rawHandle) return null;
+  if (match?.[2] && !X_PROFILE_TABS.has(match[2])) return null;
+  return extractXHandleFromHref(`/${rawHandle}`);
+}
+
+/** The author handle in a link to an X post (`/handle/status/<id>`), or null for any other link. */
+export function extractXStatusAuthorFromHref(href: string, baseOrigin = 'https://x.com'): string | null {
+  try {
+    const url = new URL(href, baseOrigin);
+    const match = url.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status\/\d+(?:\/|$)/);
+    const rawHandle = match?.[1];
+    if (!rawHandle) return null;
+    return extractXHandleFromHref(`/${rawHandle}`, baseOrigin);
+  } catch {
+    return null;
+  }
+}
+
 export const LINKEDIN_ROOT_PATH_RE = /^\/(in|company)\/([^/?#]+)\/?$/i;
 
 export function extractLinkedInKeyFromHref(href: string, baseOrigin = 'https://www.linkedin.com'): string | null {
@@ -126,31 +154,52 @@ export function extractBlueskyHandleFromHref(
   }
 }
 
+/**
+ * Builds the lookup tables used for matching. A handle that two different subjects claim is left
+ * out altogether: showing nothing is better than showing one person's record on the other's account.
+ */
 export function buildSubjectIndex(subjects: Subject[]): SubjectIndex {
   const bySlug = new Map<string, Subject>();
   const byXHandle = new Map<string, Subject>();
   const byLinkedInKey = new Map<string, Subject>();
   const byBlueskyHandle = new Map<string, Subject>();
+  const all: Subject[] = [];
+
+  // Handles already seen on two subjects, per table.
+  const ambiguousKeys = new Map<Map<string, Subject>, Set<string>>([
+    [byXHandle, new Set()],
+    [byLinkedInKey, new Set()],
+    [byBlueskyHandle, new Set()],
+  ]);
+  const addHandle = (map: Map<string, Subject>, key: string, subject: Subject): void => {
+    const dropped = ambiguousKeys.get(map);
+    if (!key || !dropped || dropped.has(key)) return;
+    if (map.has(key)) {
+      map.delete(key);
+      dropped.add(key);
+      return;
+    }
+    map.set(key, subject);
+  };
 
   for (const subject of subjects) {
     if (!subject?.slug || !subject?.name) continue;
+    if (bySlug.has(subject.slug)) continue;
     bySlug.set(subject.slug, subject);
+    all.push(subject);
     if (subject.x_handle) {
-      byXHandle.set(subject.x_handle.trim().toLowerCase(), subject);
+      addHandle(byXHandle, subject.x_handle.trim().replace(/^@+/, '').toLowerCase(), subject);
     }
-    if (subject.linkedin_slug) {
-      byLinkedInKey.set(normalizeLinkedInSlug(subject.linkedin_slug), subject);
+    if (subject.linkedin_slug && subject.linkedin_slug.trim()) {
+      addHandle(byLinkedInKey, normalizeLinkedInSlug(subject.linkedin_slug), subject);
     }
     if (subject.bluesky_handle) {
-      const normalized = normalizeBlueskyHandle(subject.bluesky_handle);
-      if (normalized) {
-        byBlueskyHandle.set(normalized, subject);
-      }
+      addHandle(byBlueskyHandle, normalizeBlueskyHandle(subject.bluesky_handle), subject);
     }
   }
 
   return {
-    all: subjects,
+    all,
     bySlug,
     byXHandle,
     byLinkedInKey,
@@ -180,8 +229,9 @@ function isValidClaim(value: unknown): value is Claim {
   return true;
 }
 
-function isValidConfidence(value: unknown): value is ConfidenceLevel {
-  return value === 'high' || value === 'medium' || value === 'low';
+/** A confidence may be any string or absent; `normalizeConfidence` decides what it states. */
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === 'string';
 }
 
 function isValidInterval80(value: unknown): value is Interval80 {
@@ -202,7 +252,7 @@ function isValidSubScoreEntry(value: unknown): boolean {
   }
   if (!isPlainObject(value)) return false;
   if (typeof value.score !== 'number' || !Number.isFinite(value.score)) return false;
-  if (value.confidence !== undefined && !isValidConfidence(value.confidence)) return false;
+  if (!isOptionalString(value.confidence)) return false;
   if (
     value.n_resolved !== undefined &&
     (typeof value.n_resolved !== 'number' || !Number.isFinite(value.n_resolved))
@@ -232,7 +282,10 @@ export function isValidSubject(item: unknown): item is Subject {
   if (typeof item.role !== 'string') return false;
   if (typeof item.score !== 'number' || !Number.isFinite(item.score)) return false;
   if (typeof item.n_resolved !== 'number' || !Number.isFinite(item.n_resolved)) return false;
-  if (item.confidence !== undefined && !isValidConfidence(item.confidence)) return false;
+  if (!isOptionalString(item.confidence)) return false;
+  if (item.insufficient_record !== undefined && typeof item.insufficient_record !== 'boolean') {
+    return false;
+  }
   if (item.interval_80 !== undefined && item.interval_80 !== null && !isValidInterval80(item.interval_80)) {
     return false;
   }
@@ -264,16 +317,43 @@ export function isValidSubject(item: unknown): item is Subject {
   return true;
 }
 
-export function isValidSubjectList(value: unknown): value is Subject[] {
-  if (!Array.isArray(value) || value.length === 0) return false;
-  return value.every(isValidSubject);
+/**
+ * The valid subjects in a list from the API or the cache. An entry that fails validation is
+ * skipped and the rest are kept, so one unexpected value cannot discard the whole list.
+ */
+export function validSubjectsFrom(value: unknown): Subject[] {
+  if (!Array.isArray(value)) return [];
+  const subjects: Subject[] = [];
+  for (const item of value) {
+    const subject = parseSubject(item);
+    if (subject) subjects.push(subject);
+  }
+  return subjects;
 }
 
 /**
- * Merges a slim remote `/api/subjects` list with bundled subject metadata so
- * fields omitted by the slim list endpoint (such as `linkedin_slug` or fallback
- * `claims` for offline viewing) are preserved while live scores, intervals,
- * avatars, and newly added subjects always take precedence.
+ * One subject from the API or the cache, or null if it fails validation. A record the API marks
+ * `insufficient_record` may carry no score at all; it is kept (the person is still listed and
+ * their claims can be read) with a placeholder that is never displayed, because every display
+ * goes through `scoreDisplay`, which shows "Insufficient record" for it.
+ */
+export function parseSubject(item: unknown): Subject | null {
+  let candidate = item;
+  if (
+    isPlainObject(item) &&
+    item.insufficient_record === true &&
+    (item.score === null || item.score === undefined)
+  ) {
+    candidate = { ...item, score: 0 };
+  }
+  return isValidSubject(candidate) ? candidate : null;
+}
+
+/**
+ * Merges the slim `/api/subjects` list with the bundled subjects. The API decides who is in the
+ * list (people it adds appear, people it drops disappear) and supplies scores, handles and
+ * `linkedin_slug` whenever it carries them. The bundled copy only fills in what the slim list
+ * leaves out: `linkedin_slug` on API versions that omit the field, and sample claims.
  */
 export function mergeSubjectsWithBundled(
   remote: Subject[],
@@ -289,6 +369,12 @@ export function mergeSubjectsWithBundled(
     return {
       ...fallback,
       ...item,
+      // What the record says about the score always comes from the API item, never from the
+      // bundled copy: a field the API leaves out is "not stated", not the bundled value.
+      confidence: item.confidence,
+      interval_80: item.interval_80,
+      sub_scores: item.sub_scores,
+      insufficient_record: item.insufficient_record,
       x_handle: item.x_handle !== undefined ? item.x_handle : fallback.x_handle,
       linkedin_slug:
         item.linkedin_slug !== undefined ? item.linkedin_slug : fallback.linkedin_slug,

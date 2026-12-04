@@ -1,0 +1,23 @@
+<!-- fixture {"url":"https://bsky.app/profile/random.bsky.social","expect":[]} -->
+<!--
+  False positive 1: the profile of an account that is not a subject, whose bio mentions a subject's
+  handle, once as plain text and once as a link. The URL names random.bsky.social, so the header
+  must not carry Gary Marcus's record, and nothing in the bio may either.
+-->
+<main>
+  <div id="F" data-testid="profileView">
+    <div>
+      <div>
+        <div dir="auto" data-testid="profileHeaderDisplayName">Random Person</div>
+      </div>
+      <div>
+        <div><div dir="auto">@random.bsky.social</div></div>
+      </div>
+    </div>
+    <div dir="auto" data-testid="profileHeaderDescription" data-word-wrap="1">
+      I argue with @garymarcus.bsky.social daily. See
+      <a href="/profile/garymarcus.bsky.social">@garymarcus.bsky.social</a> and
+      <a href="/profile/garymarcus.bsky.social">Gary Marcus</a>.
+    </div>
+  </div>
+</main>

@@ -1,0 +1,27 @@
+<!-- fixture {"url":"https://x.com/sama/with_replies","expect":["sam-altman","sam-altman"]} -->
+<!--
+  True positives, logged-in markup (a reconstruction; see logged-in-timeline.html): a subject's
+  profile, on its Replies tab. The header is marked because the URL names /sama and the header
+  displays the same handle; the post is marked by its author link.
+-->
+<main>
+  <div id="header" data-testid="UserName">
+    <div class="col">
+      <div class="row"><span>Sam Altman</span></div>
+      <div class="row"><span>@sama</span></div>
+    </div>
+  </div>
+  <div data-testid="UserDescription"><span>Works with </span><a href="/elonmusk">@elonmusk</a><span>? No.</span></div>
+
+  <article id="post" data-testid="tweet">
+    <div data-testid="User-Name">
+      <div class="row"><a href="/sama"><div dir="ltr"><span><span>Sam Altman</span></span></div></a></div>
+      <div class="row">
+        <a href="/sama" tabindex="-1"><div dir="ltr"><span>@sama</span></div></a>
+        <span>·</span>
+        <a href="/sama/status/2128248766792618217"><time datetime="2026-12-02T18:00:00.000Z">Dec 2</time></a>
+      </div>
+    </div>
+    <div data-testid="tweetText" lang="en"><span>A post.</span></div>
+  </article>
+</main>

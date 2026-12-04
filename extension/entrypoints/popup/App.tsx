@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { StageMark } from '../../src/components/StageMark';
-import { formatIntegerScore } from '../../src/lib/format';
-import { normalizeConfidence, type SurfaceTheme } from '../../src/lib/score';
+import { scoreDisplay, type SurfaceTheme } from '../../src/lib/score';
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -49,6 +48,20 @@ function matchRank(subject: Subject, rawQuery: string): number {
   if (slug.includes(handleQuery)) return 6;
   if (role.includes(q)) return 7;
   return 0;
+}
+
+/** A number only when the record supports one; otherwise the reason, in words. */
+function RowScore({ subject, surface }: { subject: Subject; surface: SurfaceTheme }) {
+  const display = scoreDisplay(subject);
+  if (display.kind !== 'score') {
+    return <span className="popup-row-low">{display.label}</span>;
+  }
+  return (
+    <>
+      <StageMark score={subject.score} size={14} surface={surface} confidence={display.confidence} />
+      <span className="popup-row-score">{display.text}</span>
+    </>
+  );
 }
 
 function platformLabel(platform: Platform): string {
@@ -193,7 +206,9 @@ export default function App() {
         ranked.push({ subject, rank });
       }
     }
-    ranked.sort((a, b) => a.rank - b.rank || b.subject.score - a.subject.score);
+    const shown = (subject: Subject): number =>
+      scoreDisplay(subject).kind === 'score' ? subject.score : -1;
+    ranked.sort((a, b) => a.rank - b.rank || shown(b.subject) - shown(a.subject));
     return ranked.slice(0, MAX_RESULTS).map((entry) => entry.subject);
   }, [subjects, trimmedQuery]);
 
@@ -345,7 +360,6 @@ export default function App() {
           {results.length > 0 ? (
             results.map((subject, index) => {
               const isActive = index === clampedActiveIndex;
-              const confidence = normalizeConfidence(subject.confidence);
               return (
                 <button
                   key={subject.slug}
@@ -363,14 +377,7 @@ export default function App() {
                     {subject.role ? <span className="popup-row-role">{subject.role}</span> : null}
                   </span>
                   <span className="popup-row-right">
-                    {confidence === 'low' ? (
-                      <span className="popup-row-low">Low confidence</span>
-                    ) : (
-                      <>
-                        <StageMark score={subject.score} size={14} surface={surface} confidence={confidence} />
-                        <span className="popup-row-score">{formatIntegerScore(subject.score)}</span>
-                      </>
-                    )}
+                    <RowScore subject={subject} surface={surface} />
                   </span>
                 </button>
               );
@@ -392,23 +399,19 @@ export default function App() {
       ) : onPageSubjects.length > 0 ? (
         <section className="popup-onpage" aria-label="On this page">
           <div className="popup-sec-label">On this page</div>
-          {onPageSubjects.map((subject) => {
-            const confidence = normalizeConfidence(subject.confidence);
-            return (
-              <button
-                key={subject.slug}
-                type="button"
-                className="popup-row popup-row--compact"
-                onClick={() => void openSubject(subject, true)}
-              >
-                <span className="popup-row-name">{subject.name}</span>
-                <span className="popup-row-right">
-                  <StageMark score={subject.score} size={14} surface={surface} confidence={confidence} />
-                  <span className="popup-row-score">{formatIntegerScore(subject.score)}</span>
-                </span>
-              </button>
-            );
-          })}
+          {onPageSubjects.map((subject) => (
+            <button
+              key={subject.slug}
+              type="button"
+              className="popup-row popup-row--compact"
+              onClick={() => void openSubject(subject, true)}
+            >
+              <span className="popup-row-name">{subject.name}</span>
+              <span className="popup-row-right">
+                <RowScore subject={subject} surface={surface} />
+              </span>
+            </button>
+          ))}
         </section>
       ) : null}
 

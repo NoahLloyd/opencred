@@ -1,0 +1,40 @@
+<!-- fixture {"url":"https://x.com/notsam123","expect":[]} -->
+<!--
+  False positive 2, logged-out markup: the profile of an account that is not a subject, whose
+  display name and bio mention a subject's handle. The URL names /notsam123, so nothing on this
+  page may carry Sam Altman's record: not the heading, not the bio, not the account's own posts.
+-->
+<main>
+  <div>
+    <div>
+      <a aria-label="Opens profile photo" href="/notsam123/photo"><div><img alt="@notsam123" /></div></a>
+    </div>
+    <div>
+      <span class="name-group"
+        ><h1 dir="auto"><span>Parody of @sama</span></h1
+        ><div class="badges"></div></span
+      >
+      <span><span dir="ltr">@notsam123</span></span>
+    </div>
+  </div>
+  <div dir="auto">
+    <span>Not </span><a href="/sama"><span dir="ltr">@sama</span></a><span>. Satire.</span>
+  </div>
+
+  <article>
+    <div>
+      <div>
+        <div><a href="/notsam123" aria-current="page"><div><img alt="@notsam123" /></div></a></div>
+        <div>
+          <span class="name-group"
+            ><a href="/notsam123" aria-current="page"><div dir="auto"><span>Parody of @sama</span></div></a
+            ><div class="badges"></div></span
+          >
+          <span><a href="/notsam123" aria-current="page"><span dir="ltr">@notsam123</span></a></span>
+        </div>
+      </div>
+      <span><a href="/notsam123/status/2120000000000000001">Nov 20</a></span>
+    </div>
+    <div dir="auto" lang="en"><span>What </span><a href="/sama">@sama</a><span> would say.</span></div>
+  </article>
+</main>

@@ -1,0 +1,119 @@
+<!-- fixture {"url":"https://bsky.app/profile/garymarcus.bsky.social","expect":["gary-marcus","gary-marcus","bill-gates","nate-silver"]} -->
+<!--
+  A subject's profile on bsky.app, reduced from the markup the live site served on 3 December 2026
+  (class and style attributes omitted; structure, data-testid values and link addresses as served).
+
+  Expected marks: the profile header (the URL names garymarcus.bsky.social), the post whose author
+  link pairs the name with the "@handle" link, the quoted post by Bill Gates, and the profile card
+  for Nate Silver.
+  Not marked: the "Reposted by Gary Marcus" line on someone else's post, the mention of a subject
+  inside post text, the lone "@handle" link, and the link in the navigation.
+-->
+<nav role="navigation">
+  <a href="/profile/garymarcus.bsky.social" aria-label="Profile"><div>Gary Marcus</div></a>
+</nav>
+<main>
+  <div data-testid="profileView">
+    <div class="header">
+      <div>
+        <div>
+          <div dir="auto" data-testid="profileHeaderDisplayName">Gary Marcus<div><button aria-label="View this user's verifications" type="button"><div><svg></svg></div></button></div></div>
+        </div>
+        <div>
+          <div><div dir="auto">@garymarcus.bsky.social</div></div>
+        </div>
+      </div>
+      <div dir="auto" data-testid="profileHeaderDescription" data-word-wrap="1">
+        AI and cognitive science. Often disagrees with
+        <a href="/profile/yann-lecun.bsky.social">@yann-lecun.bsky.social</a>.
+      </div>
+    </div>
+
+    <!-- True positive: a post by the subject. -->
+    <div data-list-row="">
+      <div role="link" data-testid="feedItem-by-garymarcus.bsky.social">
+        <div>
+          <a href="/profile/garymarcus.bsky.social" aria-label="Gary Marcus's avatar"><div data-testid="userAvatarImage"></div></a>
+          <div>
+            <div class="row">
+              <div>
+                <div class="row">
+                  <a href="/profile/garymarcus.bsky.social" dir="auto" aria-label="View profile">Gary Marcus</a
+                  ><div><svg></svg></div
+                  ><a href="/profile/garymarcus.bsky.social" dir="auto" aria-label="View profile">&nbsp;@garymarcus.bsky.social</a>
+                </div>
+              </div>
+              <a href="/profile/garymarcus.bsky.social/post/3lr75wjhqts23" dir="auto" aria-label="June 9, 2025 at 7:56 PM">1y</a>
+            </div>
+            <div dir="auto" data-testid="postText" data-word-wrap="1">
+              A post that mentions <a href="/profile/did:plc:ewvi7nxzyoun6zhxrhs64oiz">@billgates.bsky.social</a>
+              and links <a href="/profile/billgates.bsky.social">Bill Gates</a> by name.
+            </div>
+            <!-- A quoted post by another subject: its own author link, so its own mark. -->
+            <div role="link" data-testid="quote-by-billgates.bsky.social">
+              <div class="row">
+                <a href="/profile/billgates.bsky.social" dir="auto" aria-label="View profile">Bill Gates</a
+                ><a href="/profile/billgates.bsky.social" dir="auto" aria-label="View profile">&nbsp;@billgates.bsky.social</a>
+              </div>
+              <div dir="auto" data-testid="postText" data-word-wrap="1">A quoted post.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A post by someone else that the subject reposted. The repost line is not an author link. -->
+    <div data-list-row="">
+      <div role="link" data-testid="feedItem-by-pheras.bsky.social">
+        <div>
+          <div>
+            <a href="/profile/garymarcus.bsky.social" aria-label="Reposted by Gary Marcus"><svg></svg><div><div><div dir="auto">Reposted by Gary Marcus</div></div></div></a>
+          </div>
+          <div>
+            <a href="/profile/pheras.bsky.social" aria-label="Pedro's avatar"><div data-testid="userAvatarImage"></div></a>
+            <div class="row">
+              <div>
+                <div class="row">
+                  <a href="/profile/pheras.bsky.social" dir="auto" aria-label="View profile">Pedro</a
+                  ><a href="/profile/pheras.bsky.social" dir="auto" aria-label="View profile">&nbsp;@pheras.bsky.social</a>
+                </div>
+              </div>
+              <a href="/profile/pheras.bsky.social/post/3lr75wjhqts24" dir="auto">2d</a>
+            </div>
+            <div dir="auto" data-testid="postText" data-word-wrap="1">Someone else's post.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A lone "@handle" link outside any post text (for example "Replying to"). Never an author link. -->
+    <div>
+      Replying to <a href="/profile/natesilver.bsky.social">@natesilver.bsky.social</a>
+    </div>
+
+    <!-- True positive: a suggested-follow card for another subject. The card is one link. -->
+    <div>
+      <a href="/profile/natesilver.bsky.social" aria-label="View Nate Silver's profile" data-testid="profileCard-natesilver.bsky.social-link">
+        <div data-testid="CardOuter">
+          <div><div data-testid="userAvatarImage"></div></div>
+          <div>
+            <div dir="auto">Nate Silver</div>
+            <div dir="auto">@natesilver.bsky.social</div>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <!-- A card for someone else. -->
+    <div>
+      <a href="/profile/philipcball.bsky.social" aria-label="View Philip Ball's profile" data-testid="profileCard-philipcball.bsky.social-link">
+        <div data-testid="CardOuter">
+          <div>
+            <div dir="auto">Philip Ball</div>
+            <div dir="auto">@philipcball.bsky.social</div>
+          </div>
+        </div>
+      </a>
+    </div>
+  </div>
+</main>

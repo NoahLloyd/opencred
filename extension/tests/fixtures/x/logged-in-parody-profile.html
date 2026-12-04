@@ -1,0 +1,15 @@
+<!-- fixture {"url":"https://x.com/notsam123","expect":[]} -->
+<!--
+  False positive 2, logged-in markup (a reconstruction; see logged-in-timeline.html): the profile
+  header of an account that is not a subject, whose display name contains a subject's handle. The
+  URL names /notsam123, so the header must not carry Sam Altman's record.
+-->
+<main>
+  <div id="header" data-testid="UserName">
+    <div class="col">
+      <div class="row"><span>Parody of @sama</span></div>
+      <div class="row"><span>@notsam123</span></div>
+    </div>
+  </div>
+  <div data-testid="UserDescription"><span>Not </span><a href="/sama">@sama</a><span>. Satire.</span></div>
+</main>
