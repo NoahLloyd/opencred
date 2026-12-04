@@ -49,23 +49,39 @@ export interface Account {
   key_issued_at: string;
 }
 
-/** Names that stand for opencred itself or an import source, which no account may contribute as. */
-export const RESERVED_HANDLES: readonly string[] = ["opencred", "etak", "known-outcome-set", "admin", "system"];
+/**
+ * Names that stand for opencred itself or an import source, which no account may contribute as.
+ * "etak-labs" is the name the imported records count under (IMPORTED_CONTRIBUTOR), so it stays
+ * reserved even when no auditor key is configured for it.
+ */
+export const RESERVED_HANDLES: readonly string[] = ["opencred", "etak", "etak-labs", "known-outcome-set", "admin", "system"];
 
 export const SIGN_IN_PATH = "/api/auth/github";
 const AGENT_KEY_PATTERN = /^oc_[0-9a-f]{48}$/;
+
+/**
+ * Parses comma-separated "name=key" pairs. Each pair is split at its first "=" only, so a key may
+ * itself contain "=" (base64 padding, for example). Names are lower-cased; a pair without a name or
+ * a key is skipped.
+ */
+export function parseNamedKeys(value: string | undefined): Map<string, string> {
+  const keys = new Map<string, string>();
+  for (const pair of (value ?? "").split(",")) {
+    const separator = pair.indexOf("=");
+    if (separator === -1) continue;
+    const name = pair.slice(0, separator).trim();
+    const key = pair.slice(separator + 1).trim();
+    if (name && key) keys.set(name.toLowerCase(), key);
+  }
+  return keys;
+}
 
 /**
  * Auditor accounts from OPENCRED_AUDITOR_KEYS: comma-separated "handle=key" pairs, such as
  * "etak-labs=<long random key>". Handles are compared case-insensitively.
  */
 export function auditorKeysFromEnvironment(env: Record<string, string | undefined> = process.env): ReadonlyMap<string, string> {
-  const keys = new Map<string, string>();
-  for (const pair of (env.OPENCRED_AUDITOR_KEYS ?? "").split(",")) {
-    const [handle, key] = pair.split("=").map((part) => part.trim());
-    if (handle && key) keys.set(handle.toLowerCase(), key);
-  }
-  return keys;
+  return parseNamedKeys(env.OPENCRED_AUDITOR_KEYS);
 }
 
 export function bearerToken(request: Request): string | null {
