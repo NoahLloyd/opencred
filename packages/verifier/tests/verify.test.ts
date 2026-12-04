@@ -372,6 +372,35 @@ describe("ContributionVerifier: fan-out and cost", () => {
     expect(stats.peak).toBe(2);
   });
 
+  it("shows how the text reads when a quote's words are there but run into a footnote number", async () => {
+    const clock = new FakeClock(NOW);
+    const body = "Background. Here we present analyses of the complete genome of the 1918 influenza virus4,5,6. The results follow.";
+    const fetcher = new PageFetcher({
+      transport: async () => ({ status: 200, headers: { "content-type": "text/plain" }, body: new TextEncoder().encode(body) }),
+      resolveHost: async () => ["93.184.216.34"],
+      rateLimiter: new HostRateLimiter({ intervalMs: 0, clock }),
+    });
+    const store = new InMemoryArchiveStore();
+    const verifier = new ContributionVerifier({
+      archiver: new PageArchiver({ fetcher, store, snapshots: null, clock }),
+      store,
+      records: new InMemoryVerifierRecords({ claims: [claim], criteria: [criteria] }),
+      clock,
+    });
+    const result = await verifier.verify(
+      research([
+        evidence("https://journal.example.com/a.txt", "the complete genome of the 1918 influenza virus", "Runs into a footnote number."),
+        evidence("https://journal.example.com/a.txt", "the complete genome of the 1918 influenza", "Ends at a whole word."),
+        evidence("https://journal.example.com/a.txt", "the complete genome of the 1957 influenza", "Not there."),
+      ]),
+    );
+    expect(result.check_results.quote_checks!.map((q) => q.verified)).toEqual([false, true, false]);
+    const [footnote, absent] = result.check_results.errors!;
+    expect(footnote).toContain("do not start and end at whole words or numbers there");
+    expect(footnote).toContain('1918 influenza virus4,5,6. The results follow');
+    expect(absent).not.toContain("whole words or numbers there");
+  });
+
   it("stops computing the closest match once the contribution's allowance is used up", async () => {
     const clock = new FakeClock(NOW);
     const sentence = "The quick brown fox jumps over the lazy dog near the river bank today. ";

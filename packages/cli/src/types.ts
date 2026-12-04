@@ -239,7 +239,7 @@ export interface StoredContribution {
     payload: Record<string, unknown>;
   };
   identity?: { verified: boolean; method: string };
-  records?: { persons?: string[]; documents?: string[]; claims?: string[]; evidence?: string[] };
+  records?: { persons?: string[]; documents?: string[]; claims?: string[]; criteria?: string[]; evidence?: string[] };
   hidden?: string;
 }
 

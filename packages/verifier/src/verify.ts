@@ -4,6 +4,7 @@ import {
   checkJudgeIndependence,
   modelFamilyOf,
   checkQuote,
+  normalizeCandidateQuote,
   CRITERIA_REVIEWER_SLOTS,
   prepareQuoteCheckPage,
   QUOTE_CHECKER_VERSION,
@@ -265,7 +266,7 @@ export class ContributionVerifier {
       quoteChecks.push(result);
       quoteTargets.push({ path: item.path, url: page.url, archive_record_id: page.archiveRecordId, text_sha256: page.sha256 });
       if (result.verified) verified++;
-      else errors.push(`${item.path}: not found word for word in opencred's archived text of ${page.url} (closest match ${result.fuzzy_similarity ?? "not computed"})`);
+      else errors.push(`${item.path}: not found word for word in opencred's archived text of ${page.url} (closest match ${result.fuzzy_similarity ?? "not computed"})${nearMissNote(item.quote, page.text)}`);
     }
     if (items.length > 0 && verified === 0) errors.push("no quote in the contribution verified");
 
@@ -355,4 +356,18 @@ export class ContributionVerifier {
         return [];
     }
   }
+}
+
+/**
+ * For a quote that did not verify although its words are in the text: how the text reads there. The
+ * usual cause is a mark the page runs into a word, such as a footnote number ("virus4,5"), so the
+ * quote does not end at a whole word. Thirty characters either side are shown, no more.
+ */
+function nearMissNote(quote: string, page: string | QuoteCheckPage): string {
+  const text = typeof page === "string" ? prepareQuoteCheckPage(page).text : page.text;
+  const candidate = normalizeCandidateQuote(quote);
+  const at = candidate.length > 0 ? text.indexOf(candidate) : -1;
+  if (at < 0) return "";
+  const passage = text.slice(Math.max(0, at - 30), at + candidate.length + 30);
+  return `; the words are in the text but do not start and end at whole words or numbers there (it reads "${passage}"), so quote a span that does`;
 }
