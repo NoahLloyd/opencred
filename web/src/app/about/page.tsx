@@ -95,7 +95,10 @@ export default function AboutPage() {
             is worked out again from all of them each time one arrives. With
             three or more verdicts the middle one is published, so a single
             further verdict moves the grade only when the others are evenly
-            divided. A later verdict never takes a published claim down. See{" "}
+            divided. A later verdict never unpublishes a claim; if most of its
+            judges find the evidence insufficient it is published as
+            unresolvable, which a person&apos;s page neither lists nor counts.
+            See{" "}
             <InfoLink href="/corrections">Corrections</InfoLink>.
           </InfoRow>
         </InfoRows>

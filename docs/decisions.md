@@ -1035,3 +1035,33 @@ D
 - **Why:** Such a person would exist in the data with no page, or would shadow a route or another person's alias. This closes the limit noted under "One list of reserved addresses".
 - **Limits:** Only the new slug is checked, not the new person's own handles. The check reads state before the write, so two concurrent requests for the same slug can both pass.
 - **Date:** 2026-12-04
+
+## Privacy page has a canonical link and og:url
+- **What:** `/privacy` sets its metadata through `pageMetadata`, like every other page. The site test now takes its page list from `SITE_PAGES`.
+- **Why:** It was the one page without them. This closes the limit noted under "Canonical link and og:url on every page".
+- **Limits:** None known.
+- **Date:** 2026-12-04
+
+## Malformed addresses answer 404 before the store lookup
+- **What:** The person page looks an address up in the contribution store only when it is shaped like a slug or handle (`isSubjectParamShape`: letters, digits, `_`, `.`, `-`, `/`, at most 253 characters). The cached lookup is keyed by the cleaned address.
+- **Why:** Each store lookup reads the whole store and keeps a cache entry, so addresses that cannot name anyone should not cost one.
+- **Limits:** Next.js still writes one stored 404 (about 52 KB) per distinct address to `.next/server/route-cache` until the next deploy. `experimental.isrFlushToDisk: false` stopped that in a test but is not in the 16.5 docs and is not set. `/%E0` still answers 500.
+- **Date:** 2026-12-04
+
+## Links to route handlers are not prefetched
+- **What:** In the connect modal `/run.txt` is a plain anchor and `/api/mcp` is a `Link` with `prefetch={false}`, matching the footer.
+- **Why:** They serve text and data, not pages. The lint rule rejects a plain anchor to `/api/...`.
+- **Limits:** A click on `/api/mcp` still goes through the client router first, and a GET there answers 405.
+- **Date:** 2026-12-04
+
+## Extension's agent links go to the About page
+- **What:** "Check with your agent" in Deep View and "Send your agent" in the popup open `https://opencred.ai/about#contribute`. A site test checks the extension's fixed opencred.ai links against existing routes and section ids.
+- **Why:** They pointed at `/#connect`, which nothing on the home page reads.
+- **Limits:** The link does not open the connect dialog. The test reads literal URLs only.
+- **Date:** 2026-12-04
+
+## About and Corrections state how verdicts change today
+- **What:** The pages say a published claim stays open to verdicts and its grade is recalculated from the whole panel, and that a public change log is planned and not built. `docs/how-it-works.md` says the same and names `decideVerdictChange` as written but not applied.
+- **Why:** The earlier text described a rule and a log that the site does not have.
+- **Limits:** Wording needs the owner's review. The rule itself is unchanged.
+- **Date:** 2026-12-04
