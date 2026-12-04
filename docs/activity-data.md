@@ -68,7 +68,7 @@ The totals have no element yet; they are there for a headline figure if one is w
 
 The home page is prerendered, so it cannot read the store when it is built. Follow what `LiveHomeShell` already does for the directory: render first, then fetch in the browser.
 
-- Fetch `/api/activity?limit=12` in `web/src/components/live-home-shell.tsx` and repeat it with `startVisiblePoll` from `web/src/components/visible-poll.ts`, as `web/src/components/subject-view.tsx` does every 60 seconds (`REFRESH_MS`). The poll stops while the tab is hidden.
+- Fetch `/api/activity?limit=12` in `web/src/components/live-home-shell.tsx` and repeat it with `startVisiblePoll` from `web/src/components/visible-poll.ts`, as `web/src/components/person/person-page.tsx` does every 60 seconds (`REFRESH_MS`). The poll stops while the tab is hidden.
 - The route allows caches to hold a response for 30 seconds, so a 60-second poll is at most 90 seconds behind. Fetch without `cache: "no-store"` to let the browser and any proxy use that.
 - Compute row ages ("14s", "2m") in the browser from each event's `at`, and refresh them on a timer so they do not go stale between polls.
 

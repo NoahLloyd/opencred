@@ -12,8 +12,8 @@ import {
   resolveSubjectParam,
   type Subject,
 } from "@/lib/subjects";
-import { LegacyDarkShell } from "@/components/legacy-dark-shell";
-import { SubjectView } from "@/components/subject-view";
+import { sortDirectory, toDirectorySubject } from "@/lib/directory";
+import { PersonPage } from "@/components/person/person-page";
 import { pageMetadata } from "../page-metadata";
 
 /**
@@ -120,11 +120,8 @@ export default async function SubjectPage({
   if (!resolved) notFound();
   if (resolved.isAlias) redirect(`/${resolved.subject.slug}`);
 
-  // The record renders with the page; SubjectView then keeps it current from the subjects API, which
+  // The record renders with the page; PersonPage then keeps it current from the subjects API, which
   // merges in claims published through the contribution API and recomputes the scores.
-  return (
-    <LegacyDarkShell>
-      <SubjectView slug={resolved.subject.slug} initial={resolved.subject} />
-    </LegacyDarkShell>
-  );
+  const searchable = sortDirectory(getAllSubjects().map(toDirectorySubject));
+  return <PersonPage slug={resolved.subject.slug} initial={resolved.subject} searchable={searchable} />;
 }
