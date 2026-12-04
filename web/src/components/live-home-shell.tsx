@@ -60,6 +60,7 @@ export function LiveHomeShell(props: ComponentProps<typeof HomeShell>) {
   const rows = activity
     ? activity.rows.map((row) => ({
         id: row.id,
+        contributor: row.contributor,
         handle: row.handle,
         agentLabel: row.agentLabel,
         brand: row.brand,

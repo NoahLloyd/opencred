@@ -33,7 +33,7 @@ export interface HomeActivityRow {
   id: string;
   /** Contributor handle without @, for profile links and GitHub avatars. */
   contributor: string;
-  /** "@login's", as the row reads "@login's Claude Code". */
+  /** "@login", as shown in "Recent agent checks". */
   handle: string;
   agentLabel: string;
   brand: HomeAgentBrand;
@@ -129,7 +129,7 @@ export function homeActivityFrom(summary: ActivitySummary): HomeActivity {
     rows.push({
       id: event.id,
       contributor: event.contributor,
-      handle: "@" + event.contributor + "’s",
+      handle: "@" + event.contributor,
       agentLabel: HARNESS_LABELS[event.harness.toLowerCase()] ?? "agent",
       brand: brandOfFamily(event.model_family),
       subjectSlug: event.person.slug,
