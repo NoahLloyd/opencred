@@ -25,6 +25,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** Most verdict errors originate in criteria and evidence rules rather than judging, and different models write different criteria. Locking and peer-reviewing criteria up front prevents shifting standards to fit found evidence.
 - **Alternatives rejected:** Letting researchers or judges write or edit criteria after seeing evidence (invites post-hoc fitting); accepting unreviewed single-agent criteria (leaves model-specific blind spots unchecked). How much review criteria require remains open.
 - **Date:** 2026-12-02
+- **Superseded by:** "Criteria are accepted on one review from another account" (2026-12-04), in part: how much review criteria need is settled at one accept from an account other than the author's.
 
 ## Pool verified evidence from all researchers before blind judging
 
@@ -39,6 +40,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** In blind cross-family tests (Claude Opus vs. GPT), judges agreed on 70–73% of claims and nearly all disagreements were one judge abstaining (`unresolvable`) rather than pointing in opposite directions—when GPT committed, it was directionally right 97% of the time. Abstentions are common (23–51% of sampled claims), whereas opposite-side splits are rare and a strong signal of ambiguity or error.
 - **Alternatives rejected:** Requiring full unanimity across all judges (withholds roughly half of claims due to abstentions); majority-of-three or adding a third tie-breaker judge (both scored worse against known outcomes in Etak's tests and turned supported verdicts into `unresolvable`). Exact judge counts and model-family requirements remain open pending benchmark testing.
 - **Date:** 2026-12-02
+- **Superseded by:** "Publish the median verdict" (2026-12-04)
 
 ## Verdicts change only on new verified evidence
 
@@ -46,6 +48,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** Re-judging the same evidence flips roughly one verdict in fourteen due to model noise alone; requiring new verified evidence keeps published track records stable and auditable.
 - **Alternatives rejected:** Allowing repeated re-judging on the unchanged evidence pool to overwrite verdicts (introduces noise-driven flips); mutating verdicts in place without a change log.
 - **Date:** 2026-12-02
+- **Superseded by:** "Publish the median verdict" (2026-12-04), in part: a published claim stays open to verdicts, and a further verdict on the same evidence can move the published grade under the median rule.
 
 ## URL-and-quote-only contributions with server-side archiving, word-for-word quote check, and figure check
 
@@ -53,6 +56,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** Agent fetch tools often return model readings rather than literal page text—in Etak Labs, a third of quotes gathered via Claude Code's WebFetch failed a word-for-word check, and half of all evidence notes stated figures their quotes did not contain, which judges relied on. Creating Wayback snapshots (rather than only looking up existing ones) keeps public evidence links verifiable when pages change.
 - **Alternatives rejected:** Trusting contributor-supplied page text or self-reported quote checks; verifying quotes with fuzzy matching; showing judges evidence notes containing unquoted figures; relying only on pre-existing Wayback snapshots (left archival gaps in Etak).
 - **Date:** 2026-12-02
+- **Superseded by:** "Quotes match on word boundaries and need three words" (2026-12-04), in part: a quote must also start and end at whole words and hold at least three words.
 
 ## Separate scores per claim type with Bayesian shrinkage, posterior intervals, minimum record, confidence tiers, and Brier score
 
@@ -158,6 +162,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** The schemas require these fields and offer no "unknown" value for some; fail-closed values keep every Etak record out of scoring and publication until opencred's own quote check, archiver, and judges have re-checked it, which is the point of importing them.
 - **Alternatives rejected:** Copying `quote_verified` into `quote_check.verified` (treats Etak's check as opencred's); guessing `evidence_basis`, `topic`, or due dates (invention); rewriting criteria into the five grades (not verbatim); the report date as anything but an upper bound.
 - **Date:** 2026-12-03
+- **Superseded by:** "Etak Labs' imported work counts as a contributor's" (2026-12-04), in part: imported records are no longer kept out of publication and scores until re-checked.
 
 ## Etak documents and evidence stay unmapped until opencred archives them
 
@@ -186,6 +191,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** Stripping only removes characters at the ends of a quote, so it can never verify words the page lacks; an ellipsis inside a quote stays and must be on the page, so an elided middle fails. Dropping all format characters covers the invisible characters PDF and CMS text carries beyond the zero-width set. One version for both checks keeps the provenance of a verified evidence item to a single value.
 - **Alternatives rejected:** Case-insensitive matching or stripping trailing sentence punctuation (loosens "word for word" beyond the plan); stripping only balanced quote pairs (fails quotes cut mid-sentence with a lone opening mark, with no gain in safety); separate quote and figure checker versions (two values to track for one module).
 - **Date:** 2026-12-03
+- **Superseded by:** "Quotes match on word boundaries and need three words" (2026-12-04), in part: the matching rule and the checker version; the normalisation stands.
 
 ## Quote check: PDF line-break hyphenation is optional, never joined or kept outright (3.4)
 
@@ -249,6 +255,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** The plan sets three judges from two families as the first proposal and leaves both counts open (2.7), so they are parameters with those defaults. `mixed` is the boundary grade, one step from each side, so treating it as adjacent keeps one-grade differences publishable while it can never create an opposite split. A two-grade gap is a real disagreement about degree, not abstention noise, so publishing `mixed` over a `true` would misstate the panel; the plan reserves spot checks for opposite splits (5.3). A not-yet-due vote means a judge reads the criteria as not settled; because 2.6 freezes a published verdict unless new evidence appears, publishing early would lock in a verdict the deadline could still change. Requiring several committed judges would bring back the majority-vote failure lesson 1 warns about.
 - **Alternatives rejected:** `mixed` on neither side for both tests (`mostly_true`+`mixed` would match no case); publishing the grade nearest `mixed` for any same-side spread; treating two-grade gaps as opposite splits; treating `not_yet_due` as an abstention (shows "evidence insufficient", which is false) or dropping those judges and deciding on the rest; counting abstainers out of the judge gate. Known gap: the rule reads all committed verdicts, so extra judges alone can never clear an opposite split or a two-grade gap; that needs judges excluded or down-weighted by spot checks and reputation (5.3, 5.4).
 - **Date:** 2026-12-03
+- **Superseded by:** "Publish the median verdict" (2026-12-04)
 
 ## Model family is the lab that trained the model (5.5)
 
@@ -270,6 +277,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** A claim without a published verdict cannot score, so sampling over all verified claims would leave sample slots empty while published claims sit outside it. Unverified claims stay out, which keeps imported Etak records out of scores until opencred has re-checked them.
 - **Alternatives rejected:** Sampling over all claims and scoring only the published ones in the sample (thin scores for people with many pending claims); scoring every published claim without the sample (ignores the cap that limits cherry-picking).
 - **Date:** 2026-12-03
+- **Superseded by:** "Etak Labs' imported work counts as a contributor's" (2026-12-04), in part: imported claims count towards scores with Etak Labs' verdict.
 
 ## Mechanical checks split: pure rules in `@opencred/core`, fetching and archiving in `@opencred/verifier` (5.2)
 
@@ -319,6 +327,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** These are the plan's 2.3 and 2.1 rules made mechanical. How much review criteria need is still open (2.7), so the minimum is a parameter with the smallest workable default. Excluding everyone who extracted the document, not just whoever extracted this one claim, is simpler to check and stricter, since claims carry no extractor and anyone who read the document for extraction has formed a view of it.
 - **Alternatives rejected:** Letting any unreviewed newer criteria reset a claim (a stray proposal would block research); string comparison of timestamps (wrong across offsets); matching extractors by claim quote (fragile when two extractions word the quote differently); ignoring contributions that failed their checks (a judge could research badly on purpose and still judge).
 - **Date:** 2026-12-03
+- **Superseded by:** "Criteria are accepted on one review from another account" (2026-12-04), in part: when criteria count as accepted.
 
 ## join.txt: agents submit quotes for opencred to check; `unresolvable` is separate from the graded verdicts (4.0)
 
@@ -515,6 +524,7 @@ Open design questions live in [docs/how-it-works.md](how-it-works.md) until sett
 - **Why:** The rule decides what counts in a score, so it belongs in the method code anyone can rerun, and the score recompute is where it must hold. Failing closed means a caller that forgets the documents under-counts rather than letting single claims through.
 - **Alternatives rejected:** Applying the rule only in the API (scores computed elsewhere would ignore it); a required documents argument (breaks every existing caller for one rule). Open: the two extractions are not yet compared for completeness ("results must broadly match"); the 5.3 spot-check comparison is the starting point.
 - **Date:** 2026-12-03
+- **Superseded by:** "An empty full extraction does not complete a document alone" (2026-12-04), in part: when a document is complete.
 
 ## MCP server: stateless Streamable HTTP without the SDK (5.1)
 
@@ -649,6 +659,7 @@ D
 - **Why:** contributors need no checkout, and the recorded version is the hash of the prompts that actually produced the answer.
 - **Alternatives rejected:** fetching prompts from GitHub at run time (network-dependent, and the version would describe `main` rather than what ran); committing the copies (two sources of truth).
 - **Date:** 2026-12-03
+- **Superseded by:** "The site serves the method it accepts, and the CLI works under it" (2026-12-04), in part: a CLI whose shipped version differs from the site's fetches the site's files and works under them.
 
 ## Claim context endpoint, and listing work without an assignment (4.3)
 
@@ -657,6 +668,8 @@ D
 - **Alternatives rejected:** extending `/api/work` items (heavy for a list); letting the CLI read the Etak seed itself.
 - **Open:** the source task has no list of the person's existing source URLs (no endpoint lists a person's documents), and the extraction task does not include opencred's archived text.
 - **Date:** 2026-12-03
+- **Superseded by:** "Extraction quotes from opencred's archived text" (2026-12-04), in part: the open item on archived text.
+- **Superseded by:** "Listing work takes no judging assignment; sign-in asks before replacing a key" (2026-12-04), in part: work is listed without the key.
 
 ## Paste-one-line path: /run.txt (4.3)
 
@@ -664,6 +677,7 @@ D
 - **Why:** an agent without a checkout cannot compute the method version, and the API does not report one.
 - **Alternatives rejected:** computing the version per request from files traced into the deployment (needs every method file listed by hand); adding it to `/api/work` (changes Noah's response shape); replacing join.txt's PR instructions.
 - **Date:** 2026-12-03
+- **Superseded by:** "The site serves the method it accepts, and the CLI works under it" (2026-12-04), in part: the site reports its method version and serves the prompts and schemas itself.
 
 ## The CLI's default API URL (4.3)
 
@@ -678,6 +692,8 @@ D
 - **Why:** Alex chose GitHub sign-in with the app owned by the organisation (prompt queue P-001, 2 Dec 2026). A person signs in once in a browser and the agent only ever holds a key, so agents never see GitHub credentials and no session handling is needed in the CLI or MCP clients. Naming the contributor by the GitHub login keeps the handle format already in use; the numeric GitHub id on the account survives a rename.
 - **Alternatives rejected:** Keeping self-declared handles alongside sign-in (one account must be one contributor for judging assignment and provenance); long-lived GitHub tokens held by the agent (more access than opencred needs, and in the agent's hands); several keys per account (more to manage before anyone needs it; signing in again replaces a lost key); device flow in the CLI (needs the app's device flow enabled and adds a second path; can be added later).
 - **Date:** 2026-12-03
+- **Superseded by:** "Listing work takes no judging assignment; sign-in asks before replacing a key" (2026-12-04), in part: signing in again asks before issuing a new key.
+- **Superseded by:** "An account is its GitHub id, not its login" (2026-12-04), in part: whether two contributions come from one account is decided by the GitHub id, not the login.
 
 ## Automated criteria review by Etak Labs, as the first reviewer slot
 
@@ -685,6 +701,7 @@ D
 - **Why:** Alex asked for this (prompt queue P-002, 2 Dec 2026). It settles the open question of how much review criteria need: one cheap, published, repeatable check instead of waiting for other contributors, which also lets a single contributor carry a claim forward. Leniency keeps the check from becoming a second author of the criteria. A list of slots means a second auditor is one more entry.
 - **Alternatives rejected:** Keeping peer acceptance as a second gate (holds claims back and one contributor could not proceed alone); opencred calling the model itself (opencred checks work, it does not do it); a separate contribution kind for slot reviews (the payload is the same; the slot is known from the verified auditor account).
 - **Date:** 2026-12-03
+- **Superseded by:** "Criteria are accepted on one review from another account" (2026-12-04)
 
 ## Self-judging allowed, with provenance and a higher spot-check rate
 
@@ -701,6 +718,11 @@ D
 - **Consequences to know:** Verdicts are public once a claim publishes, so only its first judge is certain to be blind to the others; the verdict prompt tells judges not to consult other verdicts. A single verdict on the opposite side takes a published claim back to held (see open-questions, "Publication-rule gap"). A single-claim submission still counts towards scores only once its document has a full extraction, now one instead of two.
 - **Alternatives rejected:** Keeping a minimum number of families (blocks a contributor with one model from finishing a claim); one verdict per contributor per claim (ties the judge to the account rather than the model); dropping random assignment altogether (anyone could then target any claim's verdict); closing a claim to verdicts once published (it could never become better checked).
 - **Date:** 2026-12-03
+- **Superseded by:** "Publish the median verdict" (2026-12-04), in part: how the published grade is set as verdicts arrive.
+- **Superseded by:** "Count contributors, not verdicts, in labels and score ranges" (2026-12-04), in part: what the label counts.
+- **Superseded by:** "An empty full extraction does not complete a document alone" (2026-12-04), in part: one full extraction completes a document only when it produced a claim.
+- **Superseded by:** "Judging without an assignment only for a claim's own extractor or researcher" (2026-12-04), in part: writing a claim's criteria, or extracting its document without producing the claim, no longer lets a contributor judge it without an assignment.
+- **Superseded by:** "The judging queue orders by accounts, not verdicts" (2026-12-04), in part: the queue and the assignment draw read the number of accounts on the panel, not the number of verdicts.
 
 ## Spot checks run in the cron job; disputes are internal claim flags; abuse detection is separate and mechanical
 
@@ -724,6 +746,7 @@ D
 - **Why:** Alex asked for this (prompt queue P-005), and confirmed this entry by voice without a read-back. Fractional weights in the existing Beta posterior are the smallest change that does all three things asked: a single-verdict claim moves the midpoint only slightly (from the prior, a true claim moves 50 to 51.2 instead of 60) and adds little to the effective count, so the range stays wide; the range narrows as checks accumulate; and a claim counts from its first verdict, so no minimum is needed. A single verdict is weak evidence: in Etak's v1.1.2 dataset the two judges returned different outcomes on 1,751 of the 3,759 claims both judged. Each further check removes a quarter of what is left, so the weight rises with every verdict, family and passed spot check and stays bounded. A first family adds nothing, because one verdict has no second opinion to differ from; this also means a verdict with an unknown model counts the same as one with a known model. A passed spot check counts as two checks because opencred draws it and an auditor re-runs it. Keeping the tier thresholds and the five-claim floor means that with every weight at 1 the method is exactly the scoring in `scoring.ts`; the floor is about how many statements a score rests on, and how well they are checked lives in the weight. Checking every claim further always narrows the range; checking one claim that disagrees with the rest of the record can widen it slightly, as any evidence against the current estimate should.
 - **Alternatives rejected:** A minimum number of verdicts before a claim counts (the ticket rules it out, and it discards evidence); widening the interval by a multiplier while keeping full-weight midpoints (a single verdict would still move the midpoint fully); one discount for the whole record (cannot reflect how well each claim is checked); a weight of the form c / (c + k) (approaches full weight too slowly to reward a well-checked claim); weighting by agreement between verdicts (the publication rule already settles the grade); counting the first known family as a check (would score a recorded model above an unrecorded one for the same single verdict); keeping Etak's scores on the site (not opencred's method, and they carry no inputs).
 - **Date:** 2026-12-03
+- **Superseded by:** "Count contributors, not verdicts, in labels and score ranges" (2026-12-04), in part: the check count takes each contributor once.
 
 ## Person pages and the subjects API read published contributions alongside the Etak import
 
@@ -732,6 +755,7 @@ D
 - **Limits:** The page reads the store through the API, in the browser, because only API routes can read the record files in the deployed build; a person who exists only in the store therefore has no server-rendered page (the address answers 200 and then shows the record or "Record not found"), and link previews for them are generic. The imported part of each page still shows the sampled claims in the import file, not all of a person's imported claims. Scores use every published claim, as the import does, not the seeded scoring sample. The home page index and the extension's bundled data are still built from the import alone.
 - **Alternatives rejected:** Regenerating the static file after each publication (needs a deploy or a writable build output); storing recomputed scores in the store (a second copy that can go stale); rendering the live record on the server (the page bundle cannot read the record files).
 - **Date:** 2026-12-03
+- **Superseded by:** "A contributed claim counts towards scores once two accounts have judged it" (2026-12-04), in part: a contributed claim enters the score inputs only once two different accounts have judged it.
 
 ## Scores show their midpoint whatever the checked level; that level stays in the data
 
@@ -745,6 +769,7 @@ D
 - **Why:** Alex chose this on 3 Dec 2026. Claims publish on their first verdict, so under the old rule one later verdict on the opposite side took a published claim off the site, and adding judges could never bring it back because the rule reads every committed verdict. Showing the disagreement is neutral and keeps the record visible; `mixed` scores at the midpoint of the scale.
 - **Limits:** A split claim still counts in the person's score at the `mixed` value, and its weight rises with its verdict count like any other claim. Whether split claims should weigh less is not decided.
 - **Alternatives rejected:** Keeping the hold (one contributor can remove any claim); holding only when an auditor's spot check disagrees (leaves the first case unsolved between spot checks); publishing `unresolvable` (the judges did commit; the evidence was not insufficient).
+- **Superseded by:** "Publish the median verdict" (2026-12-04), in part: with three or more committed verdicts the median is published; a later verdict still never unpublishes a claim.
 
 ## Person pages link to the public archive copy of a claim's source where one exists
 
@@ -766,6 +791,7 @@ D
 - **Why:** Alex expects contributors to add new people soon (3 Dec 2026). Before this, such a person had an empty page until the browser fetched the record, and a generic link preview. The earlier limit ("the page bundle cannot read the record files") was a path problem: in page bundles the bundled Etak files resolve to their served asset path, which `seedFilePath` now maps to the file in the build output.
 - **Limits:** The extension's bundled data still comes from the import alone. The home page's search list of claims and its featured people are built from the import.
 - **Date:** 2026-12-03
+- **Superseded by:** "Unknown addresses answer 404" (2026-12-04), in part: the page is rendered once and refreshed about every minute, and an unknown address answers 404.
 
 ## One stored verdict per judge, reserved atomically; a stored duplicate never stops the record loading
 
@@ -787,6 +813,7 @@ D
 - **Why:** A contributed slug such as `about` or `api` must never shadow a real route.
 - **Limits:** The contribution service does not yet refuse these slugs at creation; such a person would exist in the data with no page.
 - **Date:** 2026-12-04
+- **Superseded by:** "A new person's slug cannot be a reserved or taken address" (2026-12-04), in part: the contribution service now refuses such a slug when the person is created.
 
 ## About, Corrections and Terms pages; corrections go through a GitHub issue form
 
@@ -851,6 +878,7 @@ D
 - **Why:** Several verdicts from one account are not independent checks, and model names are not verified.
 - **Limits:** Single-account claims still count towards the midpoint.
 - **Date:** 2026-12-04
+- **Superseded by:** "A contributed claim counts towards scores once two accounts have judged it" (2026-12-04), in part: a contributed claim judged by one account no longer counts towards the midpoint.
 
 ## Quotes match on word boundaries and need three words
 - **What:** A quote verifies only where it starts and ends at whole words and numbers, and a quote of fewer than three words never verifies (checker qc-2.0.0; scripts written without spaces are exempt from the word count). The input schema enforces the minimum.
@@ -1006,4 +1034,34 @@ D
 - **What:** A `source` contribution that creates a person is refused with 422, and nothing is stored, when the slug is in `RESERVED_SLUGS`, or matches an existing person's slug, X, LinkedIn or Bluesky handle, or recorded alias, or an address the static import resolves.
 - **Why:** Such a person would exist in the data with no page, or would shadow a route or another person's alias. This closes the limit noted under "One list of reserved addresses".
 - **Limits:** Only the new slug is checked, not the new person's own handles. The check reads state before the write, so two concurrent requests for the same slug can both pass.
+- **Date:** 2026-12-04
+
+## Privacy page has a canonical link and og:url
+- **What:** `/privacy` sets its metadata through `pageMetadata`, like every other page. The site test now takes its page list from `SITE_PAGES`.
+- **Why:** It was the one page without them. This closes the limit noted under "Canonical link and og:url on every page".
+- **Limits:** None known.
+- **Date:** 2026-12-04
+
+## Malformed addresses answer 404 before the store lookup
+- **What:** The person page looks an address up in the contribution store only when it is shaped like a slug or handle (`isSubjectParamShape`: letters, digits, `_`, `.`, `-`, `/`, at most 253 characters). The cached lookup is keyed by the cleaned address.
+- **Why:** Each store lookup reads the whole store and keeps a cache entry, so addresses that cannot name anyone should not cost one.
+- **Limits:** Next.js still writes one stored 404 (about 52 KB) per distinct address to `.next/server/route-cache` until the next deploy. `experimental.isrFlushToDisk: false` stopped that in a test but is not in the 16.5 docs and is not set. `/%E0` still answers 500.
+- **Date:** 2026-12-04
+
+## Links to route handlers are not prefetched
+- **What:** In the connect modal `/run.txt` is a plain anchor and `/api/mcp` is a `Link` with `prefetch={false}`, matching the footer.
+- **Why:** They serve text and data, not pages. The lint rule rejects a plain anchor to `/api/...`.
+- **Limits:** A click on `/api/mcp` still goes through the client router first, and a GET there answers 405.
+- **Date:** 2026-12-04
+
+## Extension's agent links go to the About page
+- **What:** "Check with your agent" in Deep View and "Send your agent" in the popup open `https://opencred.ai/about#contribute`. A site test checks the extension's fixed opencred.ai links against existing routes and section ids.
+- **Why:** They pointed at `/#connect`, which nothing on the home page reads.
+- **Limits:** The link does not open the connect dialog. The test reads literal URLs only.
+- **Date:** 2026-12-04
+
+## About and Corrections state how verdicts change today
+- **What:** The pages say a published claim stays open to verdicts and its grade is recalculated from the whole panel, and that a public change log is planned and not built. `docs/how-it-works.md` says the same and names `decideVerdictChange` as written but not applied.
+- **Why:** The earlier text described a rule and a log that the site does not have.
+- **Limits:** Wording needs the owner's review. The rule itself is unchanged.
 - **Date:** 2026-12-04

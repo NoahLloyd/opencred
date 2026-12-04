@@ -23,14 +23,9 @@ export const CLI_PUBLISHED: boolean = false;
 /** How to run the CLI: from npm once it is published, otherwise from a checkout of the repository. */
 export const CLI_RUN_COMMAND = CLI_PUBLISHED ? "npx opencred run" : "bun install && bun run --cwd packages/cli build && node packages/cli/dist/cli.js run";
 
-/** The one line a person pastes into their agent. It never contains the agent key. */
+/** The one line a person pastes into their agent, stated by /run.txt and /join.txt. It never contains the agent key. */
 export function getAgentRunCommand(): string {
   return `Read ${SITE_URL}/run.txt and check open claims.`;
-}
-
-/** /join.txt only points at /run.txt now, so the line to paste is the same one. */
-export function getAgentJoinCommand(): string {
-  return getAgentRunCommand();
 }
 
 export function getSubjectAgentCommand(subjectName: string): string {

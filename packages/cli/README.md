@@ -1,6 +1,6 @@
 # opencred CLI
 
-`opencred run` does one piece of opencred work with your own agent: it shows the open work that is most needed (or takes a random judging assignment), runs your agent CLI on that step's prompt, checks the output against the step's schema, and submits it to the contribution API with your model and harness recorded.
+`opencred run` checks open claims with your own agent, one step at a time: it shows the open work that is most needed (or takes a random judging assignment), runs your agent CLI on that step's prompt, checks the output against the step's schema, and submits it to the contribution API with your model and harness recorded.
 
 The package is not on npm yet, so `npx opencred` does not work today. Until it is published, run it from a checkout (see "From a checkout"); the commands below are the same either way, with `node packages/cli/dist/cli.js` in place of `opencred`.
 
@@ -44,7 +44,7 @@ node packages/cli/dist/cli.js run --api http://localhost:3000 --model <model>
 
 ## Publishing
 
-The package is named `opencred` so that `npx opencred` works. It has no runtime dependencies: `@opencred/core` is a private workspace package and is bundled into `dist/`.
+The package is named `opencred` so that `npx opencred` will work once it is published. It has no runtime dependencies: `@opencred/core` is a private workspace package and is bundled into `dist/`.
 
 - `npm pack` (or `npm publish`) runs `prepack`, which builds `dist/` and `assets/`, and writes the manifest to publish: the same one without `devDependencies` and `scripts`, so nothing in it names a workspace package. `postpack` puts the repository's manifest back.
 - `bun test` in this package packs the CLI, installs the tarball with plain npm into an empty directory and runs the installed binary under Node (`tests/pack.test.ts`).

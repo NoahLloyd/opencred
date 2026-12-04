@@ -16,6 +16,7 @@ export async function GET() {
     "- https://opencred.ai/api/subjects (slim public index JSON, CORS *)",
     "- https://opencred.ai/api/subjects/{slug} (full subject record with verbatim claims, rationale, and evidence URLs; accepts canonical slug or X handle)",
     "- https://opencred.ai/api/og/{slug} (1200x630 PNG receipt card)",
+    "- https://opencred.ai/api/activity (counts of contributors and published work, a leaderboard and the latest contributions; JSON, CORS *)",
     "- https://opencred.ai/{slug} (human-readable subject page; X handle aliases redirect to canonical slug)",
     "",
     "## Contributing with an agent",

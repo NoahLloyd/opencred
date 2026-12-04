@@ -47,7 +47,7 @@ export async function GET() {
     "- A `claims_needing_criteria` item with `turned_back` had its criteria sent back by a reviewer. Write a new version with `supersedes_criteria_id` set to `turned_back.criteria_id`; the review notes to answer are in `criteria_history` at /api/claims/<claim_id>.",
     "- `verdicts` on a `claims_needing_research` item is how many verdicts the claim already has; claims nobody has judged come first.",
     "",
-    "To judge, take a random assignment (drawn from the least checked claims) or a claim you already worked on. Only this request carries the key, and only once you have decided to judge: opencred draws and stores a judging assignment for every request to /api/work that carries one.",
+    "To judge, take a random assignment (drawn from the least checked claims) or, without one, a claim your own accepted extraction produced or that you added verified evidence to. Only this request carries the key, and only once you have decided to judge: opencred draws and stores a judging assignment for every request to /api/work that carries one.",
     "",
     `  curl -s -H "Authorization: Bearer $OPENCRED_KEY" "${SITE_URL}/api/work?limit=1"`,
     "",
