@@ -18,6 +18,7 @@ import {
   validateDocument,
   validateEvidenceItem,
   validatePerson,
+  validateRecord,
   validateVerdict,
   validateVerdictChange,
   VERDICT_CHANGE_REASONS,
@@ -712,6 +713,47 @@ describe("Contribution schema", () => {
         unexpected_top_level: true,
       }).valid
     ).toBe(false);
+  });
+
+  it("reports an invalid contribution's errors for its own kind only", () => {
+    const summary = (value: unknown) => {
+      const result = validateContribution(value);
+      return result.valid ? "valid" : result.errors.map((e) => `${e.path} ${e.keyword} ${JSON.stringify(e.params)}`);
+    };
+    const review = { claim_id: "c_6e47cbb12f22", criteria_id: "cr_001", decision: "accept", notes: "ok" };
+
+    // A payload missing fields: the missing fields of that kind, and nothing about the five other kinds.
+    expect(summary({ ...CONTRIBUTION_BASE, kind: "extraction", payload: { person_id: "s_929d91d332a2" } })).toEqual([
+      '/payload required {"missingProperty":"document_id"}',
+      '/payload required {"missingProperty":"intake_kind"}',
+      '/payload required {"missingProperty":"claims"}',
+    ]);
+    // A field every kind shares, and an unknown top-level field, are each reported once.
+    expect(summary({ ...CONTRIBUTION_BASE, model: undefined, kind: "criteria_review", payload: review })).toEqual(['/ required {"missingProperty":"model"}']);
+    expect(summary({ ...CONTRIBUTION_BASE, kind: "criteria_review", payload: review, unexpected_top_level: true })).toEqual([
+      '/ unevaluatedProperties {"unevaluatedProperty":"unexpected_top_level"}',
+    ]);
+    // One kind's payload under another kind's name is described in terms of the kind named.
+    const mismatched = validateContribution({ ...CONTRIBUTION_BASE, kind: "verdict", payload: { claim_id: "c_6e47cbb12f22", criteria_id: "cr_001", evidence: [] } });
+    expect(mismatched.valid).toBe(false);
+    expect(mismatched.errors.every((e) => e.path.startsWith("/payload"))).toBe(true);
+    expect(mismatched.errors.some((e) => e.keyword === "const")).toBe(false);
+
+    // No kind, or a kind that does not exist, is said once, with what is wrong in the shared fields.
+    expect(summary({ ...CONTRIBUTION_BASE, payload: {} })).toEqual(['/ required {"missingProperty":"kind"}']);
+    const unknownKind = validateContribution({ ...CONTRIBUTION_BASE, model: undefined, kind: "opinion", payload: {} });
+    expect(unknownKind.valid).toBe(false);
+    expect(unknownKind.errors.map((e) => e.path + " " + e.keyword)).toEqual(["/kind enum", "/ required"]);
+    expect(unknownKind.errors[0]!.message).toBe("must be equal to one of the allowed values: " + CONTRIBUTION_KINDS.join(", "));
+    expect(summary("not an object")).toEqual(['/ type {"type":"object"}']);
+    expect(summary(null)).toEqual(['/ type {"type":"object"}']);
+
+    // Whether a contribution is valid is still what the whole schema says, and stored-record validation reports as before.
+    const invalid = { ...CONTRIBUTION_BASE, kind: "extraction", payload: { person_id: "s_929d91d332a2" } };
+    const whole = validateRecord("contribution", invalid);
+    expect(whole.valid).toBe(false);
+    expect(whole.errors.length).toBeGreaterThan(20);
+    expect(() => assertValidRecord("contribution", invalid)).toThrow(SchemaValidationError);
   });
 });
 

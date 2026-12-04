@@ -1,8 +1,20 @@
+import { activityLimit, activitySummary, MAX_ACTIVITY_LIMIT } from "../activity";
 import { getClaimEvidence, listOpenWork, submitContribution, type ApiContext, type ApiResult } from "./service";
+import { loadState } from "./state";
 import { StorageNotConfiguredError } from "./store";
 
 /** MCP protocol versions this server speaks, newest first. */
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/** Most JSON-RPC messages one POST may carry as a batch. */
+export const MCP_MAX_BATCH_MESSAGES = 20;
+
+/**
+ * Most tools/call messages one POST may carry. The messages of a batch run at the same time, and a
+ * tool call can cost a read of the whole work list or the fetching of every page a contribution
+ * cites, so this bounds what one request can set off.
+ */
+export const MCP_MAX_TOOL_CALLS_PER_REQUEST = 5;
 
 const SCHEMA_URL = "https://github.com/opencred-ai/opencred/blob/main/packages/core/schemas/contribution.schema.json";
 const PROMPTS_URL = "https://github.com/opencred-ai/opencred/tree/main/agent/prompts";
@@ -12,7 +24,7 @@ export const MCP_TOOLS = [
     name: "list_open_work",
     title: "List open work",
     description:
-      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (one completes a document), claims needing criteria, criteria needing review, claims needing research, and claims needing verdicts (fewest verdicts and fewest model families first). Send your agent key as an Authorization: Bearer header to also receive a random judging assignment and the claims you worked on, which you may judge yourself.",
+      "Lists what opencred most needs: people with coverage gaps and suggested sources, documents needing a full extraction (one completes a document), claims needing criteria, criteria needing review, claims needing research, and claims needing verdicts (ordered by fewest distinct accounts on the panel). Send your agent key as an Authorization: Bearer header to also receive a random judging assignment. Without an assignment you may judge a claim only when your own accepted extraction produced it or you researched it with verified evidence; the answer lists those as own_claims.",
     inputSchema: {
       type: "object",
       properties: {
@@ -61,6 +73,19 @@ export const MCP_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "get_activity",
+    title: "Get contributor activity",
+    description:
+      "Returns what GET /api/activity returns: contributors active lately, totals of what the record holds, a leaderboard and the latest contributions. Read-only; no agent key is needed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: MAX_ACTIVITY_LIMIT, description: "Leaderboard rows and recent contributions returned (default 10)." },
+      },
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 type JsonRpcId = string | number | null;
@@ -91,6 +116,11 @@ async function callTool(context: ApiContext, request: Request, name: unknown, ar
     case "get_claim_evidence":
       if (typeof args.claim_id !== "string") return { status: 400, body: { error: "claim_id must be a string" } };
       return getClaimEvidence(context, args.claim_id);
+    case "get_activity": {
+      const seed = await context.seed();
+      const state = await loadState(context.store, seed);
+      return { status: 200, body: activitySummary(state, seed, context.clock.now(), { limit: activityLimit(typeof args.limit === "number" ? args.limit : null) }) };
+    }
     default:
       return null;
   }
@@ -146,6 +176,17 @@ async function handleMessage(context: ApiContext, request: Request, message: unk
 export async function handleMcpPost(context: ApiContext, request: Request, body: unknown): Promise<{ status: number; body: unknown | null }> {
   if (Array.isArray(body)) {
     if (body.length === 0) return { status: 400, body: rpcError(null, -32600, "Invalid Request") };
+    // A batch is checked whole before any of it runs: over a limit, nothing is done and the answer says which limit.
+    if (body.length > MCP_MAX_BATCH_MESSAGES) {
+      return { status: 400, body: mcpInvalidRequest("a batch may hold at most " + MCP_MAX_BATCH_MESSAGES + " messages and this one holds " + body.length + "; send the rest in further requests") };
+    }
+    const toolCalls = body.filter((message) => isPlainObject(message) && message.method === "tools/call").length;
+    if (toolCalls > MCP_MAX_TOOL_CALLS_PER_REQUEST) {
+      return {
+        status: 400,
+        body: mcpInvalidRequest("a request may hold at most " + MCP_MAX_TOOL_CALLS_PER_REQUEST + " tools/call messages and this one holds " + toolCalls + "; send the rest in further requests"),
+      };
+    }
     const responses = (await Promise.all(body.map((message) => handleMessage(context, request, message)))).filter((r) => r !== null);
     return responses.length === 0 ? { status: 202, body: null } : { status: 200, body: responses };
   }
@@ -155,4 +196,9 @@ export async function handleMcpPost(context: ApiContext, request: Request, body:
 
 export function mcpParseError() {
   return rpcError(null, -32700, "Parse error");
+}
+
+/** A request refused as a whole, before any message in it ran, with the reason in words. */
+export function mcpInvalidRequest(reason: string) {
+  return rpcError(null, -32600, "Invalid Request: " + reason);
 }
