@@ -15,6 +15,7 @@ const PAGE_SETTINGS: Record<(typeof SITE_PAGES)[number]["href"], Pick<MetadataRo
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
     { url: CANONICAL_URL, changeFrequency: "daily", priority: 1 },
+    { url: `${CANONICAL_URL}/contributors`, changeFrequency: "hourly", priority: 0.7 },
     ...SITE_PAGES.map((page) => ({ url: `${CANONICAL_URL}${page.href}`, ...PAGE_SETTINGS[page.href] })),
   ];
 

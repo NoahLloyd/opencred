@@ -4,14 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EXTENSION_INSTALL_URL } from "@/lib/links";
-import { REPO_URL } from "@/lib/site";
 import type { SubjectGroup } from "@/lib/subjects";
 import {
   AgentClusterIcons,
   AgentMonoIcon,
   ChevronRightSmall,
   ChromeIcon,
-  GitHubIcon,
   LightScoreRing,
   OpencredLogoMark,
   SearchIcon,
@@ -24,6 +22,7 @@ import {
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
 import { CanonicalFooter } from "@/components/canonical-footer";
+import { HeaderAccountControl } from "@/components/header-account-control";
 import { IndexMosaicSection } from "@/components/index-mosaic-section";
 import type { HomeVerdict } from "@/lib/home-activity";
 import {
@@ -375,8 +374,8 @@ export function HomeShell({
               </button>
             </div>
 
-            {/* Right: Compact Search + GitHub */}
-            <div className="relative z-10 flex shrink-0 items-center gap-[12px] md:gap-[16px]">
+            {/* Right: Compact Search + Account */}
+            <div className="relative z-10 flex shrink-0 items-center gap-[10px]">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
@@ -392,15 +391,7 @@ export function HomeShell({
                 </kbd>
               </button>
 
-              <a
-                href={REPO_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-[6px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-opacity hover:opacity-70"
-              >
-                <GitHubIcon size={16} />
-                <span>GitHub</span>
-              </a>
+              <HeaderAccountControl />
             </div>
           </div>
         </div>

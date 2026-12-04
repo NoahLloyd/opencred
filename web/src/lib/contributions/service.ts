@@ -24,6 +24,7 @@ import type { GitHubSignIn } from "./github-sign-in";
 import { checkContribution, StateVerifierRecords, workedOnClaim } from "./checks";
 import { DEFAULT_RATE_LIMIT_PER_HOUR, loadDisputes, maintainerOf, maintainerView, openSpotCheckTasks, submissionsInLastHour } from "./oversight";
 import type { SeedRecords } from "./seed";
+import { CANONICAL_URL } from "../site";
 import { cleanSubjectParam, isReservedSlug, resolveSubjectParam } from "../subjects";
 import {
   accountOf,
@@ -530,7 +531,26 @@ export async function submitContribution(context: ApiContext, request: Request, 
   const records = entersRecord(stored)
     ? await materialize(context, state, stored)
     : { persons: [], documents: [], claims: [], criteria: [], evidence: [] };
-  return { status: 201, body: { ...stored, records } };
+  const c = stored.contribution;
+  const claimId =
+    c.kind === "extraction"
+      ? records.claims[0] ?? null
+      : c.kind === "source"
+        ? null
+        : c.payload.claim_id;
+  const personId =
+    c.kind === "source" || c.kind === "extraction"
+      ? c.payload.person_id
+      : claimId
+        ? state.claims.get(claimId)?.person_id
+        : undefined;
+  const person = personId ? state.persons.get(personId) : undefined;
+  const urls: { profile: string; claim?: string; person?: string } = {
+    profile: `${CANONICAL_URL}/u/${encodeURIComponent(c.contributor)}`,
+    ...(claimId ? { claim: `${CANONICAL_URL}/c/${encodeURIComponent(claimId)}` } : {}),
+    ...(person ? { person: `${CANONICAL_URL}/${person.slug}` } : {}),
+  };
+  return { status: 201, body: { ...stored, records, urls } };
 }
 
 const STALE_VERDICT_SLOT_MS = 60_000;

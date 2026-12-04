@@ -235,6 +235,12 @@ export function CanonicalFooter() {
             >
               GitHub
             </a>
+            <Link
+              href="/contributors"
+              className="text-white/[0.78] transition-colors hover:text-white"
+            >
+              Contributors
+            </Link>
             {SITE_PAGES.map((page) => (
               <Link
                 key={page.href}

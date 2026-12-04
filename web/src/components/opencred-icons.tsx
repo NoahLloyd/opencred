@@ -249,6 +249,91 @@ export function AgentMonoIcon({
   );
 }
 
+export function AgentBrandIcon({
+  brand,
+  size = 14,
+  onDark = false,
+}: {
+  brand: AgentBrand;
+  size?: number;
+  onDark?: boolean;
+}) {
+  if (brand === "other") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="7"
+          stroke={onDark ? "#A3A3A3" : "#8A8A8A"}
+          strokeWidth="2.4"
+        />
+      </svg>
+    );
+  }
+  if (brand === "claude") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <path d={CLAUDE_PATH} fill="#D97757" />
+      </svg>
+    );
+  }
+  if (brand === "codex") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <path
+          d={OPENAI_PATH}
+          fill={onDark ? "#FFFFFF" : "#1C1C1C"}
+          fillRule="evenodd"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d={GEMINI_PATH} fill="#4F7CF0" />
+    </svg>
+  );
+}
+
+export function AgentObsidianClusterIcons({ size = 12 }: { size?: number }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-[5px]" aria-hidden="true">
+      <AgentBrandIcon brand="claude" size={size} onDark />
+      <AgentBrandIcon brand="codex" size={size} onDark />
+      <AgentBrandIcon brand="gemini" size={size} onDark />
+    </span>
+  );
+}
+
 function roundCoord(value: number): number {
   return Math.round(value * 100) / 100;
 }
