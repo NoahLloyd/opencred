@@ -14,7 +14,7 @@ import {
 } from "@opencred/core";
 import { isVerdictDisagreement, loadSpotCheckComparisons } from "./contributions/oversight";
 import { loadEtakSeed, type SeedRecords } from "./contributions/seed";
-import { currentCriteria, importedStepsFor, importedVerdictFor, judgementsFor, loadState, pooledEvidence, type ApiState } from "./contributions/state";
+import { contributionsByAccountName, currentCriteria, importedStepsFor, importedVerdictFor, judgementsFor, loadState, pooledEvidence, type ApiState } from "./contributions/state";
 import { StorageNotConfiguredError, storeFromEnvironment, type RecordStore } from "./contributions/store";
 import {
   getAllSubjects,
@@ -40,6 +40,12 @@ import {
  * From then on the publication rule decides its grade over the whole panel, Etak's verdict included,
  * and that grade is what the person's page shows and what their scores count.
  *
+ * A contributed claim (one that was not imported) shows on the person's page as soon as it publishes,
+ * and counts towards their scores only once verdicts from at least two different accounts are on its
+ * panel under its current criteria (SCORE_MIN_ACCOUNTS_ON_CONTRIBUTED_CLAIM). Until then its label
+ * says it is not yet counted. Accounts are told apart by their stable key, never by login, so one
+ * account's verdicts from several models, or under a changed login, are one account's.
+ *
  * Nothing is cached between requests, and the result depends only on the stored records. With no
  * published contributed verdict in the store, the result is the static import unchanged.
  */
@@ -63,6 +69,12 @@ export const IMPORTED_CHECKED: ClaimChecked = {
   source: "etak_import",
   text: "1 verdict, imported from Etak Labs' pipeline",
 };
+
+/** Different accounts whose verdicts a contributed claim needs on its panel before it counts towards its person's scores. */
+export const SCORE_MIN_ACCOUNTS_ON_CONTRIBUTED_CLAIM = 2;
+
+/** Added to the "how it was checked" label of a contributed claim that is shown and not yet counted towards its person's scores. */
+export const NOT_YET_COUNTED_NOTE = "; not yet counted in scores: needs a verdict from a second account";
 
 /** Added to a claim's "how it was checked" label when Etak Labs' imported verdict is one of the verdicts counted. */
 export const IMPORTED_VERDICT_NOTE = ", including 1 verdict imported from Etak Labs' pipeline";
@@ -112,7 +124,7 @@ interface LivePerson {
    * grade is unresolvable, which the site does not list.
    */
   replaced: Map<string, Claim | null>;
-  /** What the scoring needs of the published contributed claims. */
+  /** What the scoring needs of the published contributed claims that count: those judged by enough different accounts. */
   checked: CheckedClaim[];
   /** What the scoring needs of the imported claims whose panel holds a contributed verdict, by claim id. */
   panels: Map<string, CheckedClaim>;
@@ -127,7 +139,8 @@ type VerdictContribution = Extract<Contribution, { kind: "verdict" }>;
  */
 function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Claim>, passedSpotChecks: ReadonlyMap<string, number>, at: string): Map<string, LivePerson> {
   const result = new Map<string, LivePerson>();
-  const contributions = state.contributions.map((stored) => stored.contribution);
+  // One account is one contributor in every claim's provenance, whatever login it used.
+  const contributions = contributionsByAccountName(state);
   for (const [claimId, work] of state.workByClaim) {
     const claim = state.claims.get(claimId);
     const current = currentCriteria(state, claimId, at);
@@ -151,15 +164,18 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
       claim_type: claim.claim_type,
       grade: decision.grade,
       verdicts: label.verdicts,
-      // Several verdicts from one contributor count once towards how well checked the claim is.
+      // Several verdicts from one account count once towards how well checked the claim is.
       contributors: label.contributors,
       model_families: label.model_families,
       spot_checks_passed: passedSpotChecks.get(claimId) ?? 0,
     };
-    // An imported claim counts on Etak Labs' extraction, as it does before any contributed verdict;
-    // a contributed claim counts once opencred has verified its quote.
+    // An imported claim counts on Etak Labs' extraction, as it does before any contributed verdict.
+    // A contributed claim counts once opencred has verified its quote and two different accounts have
+    // judged it: a claim one account took from start to finish is shown, and waits for a second account.
+    // label.contributors counts accounts by their stable key (judgementsFor).
+    const counted = imported || label.contributors >= SCORE_MIN_ACCOUNTS_ON_CONTRIBUTED_CLAIM;
     if (imported) entry.panels.set(claimId, score);
-    else if (claim.quote_check.verified && isScoredClaimType(claim.claim_type)) entry.checked.push(score);
+    else if (counted && claim.quote_check.verified && isScoredClaimType(claim.claim_type)) entry.checked.push(score);
 
     const shown = staticClaims.get(claimId);
     if (!isGradedVerdict(decision.grade)) {
@@ -171,8 +187,12 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
     const provenance = claimProvenance(claim, contributions, importedStepsFor(state, claimId, current.criteria.id));
     const pool = pooledEvidence(state, claimId, at);
     const poolEvidence: EvidenceItem[] = pool.map((item) => ({ title: item.title ?? item.publisher ?? item.url, url: item.url, published: item.published_at?.date ?? null }));
-    // The rationale shown is one that argues for the published grade, with the evidence list it cites.
-    const supporting = verdicts.find((c) => decision.supporting_judgement_ids.includes(c.id));
+    // The rationale shown is one the rule names as explaining the published grade
+    // (rationale_judgement_ids), and only when its own judge gave that grade: where mixed was published
+    // between two other grades, no rationale is shown under a grade its judge did not give.
+    const gradeOf = new Map(judgements.map((judgement) => [judgement.id, judgement.grade]));
+    const explains = (id: string) => decision.rationale_judgement_ids.includes(id) && gradeOf.get(id) === decision.grade;
+    const supporting = verdicts.find((c) => explains(c.id));
     let rationale = "";
     let evidence = poolEvidence;
     if (supporting) {
@@ -180,7 +200,7 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
       pool.forEach((item, index) => {
         rationale = rationale.split(item.id).join("E" + (index + 1));
       });
-    } else if (importedVerdict && decision.supporting_judgement_ids.includes(importedVerdict.id)) {
+    } else if (importedVerdict && explains(importedVerdict.id)) {
       if (shown) {
         // Etak's rationale numbers its own evidence list, so that list stays first and the pool follows it.
         rationale = shown.rationale;
@@ -190,13 +210,18 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
       }
     }
     const others = decision.shown_alongside.map((grade) => grade.replace("_", " ")).join(", ");
-    const note = [others ? "Other verdicts: " + others : null, decision.insufficient_evidence_note].filter(Boolean).join(". ");
+    const note = [others ? "Other verdicts: " + others : null, decision.insufficient_evidence_note, decision.not_yet_due_note].filter(Boolean).join(". ");
     const checked: ClaimChecked = {
       verdicts: label.verdicts,
       model_families: label.model_families,
       one_contributor_did_every_step: provenance.one_contributor_did_every_step,
       source: "contributions",
-      text: label.text + (importedVerdict ? IMPORTED_VERDICT_NOTE : "") + (provenance.one_contributor_did_every_step ? ", one contributor did every step" : ""),
+      text:
+        label.text +
+        (importedVerdict ? IMPORTED_VERDICT_NOTE : "") +
+        (provenance.one_contributor_did_every_step ? ", one contributor did every step" : "") +
+        (counted ? "" : NOT_YET_COUNTED_NOTE),
+      ...(counted ? {} : { counted_in_scores: false as const }),
     };
     const publishedAt = verdicts.map((c) => c.submitted_at).sort().at(-1) ?? null;
 
@@ -242,8 +267,8 @@ function publishedByPerson(state: ApiState, staticClaims: ReadonlyMap<string, Cl
 
 /**
  * A subject as its panels now stand: published claims the import does not show added on top, shown
- * imported claims replaced where a contributed verdict joined them, and scores recomputed over all of
- * the person's imported and contributed claims.
+ * imported claims replaced where a contributed verdict joined them, and scores recomputed over the
+ * person's imported claims and those of their contributed claims that count (live.checked).
  */
 function merge(base: Subject | null, live: LivePerson, imported: readonly CheckedClaim[], at: string): Subject {
   const ranges = scoreRanges([...imported, ...live.checked]);
