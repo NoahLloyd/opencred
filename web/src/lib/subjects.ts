@@ -190,6 +190,7 @@ export function getSlimSubjects(): SlimSubject[] {
     n_resolved: s.n_resolved,
     sub_scores: s.sub_scores,
     score_ranges: s.score_ranges,
+    ...(s.insufficient_record ? { insufficient_record: true } : {}),
   }));
 }
 
@@ -197,10 +198,79 @@ export function getSubjectBySlug(slug: string): Subject | undefined {
   return bySlug.get(slug.toLowerCase());
 }
 
+/**
+ * First path segments that belong to the site itself, so they can never be a person's address:
+ * every page, route and metadata file directly under web/src/app, the files in web/public, and a few
+ * names kept back for later. A test (web/tests/site-pages.test.ts) fails when a route is added
+ * without its name here, or when an imported person's slug or handle matches one. Keep this the only
+ * such list: person pages, the sitemap and the index all read it.
+ */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  // Pages.
+  "about",
+  "corrections",
+  "measurement",
+  "privacy",
+  "terms",
+  // Routes and metadata files.
+  "api",
+  "run.txt",
+  "join.txt",
+  "llms.txt",
+  "robots.txt",
+  "sitemap.xml",
+  "manifest.webmanifest",
+  "favicon.ico",
+  "icon.svg",
+  "apple-icon.png",
+  "opengraph-image",
+  "twitter-image",
+  // Next.js internals and files served from web/public.
+  "_next",
+  "_not-found",
+  "avatars",
+  "footer-dithered-sky.webp",
+  "icon-192.png",
+  "icon-512.png",
+  // Kept back for pages the site may add.
+  "404",
+  "500",
+  "admin",
+  "blog",
+  "claims",
+  "contribute",
+  "docs",
+  "extension",
+  "index",
+  "login",
+  "method",
+  "people",
+  "search",
+  "settings",
+  "static",
+]);
+
+/** The name a person page address asks for: decoded, trimmed, without a leading @, lower case. Null when the address is malformed or empty. */
+export function cleanSubjectParam(rawParam: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawParam);
+  } catch {
+    return null;
+  }
+  return decoded.trim().replace(/^@/, "").toLowerCase() || null;
+}
+
+/** True when a slug or handle names one of the site's own routes and so cannot be a person's address. */
+export function isReservedSlug(rawParam: string): boolean {
+  const cleaned = cleanSubjectParam(rawParam);
+  return cleaned !== null && RESERVED_SLUGS.has(cleaned);
+}
+
 export function resolveSubjectParam(
   rawParam: string
 ): { subject: Subject; isAlias: boolean } | null {
-  const cleaned = decodeURIComponent(rawParam).trim().replace(/^@/, "").toLowerCase();
+  const cleaned = cleanSubjectParam(rawParam);
   if (!cleaned) return null;
 
   const exact = bySlug.get(cleaned);
@@ -250,10 +320,11 @@ export function formatScore(score: number): string {
   return score.toFixed(1);
 }
 
+/** The label for a claim's outcome, as every surface words it (person pages, link previews, the extension). */
 export function formatOutcomeLabel(outcome: ClaimOutcome): string {
   switch (outcome) {
     case "true":
-      return "Confirmed";
+      return "Resolved true";
     case "mostly_true":
       return "Mostly true";
     case "mixed":
@@ -261,7 +332,7 @@ export function formatOutcomeLabel(outcome: ClaimOutcome): string {
     case "mostly_false":
       return "Mostly false";
     case "false":
-      return "False";
+      return "Resolved false";
   }
 }
 
@@ -354,27 +425,4 @@ export function getOrderedSubScores(
     }
   }
   return result;
-}
-
-export function pickFeaturedClaim(subject: Subject): Claim | undefined {
-  // Pick a crisp, self-contained proposition distinct from home page X preview posts
-  const preferredBySlug: Record<string, string> = {
-    "dario-amodei": "c_4e404ff97d27",
-    "elon-musk": "c_bffe90f2ab15",
-    "gary-marcus": "c_4eeff44d9f40",
-    "sam-altman": "c_40c3f94b025c",
-  };
-  const preferredId = preferredBySlug[subject.slug];
-  if (preferredId) {
-    const match = subject.claims.find((c) => c.id === preferredId);
-    if (match) return match;
-  }
-  const cleanProp = subject.claims.find(
-    (c) =>
-      c.proposition &&
-      c.proposition.length >= 36 &&
-      c.proposition.length <= 130 &&
-      c.quote_verified
-  );
-  return cleanProp ?? subject.claims[0];
 }

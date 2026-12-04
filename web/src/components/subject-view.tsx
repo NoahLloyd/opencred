@@ -18,54 +18,39 @@ import { CopyReceiptButton } from "@/components/copy-receipt-button";
 import { RunAgentButton } from "@/components/run-agent-button";
 import { ScoreBar } from "@/components/score-bar";
 import { StageMark } from "@/components/stage-mark";
+import { startVisiblePoll } from "@/components/visible-poll";
 
 /** How often the page asks the subjects API for the person's current record. */
 const REFRESH_MS = 60_000;
 
 /**
- * A person's page. It starts from the imported record rendered with the page (or nothing, for a
- * person who exists only in the contribution store) and follows the subjects API from then on, so
- * newly published claims and recomputed scores appear without a reload.
+ * A person's page. It starts from the record rendered with the page and follows the subjects API
+ * from then on, so newly published claims and recomputed scores appear without a reload. The poll
+ * stops while the tab is hidden and picks up again when it is shown.
  */
-export function SubjectView({ slug, initial }: { slug: string; initial: Subject | null }) {
+export function SubjectView({ slug, initial }: { slug: string; initial: Subject }) {
   const [live, setLive] = useState<Subject | null>(null);
-  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
       try {
         const response = await fetch(`/api/subjects/${encodeURIComponent(slug)}`, { cache: "no-store" });
-        if (cancelled) return;
-        if (response.status === 404) return setMissing(true);
-        if (!response.ok) return;
+        if (cancelled || !response.ok) return;
         const body = (await response.json()) as Subject;
         if (!cancelled && Array.isArray(body.claims)) setLive(body);
       } catch {
         // Keep showing what is already on the page.
       }
     };
-    void refresh();
-    const timer = setInterval(refresh, REFRESH_MS);
+    const stop = startVisiblePoll(refresh, REFRESH_MS);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [slug]);
 
   const subject = live ?? initial;
-  if (!subject) {
-    return (
-      <main className="mx-auto max-w-[1000px] px-6 pt-10 pb-12 sm:px-10">
-        <p className="text-[14px] text-[#9BA1A6]">
-          {missing ? "Record not found." : "Loading the record."}{" "}
-          <Link href="/" className="underline decoration-white/20 underline-offset-4 hover:text-[#F7F8F8]">
-            Back to the index
-          </Link>
-        </p>
-      </main>
-    );
-  }
   const confidence = normalizeConfidence(subject.confidence);
   const scoreTone = getScoreTone(subject.score);
   const scoreToneText = TONE_TEXT_CLASS[scoreTone];
@@ -153,12 +138,12 @@ export function SubjectView({ slug, initial }: { slug: string; initial: Subject 
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <RunAgentButton subjectName={subject.name} />
               <CopyReceiptButton slug={subject.slug} />
-              <Link
+              <a
                 href={`/api/subjects/${subject.slug}`}
                 className="inline-flex h-8 items-center rounded-[7px] border border-white/[0.10] bg-[#111215] px-3 font-mono text-[12px] text-[#9BA1A6] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-white/[0.18] hover:bg-[#16181D] hover:text-[#F7F8F8]"
               >
                 JSON
-              </Link>
+              </a>
             </div>
           </div>
         </div>

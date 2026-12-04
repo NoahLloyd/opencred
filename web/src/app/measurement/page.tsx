@@ -5,12 +5,14 @@ import { getAllSubjects } from "@/lib/subjects";
 import { sortDirectory, toDirectorySubject } from "@/lib/directory";
 import { CanonicalSubpageHeader } from "@/components/canonical-subpage-header";
 import { CanonicalFooter } from "@/components/canonical-footer";
+import { pageMetadata } from "../page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/measurement",
   title: "Measurement",
   description:
     "How consistent opencred's judges are, and how its verdicts compare with published outcomes, reported separately.",
-};
+});
 
 type Grades = Record<string, number>;
 
@@ -319,10 +321,13 @@ export default function MeasurementPage() {
           </div>
 
           <p className="mt-2 max-w-[680px] text-[13.5px] leading-[1.58] text-[#4A4A4A]">
-            Etak Labs ran opencred&apos;s method as a central pipeline, with two
-            blind judges from different model families on every claim. These
-            figures cover its full published run (dataset release{" "}
-            {judges.dataset.release}): every claim with a record of its judges,{" "}
+            Etak Labs ran a central pipeline in which each claim that reached
+            judging went to two judges, A and B. Judge A&apos;s verdict is the
+            one that stands, so a claim imported from that run carries one
+            verdict on this site, and judge B&apos;s grade is kept as a second
+            reading. These figures cover the full published run (dataset
+            release {judges.dataset.release}): every claim with a record of its
+            judges,{" "}
             <span className="tabular-nums">
               {(panels + judges.single_judge).toLocaleString("en-US")}
             </span>{" "}
@@ -529,8 +534,10 @@ export default function MeasurementPage() {
 
           <div className="mt-2 max-w-[700px] space-y-2 text-[13.5px] leading-[1.58] text-[#4A4A4A]">
             <p>
-              Known-outcome sets are claims whose outcome a credible grader has
-              already published. Comparing opencred&apos;s verdicts with them is
+              Known-outcome sets are claims whose outcome a grader has already
+              published. Each set below names its grader, who is either
+              independent of the speaker or the speaker themselves. Comparing
+              opencred&apos;s verdicts with them is
               the accuracy check. Each set will be reported on its own, never
               pooled, with and without the records where mapping the
               grader&apos;s outcome onto opencred&apos;s scale was a judgement

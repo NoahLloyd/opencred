@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { EXTENSION_INSTALL_URL } from "@/lib/links";
 import { REPO_URL } from "@/lib/site";
 import type { SubjectGroup } from "@/lib/subjects";
 import {
@@ -44,6 +45,8 @@ export interface AgentActivityRow {
 
 export interface DirectorySubject extends SearchableSubject {
   group: SubjectGroup;
+  /** True when the person has fewer than five resolved claims: `score` is then a placeholder and is never shown. */
+  insufficientRecord: boolean;
   factualScore: number | null;
   predictionsScore: number | null;
   promisesScore: number | null;
@@ -423,7 +426,7 @@ export function HomeShell({
 
                   <div className="mt-[28px] flex items-center gap-[10px]">
                     <a
-                      href={`${REPO_URL}/tree/main/extension`}
+                      href={EXTENSION_INSTALL_URL}
                       target="_blank"
                       rel="noreferrer"
                       tabIndex={morphProgress > 0.25 ? -1 : 0}
@@ -643,7 +646,7 @@ export function HomeShell({
                   }}
                 >
                   <a
-                    href={`${REPO_URL}/tree/main/extension`}
+                    href={EXTENSION_INSTALL_URL}
                     target="_blank"
                     rel="noreferrer"
                     tabIndex={morphProgress < 0.5 ? -1 : 0}
@@ -805,7 +808,7 @@ export function HomeShell({
 
                 <div className="mt-[28px] flex flex-wrap items-center gap-[10px]">
                   <a
-                    href={`${REPO_URL}/tree/main/extension`}
+                    href={EXTENSION_INSTALL_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
@@ -976,7 +979,7 @@ export function HomeShell({
 
               <div>
                 <a
-                  href={`${REPO_URL}/tree/main/extension`}
+                  href={EXTENSION_INSTALL_URL}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex h-[40px] items-center gap-[9px] rounded-[20px] border border-[#1C1C1C] pl-[13px] pr-[18px] text-[14px] font-medium leading-[18px] text-white transition-[transform,filter,box-shadow] duration-150 hover:brightness-[1.09] active:scale-[0.985]"
