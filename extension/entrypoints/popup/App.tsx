@@ -467,7 +467,7 @@ export default function App() {
         </a>
         <a
           className="popup-footer-link"
-          href="https://opencred.ai/#connect"
+          href="https://opencred.ai/about#contribute"
           target="_blank"
           rel="noopener noreferrer"
         >

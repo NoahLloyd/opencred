@@ -2705,7 +2705,8 @@ export class DeepViewController {
     const agentLink = document.createElement('a');
     agentLink.className = 'oc-tray-link';
     agentLink.setAttribute('data-oc-focus', 'connect');
-    agentLink.href = 'https://opencred.ai/#connect';
+    // "How to contribute" on the About page: the line to paste into an agent, and the Connect agent button.
+    agentLink.href = 'https://opencred.ai/about#contribute';
     agentLink.target = '_blank';
     agentLink.rel = 'noopener noreferrer';
     agentLink.appendChild(document.createTextNode('Check with your agent'));

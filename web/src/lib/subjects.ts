@@ -261,6 +261,21 @@ export function cleanSubjectParam(rawParam: string): string | null {
   return decoded.trim().replace(/^@/, "").toLowerCase() || null;
 }
 
+/** A slug is at most 128 characters (Slug in packages/core/schemas/common.schema.json); a Bluesky handle is a domain name, at most 253. */
+const MAX_SUBJECT_PARAM_LENGTH = 253;
+
+/**
+ * True when a cleaned address (see cleanSubjectParam) has the shape of a slug or of a handle that a
+ * person can be found by: letters, digits, hyphens, underscores (X handles), dots (a Bluesky
+ * handle is a domain name) and slashes (a LinkedIn organisation is "company/name"), starting with a
+ * letter, digit or underscore. Letters in any script pass, because a LinkedIn address can hold
+ * them. Anything else, such as an address with spaces or other punctuation, names nobody, and the
+ * person page answers "not found" for it without reading the contribution store.
+ */
+export function isSubjectParamShape(cleaned: string): boolean {
+  return cleaned.length <= MAX_SUBJECT_PARAM_LENGTH && /^[\p{L}\p{N}_][\p{L}\p{N}._/-]*$/u.test(cleaned);
+}
+
 /** True when a slug or handle names one of the site's own routes and so cannot be a person's address. */
 export function isReservedSlug(rawParam: string): boolean {
   const cleaned = cleanSubjectParam(rawParam);

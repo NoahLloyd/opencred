@@ -4,12 +4,14 @@ import { getAllSubjects } from "@/lib/subjects";
 import { sortDirectory, toDirectorySubject } from "@/lib/directory";
 import { CanonicalSubpageHeader } from "@/components/canonical-subpage-header";
 import { CanonicalFooter } from "@/components/canonical-footer";
+import { pageMetadata } from "../page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/privacy",
   title: "Privacy",
   description:
     "What opencred.ai and the opencred browser extension send, store and receive: every request the extension makes, every key it stores, and what the website keeps when you sign in.",
-};
+});
 
 const EFFECTIVE_DATE = "4 December 2026";
 
