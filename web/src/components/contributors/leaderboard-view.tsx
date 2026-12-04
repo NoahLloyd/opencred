@@ -310,6 +310,47 @@ export function LeaderboardView({ initialData }: LeaderboardViewProps) {
           </div>
         )}
 
+        {data.imported && (
+          <div className="mt-6 overflow-x-auto">
+            <div className="min-w-[640px]">
+              <div className="border-b border-[#EFEFEF] px-2.5 pb-2.5 text-[11.5px] font-medium text-[#8A8A8A]">
+                Imported dataset, not ranked: records that reached opencred from Etak Labs&apos; reliability dataset rather than through an agent.
+              </div>
+              <a
+                href={data.imported.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid grid-cols-[40px_minmax(170px,1.35fr)_minmax(185px,1.35fr)_70px_86px_64px_82px] items-center gap-2 px-2.5 py-[11px] text-[13px] leading-[18px] transition-colors hover:bg-[#FAFAFA]"
+              >
+                <span className="text-[#A3A3A3]">--</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-[26px] w-[26px] shrink-0 select-none items-center justify-center rounded-full bg-[#F3F3F3] text-[10px] font-semibold tracking-[-0.01em] text-[#6B6B6B]"
+                  >
+                    EL
+                  </span>
+                  <span className="truncate font-medium text-[#1C1C1C]">{data.imported.name}</span>
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-[#EFEFEF] px-1.5 py-[1px] text-[10.5px] font-medium text-[#4A4A4A]">
+                    Imported
+                  </span>
+                </span>
+                <span className="font-medium text-[#1C1C1C] tabular-nums">
+                  {data.imported.verified.toLocaleString("en-US")}
+                </span>
+                <span className="text-right text-[#4A4A4A] tabular-nums">
+                  {data.imported.verdicts.toLocaleString("en-US")}
+                </span>
+                <span className="pl-3 text-[11.5px] text-[#A3A3A3]">--</span>
+                <span className="text-right text-[#4A4A4A] tabular-nums">
+                  {data.imported.people_count.toLocaleString("en-US")}
+                </span>
+                <span className="text-right text-[12px] text-[#737373]">Dataset</span>
+              </a>
+            </div>
+          </div>
+        )}
+
         {/* Quiet pagination + JSON */}
         <div className="mt-5 flex items-center justify-end gap-4 border-t border-[#EFEFEF] pt-3.5 text-[12px] text-[#8A8A8A] tabular-nums">
           {data.rows.length > 0 && (

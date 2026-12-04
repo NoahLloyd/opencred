@@ -10,7 +10,8 @@ import {
 } from "@opencred/core";
 import type { AgentBrand } from "@/components/opencred-icons";
 import type { ActivityStep } from "./activity";
-import { seedOnlyState } from "./activity";
+import { activitySummary, MAX_ACTIVITY_LIMIT, seedOnlyState } from "./activity";
+import { ETAK_DATASET_URL } from "./links";
 import { RESERVED_HANDLES, type Account } from "./contributions/auth";
 import { IMPORTED_CONTRIBUTOR, loadEtakSeed, type SeedRecords } from "./contributions/seed";
 import {
@@ -43,6 +44,7 @@ import {
   type ClaimPageEvidence,
   type ContributorFilterGroup,
   type ContributorHeatmapDay,
+  type ContributorImportRow,
   type ContributorLeaderboardData,
   type ContributorLeaderboardRow,
   type ContributorLedgerItem,
@@ -166,7 +168,7 @@ function emptySteps(): Record<ActivityStep, number> {
 export function listContributorsLeaderboard(
   state: ApiState,
   at: Date,
-  options: { window?: LeaderboardWindow } = {},
+  options: { window?: LeaderboardWindow; seed?: SeedRecords } = {},
 ): ContributorLeaderboardData {
   const window = options.window ?? "day";
   const atIso = at.toISOString();
@@ -279,11 +281,29 @@ export function listContributorsLeaderboard(
   return {
     generated_at: atIso,
     window,
+    imported: window === "all" && options.seed ? importedLeaderboardRow(state, options.seed, at) : null,
     total_verified: totalVerified,
     total_accounts: rows.length,
     active_accounts: activeAccounts,
     max_verified: rows[0]?.verified ?? 0,
     rows,
+  };
+}
+
+/** Etak Labs' imported work, counted as the activity summary counts it, so /api/activity and /contributors agree. */
+function importedLeaderboardRow(state: ApiState, seed: SeedRecords, at: Date): ContributorImportRow | null {
+  const summary = activitySummary(state, seed, at, { limit: MAX_ACTIVITY_LIMIT });
+  const row = summary.leaderboard.rows.find((candidate) => candidate.imported);
+  if (!row || row.total === 0) return null;
+  return {
+    handle: row.contributor,
+    name: "Etak Labs",
+    verified: row.total,
+    verdicts: row.steps.verdict,
+    steps: row.steps,
+    claims_extracted: row.claims_extracted,
+    people_count: summary.totals.people_covered.imported,
+    url: ETAK_DATASET_URL,
   };
 }
 

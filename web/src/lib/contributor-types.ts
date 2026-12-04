@@ -61,9 +61,28 @@ export interface ContributorLeaderboardRow {
   profile_url: string;
 }
 
+/**
+ * Etak Labs' imported dataset, shown beside the all-time leaderboard but not ranked in it: its work
+ * reached the record through an import, not an account's agent, and has no submission times.
+ */
+export interface ContributorImportRow {
+  handle: string;
+  name: string;
+  /** Imported extractions, criteria and verdicts that sit on published panels (the activity summary's count). */
+  verified: number;
+  verdicts: number;
+  steps: Record<ActivityStep, number>;
+  claims_extracted: number;
+  people_count: number;
+  /** Where the row links: the dataset the records were imported from. */
+  url: string;
+}
+
 export interface ContributorLeaderboardData {
   generated_at: string;
   window: LeaderboardWindow;
+  /** Etak Labs' imported dataset, on the all-time window only. Not counted in the totals or ranks. */
+  imported?: ContributorImportRow | null;
   total_verified: number;
   total_accounts: number;
   active_accounts: number;

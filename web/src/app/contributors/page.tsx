@@ -16,8 +16,8 @@ export const metadata = pageMetadata({
 
 async function LiveLeaderboard() {
   await connection();
-  const { state } = await loadLiveStateForWeb();
-  const initialData = listContributorsLeaderboard(state, new Date(), { window: "day" });
+  const { state, seed } = await loadLiveStateForWeb();
+  const initialData = listContributorsLeaderboard(state, new Date(), { window: "day", seed });
   return <LeaderboardView initialData={initialData} />;
 }
 
