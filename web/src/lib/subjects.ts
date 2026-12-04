@@ -213,10 +213,13 @@ export function getSubjectBySlug(slug: string): Subject | undefined {
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // Pages.
   "about",
+  "c",
+  "contributors",
   "corrections",
   "measurement",
   "privacy",
   "terms",
+  "u",
   // Routes and metadata files.
   "api",
   "run.txt",

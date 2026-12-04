@@ -1,4 +1,5 @@
 import type { Claim, Criteria, Document, Person } from "@opencred/core";
+import { CANONICAL_URL } from "../site";
 import type { ApiContext, ApiResult } from "./service";
 import { criteriaForClaim, currentCriteria, isPublished, loadState, pooledEvidence, provenanceFor } from "./state";
 
@@ -88,12 +89,15 @@ export async function getClaimContext(context: ApiContext, claimId: string): Pro
         ...(review.reviewer_slot ? { reviewer_slot: review.reviewer_slot } : {}),
       })),
     }));
+  const person = state.persons.get(claim.person_id);
   return {
     status: 200,
     body: {
       generated_at: at,
+      claim_url: `${CANONICAL_URL}/c/${encodeURIComponent(claim.id)}`,
+      person_url: person ? `${CANONICAL_URL}/${person.slug}` : null,
       claim: claimView(claim),
-      person: personView(state.persons.get(claim.person_id)),
+      person: personView(person),
       document: documentView(state.documents.get(claim.document_id)),
       criteria: current ? { ...criteriaView(current.criteria), accepted: current.accepted } : null,
       criteria_history: history,

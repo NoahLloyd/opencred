@@ -1,7 +1,12 @@
 import { CLI_PUBLISHED } from "../site";
-import { issueAgentKey, resolveContributor, sameSecret, SIGN_IN_PATH, type Account } from "./auth";
+import { issueAgentKey, RESERVED_HANDLES, resolveContributor, sameSecret, SIGN_IN_PATH, type Account } from "./auth";
 import type { ApiContext } from "./service";
 import { StorageNotConfiguredError } from "./store";
+import {
+  createOneTimeKeyCookie,
+  createWebSessionCookie,
+  sanitizeNextPath,
+} from "./web-session";
 
 /**
  * The GitHub App contributors sign in through, owned by the opencred organisation on GitHub. Its
@@ -27,6 +32,10 @@ const STATE_COOKIE = "opencred_signin_state";
 const CONFIRM_COOKIE = "opencred_signin_confirm";
 /** Set when the person confirmed: names the one sign-in (by its state) that may replace the account's key. */
 const ROTATE_COOKIE = "opencred_signin_rotate";
+/** Set to "web" when signing in to the site (GET /api/auth/github?mode=web) without rotating an active key. */
+const MODE_COOKIE = "opencred_signin_mode";
+/** Optional relative redirect path after a web sign-in completes. */
+const NEXT_COOKIE = "opencred_signin_next";
 const COOKIE_SECONDS = 600;
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -190,11 +199,22 @@ export function handleSignInStart(request: Request, context: ApiContext): Respon
   target.searchParams.set("redirect_uri", redirect);
   target.searchParams.set("state", state);
 
-  const confirm = new URL(request.url).searchParams.get("confirm");
+  const searchParams = new URL(request.url).searchParams;
+  const webMode = searchParams.get("mode") === "web";
+  const nextParam = webMode ? sanitizeNextPath(searchParams.get("next"), "") : "";
+  const confirm = searchParams.get("confirm");
   const expected = cookieValue(request, CONFIRM_COOKIE);
-  const confirmed = Boolean(confirm) && Boolean(expected) && sameSecret(confirm!, expected!);
+  const confirmed = !webMode && Boolean(confirm) && Boolean(expected) && sameSecret(confirm!, expected!);
   const headers = new Headers({ Location: target.href, ...NO_STORE });
   headers.append("Set-Cookie", cookie(STATE_COOKIE, state, COOKIE_SECONDS, secure));
+  if (webMode) {
+    headers.append("Set-Cookie", cookie(MODE_COOKIE, "web", COOKIE_SECONDS, secure));
+    if (nextParam) headers.append("Set-Cookie", cookie(NEXT_COOKIE, encodeURIComponent(nextParam), COOKIE_SECONDS, secure));
+    else if (cookieValue(request, NEXT_COOKIE) !== null) headers.append("Set-Cookie", cookie(NEXT_COOKIE, "", 0, secure));
+  } else {
+    if (cookieValue(request, MODE_COOKIE) !== null) headers.append("Set-Cookie", cookie(MODE_COOKIE, "", 0, secure));
+    if (cookieValue(request, NEXT_COOKIE) !== null) headers.append("Set-Cookie", cookie(NEXT_COOKIE, "", 0, secure));
+  }
   if (confirmed) headers.append("Set-Cookie", cookie(ROTATE_COOKIE, state, COOKIE_SECONDS, secure));
   else if (cookieValue(request, ROTATE_COOKIE) !== null) headers.append("Set-Cookie", cookie(ROTATE_COOKIE, "", 0, secure));
   if (expected !== null) headers.append("Set-Cookie", cookie(CONFIRM_COOKIE, "", 0, secure));
@@ -318,7 +338,75 @@ export async function handleSignInCallback(request: Request, context: ApiContext
   }
 
   const secure = callbackUrl(request).startsWith("https:");
+  const webMode = cookieValue(request, MODE_COOKIE) === "web";
+  const rawNextCookie = cookieValue(request, NEXT_COOKIE);
   const rotate = cookieValue(request, ROTATE_COOKIE);
+
+  if (webMode) {
+    const clearWebAuth = [
+      cookie(STATE_COOKIE, "", 0, secure),
+      cookie(MODE_COOKIE, "", 0, secure),
+      ...(rawNextCookie !== null ? [cookie(NEXT_COOKIE, "", 0, secure)] : []),
+      ...(rotate !== null ? [cookie(ROTATE_COOKIE, "", 0, secure)] : []),
+    ];
+    const handle = user.login.toLowerCase();
+    if (RESERVED_HANDLES.includes(handle) || context.auditorKeys.has(handle)) {
+      return errorPage(
+        "Sign-in did not complete",
+        "The GitHub login " + user.login + " is reserved on opencred and cannot contribute under that name.",
+        403,
+        { cookies: clearWebAuth },
+      );
+    }
+
+    let oneTimeKeyCookie: string | null = null;
+    try {
+      const accountPath = "accounts/gh_" + user.id + ".json";
+      const stored = await context.store.read(accountPath);
+      const existing = stored ? (JSON.parse(stored) as Account) : null;
+      if (existing?.key_sha256) {
+        if (existing.login !== user.login) {
+          await context.store.write(accountPath, JSON.stringify({ ...existing, login: user.login }, null, 2) + "\n");
+        }
+      } else {
+        const firstIssued = await issueAgentKey(
+          context.store,
+          { github_id: user.id, login: user.login },
+          { now: context.clock.now(), randomHex: context.randomHex, auditorKeys: context.auditorKeys },
+        );
+        if (!firstIssued.ok) {
+          return errorPage("Sign-in did not complete", firstIssued.error, 403, { cookies: clearWebAuth });
+        }
+        oneTimeKeyCookie = createOneTimeKeyCookie(
+          { github_id: user.id, key: firstIssued.key },
+          context,
+          secure,
+        );
+      }
+    } catch (error) {
+      if (error instanceof StorageNotConfiguredError) {
+        return errorPage("Sign-in is not available", error.message, 503, { cookies: clearWebAuth });
+      }
+      throw error;
+    }
+
+    const sessionCookie = createWebSessionCookie({ github_id: user.id, login: user.login }, context, secure);
+    let decodedNext: string | null = null;
+    if (rawNextCookie) {
+      try {
+        decodedNext = decodeURIComponent(rawNextCookie);
+      } catch {
+        decodedNext = null;
+      }
+    }
+    const destination = sanitizeNextPath(decodedNext, "/u/" + encodeURIComponent(user.login));
+    const headers = new Headers({ Location: requestOrigin(request) + destination, ...NO_STORE });
+    for (const c of clearWebAuth) headers.append("Set-Cookie", c);
+    if (sessionCookie) headers.append("Set-Cookie", sessionCookie);
+    if (oneTimeKeyCookie) headers.append("Set-Cookie", oneTimeKeyCookie);
+    return new Response(null, { status: 302, headers });
+  }
+
   const mayReplace = rotate !== null && sameSecret(rotate, state);
   let issued;
   try {

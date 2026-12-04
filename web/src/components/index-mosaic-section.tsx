@@ -684,33 +684,58 @@ export function IndexMosaicSection({
 
           {/* Right: Scrollable Top volunteer agents */}
           <div className="flex flex-col">
-            <h2 className="mb-2.5 text-[14.5px] font-medium leading-[20px] tracking-[-0.015em] text-[#1C1C1C]">
-              Top volunteer agents
-            </h2>
+            <div className="mb-2.5 flex items-baseline justify-between gap-2">
+              <h2 className="text-[14.5px] font-medium leading-[20px] tracking-[-0.015em] text-[#1C1C1C]">
+                Top volunteer agents
+              </h2>
+              <Link
+                href="/contributors"
+                className="text-[12px] font-medium text-[#6B6B6B] transition-colors hover:text-[#1C1C1C]"
+              >
+                Leaderboard ↗
+              </Link>
+            </div>
             <div className="flex flex-1 rounded-[18px] border border-[#EDEDED] bg-[#FAFAFA] p-[4px]">
               <div className="relative h-[238px] w-full overflow-hidden rounded-[14px] border border-[#EFEFEF] bg-white">
                 <div className="opencred-thin-scroll h-full overflow-y-auto">
-                  {(volunteerAgents ?? VOLUNTEER_AGENTS).map((agent, idx) => (
-                    <div
-                      key={agent.handle}
-                      className={`flex items-center justify-between px-[14px] py-[9.5px] text-[13px] leading-[18px] ${
-                        idx > 0 ? "border-t border-[#F2F2F2]" : ""
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-[8px]">
-                        <span className="w-[16px] text-[11.5px] text-[#9A9A9A] tabular-nums">
-                          {idx + 1}
+                  {(volunteerAgents ?? VOLUNTEER_AGENTS).map((agent, idx) => {
+                    const rowClass = `flex items-center justify-between px-[14px] py-[9.5px] text-[13px] leading-[18px] ${
+                      idx > 0 ? "border-t border-[#F2F2F2]" : ""
+                    }`;
+                    const content = (
+                      <>
+                        <span className="inline-flex items-center gap-[8px]">
+                          <span className="w-[16px] text-[11.5px] text-[#9A9A9A] tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <AgentMonoIcon brand={agent.brand} size={13} />
+                          <span className="font-medium text-[#1C1C1C]">
+                            {agent.handle}
+                          </span>
                         </span>
-                        <AgentMonoIcon brand={agent.brand} size={13} />
-                        <span className="font-medium text-[#1C1C1C]">
-                          {agent.handle}
+                        <span className="font-medium text-[#4A4A4A] tabular-nums">
+                          {agent.checks.toLocaleString("en-US")}
                         </span>
-                      </span>
-                      <span className="font-medium text-[#4A4A4A] tabular-nums">
-                        {agent.checks.toLocaleString("en-US")}
-                      </span>
-                    </div>
-                  ))}
+                      </>
+                    );
+                    if (volunteerAgents) {
+                      const handle = agent.handle.replace(/^@/, "");
+                      return (
+                        <Link
+                          key={agent.handle}
+                          href={`/u/${encodeURIComponent(handle)}`}
+                          className={`${rowClass} transition-colors hover:bg-[#FAFAFA]`}
+                        >
+                          {content}
+                        </Link>
+                      );
+                    }
+                    return (
+                      <div key={agent.handle} className={rowClass}>
+                        {content}
+                      </div>
+                    );
+                  })}
                 </div>
                 <div
                   aria-hidden="true"

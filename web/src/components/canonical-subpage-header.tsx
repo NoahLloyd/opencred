@@ -2,10 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { REPO_URL } from "@/lib/site";
 import {
   AgentClusterIcons,
-  GitHubIcon,
   OpencredLogoMark,
   SearchIcon,
 } from "@/components/opencred-icons";
@@ -14,6 +12,7 @@ import {
   type SearchableSubject,
 } from "@/components/search-command-modal";
 import { ConnectAgentModal } from "@/components/connect-agent-modal";
+import { HeaderAccountControl } from "@/components/header-account-control";
 import { useHomeActivity } from "@/components/use-home-activity";
 
 interface CanonicalSubpageHeaderProps {
@@ -99,8 +98,8 @@ export function CanonicalSubpageHeader({
             </span>
           </button>
 
-          {/* Right: Search + GitHub */}
-          <div className="flex shrink-0 items-center gap-[14px]">
+          {/* Right: Search + Account */}
+          <div className="flex shrink-0 items-center gap-[10px]">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -114,15 +113,7 @@ export function CanonicalSubpageHeader({
               </kbd>
             </button>
 
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex shrink-0 items-center gap-[6px] text-[13px] font-medium leading-[18px] text-[#1C1C1C] transition-opacity hover:opacity-70"
-            >
-              <GitHubIcon size={16} />
-              <span>GitHub</span>
-            </a>
+            <HeaderAccountControl />
           </div>
         </div>
       </header>
