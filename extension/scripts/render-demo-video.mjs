@@ -2,12 +2,12 @@
 /**
  * Renders the opencred launch film: 1920x1080, 60 fps, H.264 High + AAC 256 kbps.
  *
- * The picture is a live page (demo-video/stage.js) that draws every frame as a pure function of
- * time. It runs the extension's real Deep View and hover inspector (bundled from src/content/),
- * and takes every post, score, claim and source verbatim from web/src/app/featured-posts.ts and
- * web/src/data/subjects.json. Frames are captured at 2x (3840x2160) in parallel headless Chromium
- * workers and downsampled with Lanczos. The soundtrack (demo-video/soundtrack.py) is synthesised
- * from the same cue list the picture uses, then loudness-normalised with ffmpeg.
+ * The picture is a live page (demo-video/stage/*.js, concatenated in order) that draws every
+ * frame as a pure function of time. It runs the extension's real Deep View, hover inspector and
+ * popup markup (bundled from src/ and entrypoints/), and takes every tracked person's post, score,
+ * claim and source verbatim from web/src/app/featured-posts.ts and web/src/data/subjects.json. Frames are captured at 2x (3840x2160) in parallel headless Chromium
+ * workers and downsampled with Lanczos. The soundtrack (demo-video/soundtrack.py) is
+ * synthesised from the same cue list the picture uses, then loudness-normalised.
  *
  * Usage (Playwright is not a dependency of this repo; point NODE_PATH at any install):
  *   TMPDIR=/tmp NODE_PATH=/path/to/node_modules node extension/scripts/render-demo-video.mjs
@@ -107,6 +107,16 @@ function findFontDir() {
 
 const b64 = (p) => fs.readFileSync(p).toString('base64');
 
+/** The stage modules, concatenated in file-name order into one closure. */
+function stageScript() {
+  const dir = path.join(DEMO_DIR, 'stage');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort();
+  const body = files.map((f) => `// ---- ${f}\n${fs.readFileSync(path.join(dir, f), 'utf8')}`).join('\n');
+  const js = `(() => {\n'use strict';\n${body}\n})();`;
+  fs.writeFileSync(path.join(WORK, 'stage.js'), js);
+  return js;
+}
+
 function buildUiBundle() {
   const outfile = path.join(WORK, 'ui.js');
   run('bun', [path.join(DEMO_DIR, 'build-ui.ts'), outfile]);
@@ -136,7 +146,7 @@ function stageHtml() {
   (() => { const a = Element.prototype.attachShadow; Element.prototype.attachShadow = function (init) { return a.call(this, { ...init, mode: 'open' }); }; })();
 </script>
 <script>${ui}</script>
-<script>${fs.readFileSync(path.join(DEMO_DIR, 'stage.js'), 'utf8')}</script>
+<script>${stageScript()}</script>
 </body></html>`;
 }
 
@@ -445,7 +455,7 @@ async function main() {
     '-map', '0:v', '-map', '1:a',
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
     '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '15', '-tune', 'animation',
-    '-x264-params', 'aq-mode=3:aq-strength=0.9:deblock=-1,-1',
+    '-x264-params', 'aq-mode=3:aq-strength=0.9:deblock=-1,-1:colorprim=bt709:transfer=bt709:colormatrix=bt709',
     '-g', '900', '-force_key_frames', `expr:lt(t,${holdAt.toFixed(3)})*gte(t,n_forced*2)`, '-r', String(FPS),
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
     '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-ac', '2',

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Soundtrack for the opencred launch film.
+"""Soundtrack for the opencred launch film, v2.
 
 Reads the cue list the stage exports (same clock as the picture) and writes a 48 kHz stereo
 WAV: a warm, minimal Rhodes groove at 100 BPM (one bar = 2.4 s) plus UI foley placed on the
@@ -359,6 +359,36 @@ CHORDS = {
 CYCLE = ['Fmaj9', 'Em7', 'Dm9', 'Cmaj9']
 
 
+def scroll_texture(dur, gain, pan, seed):
+    """A trackpad flick: soft air whose level follows the flick's velocity curve."""
+    d = dur + 0.08
+    u = np.clip(tvec(d) / dur, 0, 1)
+    vel = (1 - np.exp(-u / 0.05)) * (1 - u) ** 2.4
+    x = band_noise(d, lambda v: 2600 - 1300 * v, lambda v: 0.9, seed)
+    return stereo(x * vel * gain, pan)
+
+
+def card_tap(i, vel=1.0):
+    """A card settling onto the page: a felt thump with a small papery top."""
+    t = tvec(0.2)
+    f = 150 + 18 * i
+    body = np.sin(TAU * f * t) * np.exp(-t / 0.03) * (1 - np.exp(-t / 0.002))
+    paper = fft_filter(RNG.standard_normal(len(t)) * np.exp(-t / 0.012), bandpass_resp(3400, 0.9))
+    paper /= np.max(np.abs(paper)) + 1e-9
+    return (body * 0.8 + paper * 0.22) * vel
+
+
+def switch_click(on, vel=1.0):
+    """A small toggle: two close ticks, the second a touch higher when switching on."""
+    a = tick(0.8, 2000)
+    b = tick(0.6, 2600 if on else 1700)
+    gap = n_of(0.028)
+    out = np.zeros(len(a) + gap)
+    out[: len(a)] += a
+    out[gap : gap + len(b)] += b
+    return out * vel
+
+
 def build(cues_doc):
     bpm = cues_doc['bpm']
     beat = 60.0 / bpm
@@ -372,36 +402,54 @@ def build(cues_doc):
     fx = Bus(dur)
     send = Bus(dur)  # reverb send
 
-    # Intro: a soft chord under the hook, kept ~3 dB under the groove so the cut (bar 1) lifts.
-    keys = rhodes_chord(CHORDS['Fmaj9'][0], 2.0, 0.42)
-    music.add(0.0, keys, 0.64)
-    send.add(0.0, keys, 0.5)
-    music.add(0.0, pad_chord(CHORDS['Fmaj9'][0], 2.2, 0.5, attack=0.5, release=0.5), 0.38)
-
+    # Intro under the hook (three bars, no drums): Fmaj9, Em7, then Dm9 turning on G13sus into
+    # the groove. Kept a few dB under the groove so the cut into the timeline lifts.
     first_bar = int(round(drums_in / bar))
+    intro = [('Fmaj9', None), ('Em7', None), ('Dm9', 'G13sus')]
+    for b in range(first_bar):
+        name, turn = intro[b % len(intro)]
+        t0 = b * bar
+        notes, root = CHORDS[name]
+        length = 2 * beat if turn else bar
+        keys = rhodes_chord(notes, length * 0.85, 0.42)
+        music.add(t0, keys, 0.64)
+        send.add(t0, keys, 0.5)
+        music.add(t0, pad_chord(notes, length * 0.95, 0.5, attack=0.5 if b == 0 else 0.3, release=0.6), 0.34)
+        if b > 0:
+            music.add(t0, bass_note(root, beat * 2.2, 0.16))
+        if turn:
+            g_notes, g_root = CHORDS[turn]
+            c = rhodes_chord(g_notes, beat * 1.7, 0.4)
+            music.add(t0 + 2 * beat, c, 0.64)
+            send.add(t0 + 2 * beat, c, 0.5)
+            music.add(t0 + 2 * beat, pad_chord(g_notes, beat * 1.9, 0.5, attack=0.3, release=0.5), 0.34)
+            music.add(t0 + 2 * beat, bass_note(g_root, beat * 1.8, 0.18))
+
     last_bar = int(np.floor((drums_out - 1e-6) / bar))
     for b in range(first_bar, last_bar + 1):
         t0 = b * bar
         name = CYCLE[(b - first_bar) % 4]
-        if b == last_bar:
-            # the turnaround into the ending: ii for two beats, then V
+        final = b == last_bar
+        if final:
+            # the turnaround into the ending: ii for two beats, then V (the end chord lands on beat 4)
             name = 'Dm9'
         notes, root = CHORDS[name]
         c1 = rhodes_chord(notes, beat * 1.7, 0.62)
         music.add(t0, c1)
         send.add(t0, c1, 0.32)
-        c2 = rhodes_chord(notes[1:], beat * 0.9, 0.38)
-        music.add(t0 + 2.5 * beat, c2)
-        send.add(t0 + 2.5 * beat, c2, 0.3)
-        music.add(t0, pad_chord(notes, bar * 0.95, 0.16, attack=0.6, release=0.8), 1.0)
+        music.add(t0, pad_chord(notes, (2 * beat if final else bar) * 0.95, 0.16, attack=0.6, release=0.8), 1.0)
         music.add(t0, bass_note(root, beat * 1.6, 0.3))
-        music.add(t0 + 2.5 * beat, bass_note(root, beat * 0.8, 0.23))
-        if b == last_bar:
+        if final:
             g_notes, g_root = CHORDS['G13sus']
-            c3 = rhodes_chord(g_notes, beat * 1.6, 0.5)
+            c3 = rhodes_chord(g_notes, beat * 1.0, 0.5)
             music.add(t0 + 2 * beat, c3)
             send.add(t0 + 2 * beat, c3, 0.4)
-            music.add(t0 + 2 * beat, bass_note(g_root, beat * 1.5, 0.3))
+            music.add(t0 + 2 * beat, bass_note(g_root, beat * 0.95, 0.3))
+        else:
+            c2 = rhodes_chord(notes[1:], beat * 0.9, 0.38)
+            music.add(t0 + 2.5 * beat, c2)
+            send.add(t0 + 2.5 * beat, c2, 0.3)
+            music.add(t0 + 2.5 * beat, bass_note(root, beat * 0.8, 0.23))
 
         # drums: kick on 1 and the and-of-3, snaps on 2 and 4, shaker on the eighths
         for k_beat, v in ((0.0, 0.9), (2.5, 0.62)):
@@ -429,53 +477,45 @@ def build(cues_doc):
     for cue in cues_doc['cues']:
         t = cue['t']
         kind = cue['type']
-        if kind == 'hook_hit':
-            tt = tvec(0.6)
-            thump = np.sin(TAU * np.cumsum(64 + 50 * np.exp(-tt / 0.03)) / SR) * np.exp(-tt / 0.16) * (1 - np.exp(-tt / 0.003))
-            fx.add(t, stereo(np.tanh(1.8 * thump) * 0.2))
-            air = band_noise(1.6, lambda v: 6000, lambda v: 1.2, 11) * np.exp(-tvec(1.6) / 0.5) * (1 - np.exp(-tvec(1.6) / 0.08))
-            fx.add(t, stereo(air * 0.04, 0.0))
-        elif kind == 'soft_tick':
-            s = stereo(tick(0.32, 2100), -0.05)
+        if kind == 'soft_tick':
+            s = stereo(tick(0.3, 2100 * 2 ** (cue.get('pitch', 0) / 12)), -0.05)
             fx.add(t, s)
             send.add(t, s, 0.4)
-        elif kind == 'logo_draw':
-            b1 = bell(midi_hz(84), 1.6, 0.16)
-            b2 = bell(midi_hz(91), 1.4, 0.08)
-            s = stereo(b1, 0.12)
-            s2 = stereo(b2, -0.1)
+        elif kind == 'card_in':
+            i = cue['i']
+            s = stereo(card_tap(i, 0.3), (-0.3, 0.3, -0.25, 0.25)[i % 4])
             fx.add(t, s)
-            fx.add(t + 0.11, s2)
-            send.add(t, s, 0.9)
-            send.add(t + 0.11, s2, 0.9)
-        elif kind == 'zoom_riser':
-            d = cue['dur'] + 0.04
-            r = riser(d, 420, 9000, 21) * 0.2
-            fx.add(t, stereo(r, 0.0))
-            tt = tvec(d)
-            sweep = np.sin(TAU * np.cumsum(180 * (5.0 ** (tt / d) ** 2)) / SR) * (tt / d) ** 2.5 * 0.05
-            fx.add(t, stereo(sweep))
-            send.add(t, stereo(r * 0.5), 0.6)
-        elif kind == 'cut_impact':
-            tt = tvec(0.9)
-            boom = np.sin(TAU * np.cumsum(52 + 70 * np.exp(-tt / 0.045)) / SR) * np.exp(-tt / 0.28)
-            boom *= 1 - np.exp(-tt / 0.002)
-            fx.add(t, stereo(np.tanh(2.0 * boom) * 0.21))
-            thwack = fft_filter(RNG.standard_normal(len(tt)) * np.exp(-tt / 0.035), bandpass_resp(900, 1.0))
-            fx.add(t, stereo(thwack / (np.max(np.abs(thwack)) + 1e-9) * 0.07))
-            air = band_noise(0.9, lambda v: 3000 * (1 - 0.6 * v), lambda v: 1.3, 31) * np.exp(-tt / 0.18)
-            fx.add(t, stereo(air * 0.06))
-            send.add(t, stereo(air * 0.06), 0.8)
+            send.add(t, s, 0.35)
+        elif kind == 'receipt':
+            # the outcome strip drops in: one note of the bar's chord per card, climbing; the same
+            # timbre whatever the outcome
+            i = cue['i']
+            f = midi_hz((76, 79, 83, 86)[i % 4])
+            s = stereo(marimba(f, 0.22), (-0.3, 0.3, -0.25, 0.25)[i % 4])
+            fx.add(t, s)
+            send.add(t, s, 0.7)
+            fx.add(t, stereo(tick(0.12, 3200), 0.0))
         elif kind == 'ring_pop':
-            f = midi_hz((76, 79, 81, 84)[cue['note'] % 4])
-            s = stereo(marimba(f, 0.2), -0.18 + 0.04 * cue['note'])
+            f = midi_hz((76, 79, 81, 84, 86)[cue['note'] % 5])
+            s = stereo(marimba(f, 0.2 * cue.get('gain', 1.0)), cue.get('pan', 0.0) - 0.1 + 0.05 * (cue['note'] % 5))
             fx.add(t, s)
             send.add(t, s, 0.6)
+        elif kind == 'scroll':
+            s = scroll_texture(cue['dur'], 0.05 * (0.4 + 0.6 * cue['gain']), cue.get('pan', 0.0), int(t * 100))
+            fx.add(t, s)
         elif kind == 'whoosh':
             d = cue['dur']
-            w = whoosh(d, tuple(cue['pan']), cue['gain'] * 0.42, seed=int(t * 100))
+            if cue.get('down'):
+                w = whoosh(d, tuple(cue['pan']), cue['gain'] * 0.42, lo=2400, hi=420, seed=int(t * 100))
+            else:
+                w = whoosh(d, tuple(cue['pan']), cue['gain'] * 0.42, seed=int(t * 100))
             fx.add(t - 0.08, w)
             send.add(t - 0.08, w, 0.3)
+        elif kind == 'window_slide':
+            p = cue.get('pan', 0.0)
+            w = whoosh(0.7, (p * 1.3, p * 0.8), 0.07, lo=300, hi=1800, seed=int(t * 100) + 5)
+            fx.add(t, w)
+            send.add(t, w, 0.3)
         elif kind == 'hover_tick':
             fx.add(t, stereo(tick(0.2, 2800), 0.0))
         elif kind == 'pop_open':
@@ -502,7 +542,7 @@ def build(cues_doc):
             fx.add(t, w)
             fx.add(t + 0.02, stereo(np.sin(TAU * 150 * tvec(0.12)) * np.exp(-tvec(0.12) / 0.03) * 0.16))
         elif kind == 'glass_ping':
-            s = stereo(bell(midi_hz(88), 1.6, 0.075), 0.15)
+            s = stereo(bell(midi_hz(88 + cue.get('pitch', 0)), 1.6, 0.075), 0.15)
             fx.add(t, s)
             send.add(t, s, 1.0)
         elif kind == 'swap':
@@ -510,6 +550,10 @@ def build(cues_doc):
             fx.add(t + 0.01, whoosh(0.22, (-0.2, 0.1), 0.08, lo=600, hi=3200, seed=53))
         elif kind == 'key':
             fx.add(t - 0.003, stereo(key_tap(cue['i'], 0.45), 0.12))
+        elif kind == 'toggle':
+            s = stereo(switch_click(bool(cue['on']), 0.26), 0.15)
+            fx.add(t, s)
+            send.add(t, s, 0.3)
         elif kind == 'sweep':
             d = cue['dur'] + 0.5
             tt = tvec(d)
@@ -542,6 +586,8 @@ def build(cues_doc):
             sh = layer(stereo(bell(midi_hz(91), 2.6, 0.05), 0.2), stereo(bell(midi_hz(96), 2.4, 0.025), -0.2))
             fx.add(t + 0.05, sh)
             send.add(t + 0.05, sh, 1.0)
+        else:
+            raise ValueError(f'unknown cue type {kind!r}')
 
     # ---------------------------------------------------------------- mix
     ir = make_ir()

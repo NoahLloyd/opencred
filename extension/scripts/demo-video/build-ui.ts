@@ -1,5 +1,5 @@
-// Bundles ui-entry.ts for the demo-video stage page, with the extension's storage module
-// swapped for storage-stub.ts so the real Deep View reads records from web/src/data/subjects.json.
+// Bundles ui-entry.ts for the launch-film stage, with the extension's storage module swapped for
+// storage-stub.ts so the real Deep View reads records from web/src/data/subjects.json.
 // Usage: bun extension/scripts/demo-video/build-ui.ts <outfile.js>
 import path from 'node:path';
 

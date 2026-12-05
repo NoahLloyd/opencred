@@ -188,7 +188,7 @@ Promotional tiles:
 
 Demo video (for YouTube URL field in the dashboard):
 
-- `opencred-store-demo-1080p.mp4`: 30s 1920×1080 60fps H.264 + AAC stereo launch film rendered from live extension components.
+- `opencred-store-demo-1080p.mp4`: 47.4s 1920×1080 60fps H.264 + AAC stereo launch film rendered from live extension components across scrolling X, Bluesky, and LinkedIn feeds.
 
 Store icon: `extension/public/icon/128.png` (128×128). Its artwork fills about 116 of the 128 pixels; the store's guidance suggests 96 with a transparent margin, and accepts either.
 
