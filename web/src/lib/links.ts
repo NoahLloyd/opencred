@@ -6,10 +6,10 @@ import { REPO_URL } from "./site";
  */
 
 /**
- * Where "Add to Chrome" goes. The Chrome Web Store listing does not exist yet, so this is the
- * extension's source folder in the repository. Change this one line when the listing is live.
+ * Where "Add to Chrome" goes: the opencred listing on the Chrome Web Store.
  */
-export const EXTENSION_INSTALL_URL = `${REPO_URL}/tree/main/extension`;
+export const EXTENSION_INSTALL_URL =
+  "https://chromewebstore.google.com/detail/opencred/aedhmhkegpigiecllmdnknamlkglpiic";
 
 /** The issue form a correction request opens (.github/ISSUE_TEMPLATE/record-correction.yml). */
 export const CORRECTION_ISSUE_URL = `${REPO_URL}/issues/new?template=record-correction.yml`;
