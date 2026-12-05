@@ -238,6 +238,8 @@ const DEEP_VIEW_STYLES = `
   justify-content: center;
   padding: 24px 16px;
   pointer-events: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
   opacity: 0;
   backdrop-filter: blur(0px);
   -webkit-backdrop-filter: blur(0px);
@@ -347,6 +349,7 @@ const DEEP_VIEW_STYLES = `
   display: flex;
   flex-direction: row;
   overflow: hidden;
+  overscroll-behavior: contain;
   color: var(--oc-ink-1);
   opacity: 0;
   transform: translate3d(0, 10px, 0) scale(0.972);
@@ -646,6 +649,8 @@ const DEEP_VIEW_STYLES = `
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 2px 12px 12px;
   display: flex;
   flex-direction: column;
@@ -823,6 +828,8 @@ const DEEP_VIEW_STYLES = `
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 24px 40px 20px;
   display: flex;
   flex-direction: column;
@@ -1565,9 +1572,9 @@ export class DeepViewController {
   private loadingDetail = false;
   private offlineError = false;
   private restoreFocusTo: HTMLElement | null = null;
-  private prevBodyOverflow: string | null = null;
-  private prevBodyPaddingRight: string | null = null;
-  private prevHtmlOverflow: string | null = null;
+  private scrollLocked = false;
+  private renderedClaimId: string | null = null;
+  private renderedFilterKey = '';
   private closeTimer: number | null = null;
   private openRequestSeq = 0;
   private focusPulls: number[] = [];
@@ -1685,9 +1692,9 @@ export class DeepViewController {
     }
 
     if (!inInput && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
       const claims = this.getFilteredClaims();
       if (claims.length === 0) return;
-      event.preventDefault();
       const currentIdx = Math.max(
         0,
         claims.findIndex((c) => c.id === this.selectedClaimId),
@@ -1707,6 +1714,35 @@ export class DeepViewController {
           item?.focus({ preventScroll: true });
           item?.scrollIntoView({ block: 'nearest' });
         }
+      }
+      return;
+    }
+
+    if (!inInput && (event.key === 'PageDown' || event.key === 'PageUp')) {
+      event.preventDefault();
+      const body = this.windowEl?.querySelector<HTMLElement>('.oc-canvas-body');
+      if (body) {
+        const step = Math.max(120, Math.round(body.clientHeight * 0.85));
+        body.scrollBy({ top: event.key === 'PageDown' ? step : -step });
+      }
+      return;
+    }
+
+    if (!inInput && (event.key === 'Home' || event.key === 'End')) {
+      event.preventDefault();
+      const body = this.windowEl?.querySelector<HTMLElement>('.oc-canvas-body');
+      if (body) {
+        body.scrollTop = event.key === 'Home' ? 0 : body.scrollHeight;
+      }
+      return;
+    }
+
+    if (!inInput && event.key === ' ' && activeTag !== 'BUTTON' && activeTag !== 'A') {
+      event.preventDefault();
+      const body = this.windowEl?.querySelector<HTMLElement>('.oc-canvas-body');
+      if (body) {
+        const step = Math.max(120, Math.round(body.clientHeight * 0.85));
+        body.scrollBy({ top: event.shiftKey ? -step : step });
       }
     }
   }
@@ -1788,34 +1824,77 @@ export class DeepViewController {
     return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   }
 
+  private findScrollableInModal(event: Event): HTMLElement | null {
+    if (!this.windowEl) return null;
+    const path = event.composedPath();
+    if (!path.includes(this.windowEl)) return null;
+
+    for (const node of path) {
+      if (node === this.windowEl) break;
+      if (!(node instanceof HTMLElement)) continue;
+      const style = window.getComputedStyle(node);
+      const canVert =
+        (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+        node.scrollHeight > node.clientHeight;
+      const canHoriz =
+        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+        node.scrollWidth > node.clientWidth;
+      if (canVert || canHoriz) return node;
+    }
+    return null;
+  }
+
+  private handleWheel = (event: WheelEvent): void => {
+    if (!this.isOpen) return;
+    // Allow browser pinch-zoom gestures.
+    if (event.ctrlKey) return;
+
+    const scroller = this.findScrollableInModal(event);
+    if (!scroller) {
+      event.preventDefault();
+      return;
+    }
+
+    const canScrollY =
+      event.deltaY !== 0 &&
+      scroller.scrollHeight > scroller.clientHeight &&
+      ((event.deltaY < 0 && scroller.scrollTop > 0) ||
+        (event.deltaY > 0 && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 0.5));
+    const canScrollX =
+      event.deltaX !== 0 &&
+      scroller.scrollWidth > scroller.clientWidth &&
+      ((event.deltaX < 0 && scroller.scrollLeft > 0) ||
+        (event.deltaX > 0 && scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 0.5));
+
+    if (!canScrollY && !canScrollX) {
+      event.preventDefault();
+    }
+  };
+
+  private handleTouchMove = (event: TouchEvent): void => {
+    if (!this.isOpen) return;
+    if (!this.findScrollableInModal(event)) {
+      event.preventDefault();
+    }
+  };
+
+  /**
+   * Blocks background scroll without mutating html/body overflow. On React Native Web sites
+   * (X, Bluesky) where html and body are height: 100%, setting overflow: hidden on both collapses
+   * the viewport scroll height to 100vh and jumps the feed back to the top.
+   */
   private lockScroll(): void {
-    if (this.prevBodyOverflow === null && document.body) {
-      const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
-      this.prevBodyOverflow = document.body.style.overflow;
-      this.prevBodyPaddingRight = document.body.style.paddingRight;
-      if (scrollbarWidth > 0) {
-        const currentPad = parseFloat(window.getComputedStyle(document.body).paddingRight) || 0;
-        document.body.style.paddingRight = `${currentPad + scrollbarWidth}px`;
-      }
-      document.body.style.overflow = 'hidden';
-    }
-    if (this.prevHtmlOverflow === null && document.documentElement) {
-      this.prevHtmlOverflow = document.documentElement.style.overflow;
-      document.documentElement.style.overflow = 'hidden';
-    }
+    if (this.scrollLocked) return;
+    this.scrollLocked = true;
+    window.addEventListener('wheel', this.handleWheel, { capture: true, passive: false });
+    window.addEventListener('touchmove', this.handleTouchMove, { capture: true, passive: false });
   }
 
   private unlockScroll(): void {
-    if (this.prevBodyOverflow !== null && document.body) {
-      document.body.style.overflow = this.prevBodyOverflow;
-      document.body.style.paddingRight = this.prevBodyPaddingRight ?? '';
-      this.prevBodyOverflow = null;
-      this.prevBodyPaddingRight = null;
-    }
-    if (this.prevHtmlOverflow !== null && document.documentElement) {
-      document.documentElement.style.overflow = this.prevHtmlOverflow;
-      this.prevHtmlOverflow = null;
-    }
+    if (!this.scrollLocked) return;
+    this.scrollLocked = false;
+    window.removeEventListener('wheel', this.handleWheel, true);
+    window.removeEventListener('touchmove', this.handleTouchMove, true);
   }
 
   private handleGlobalKeyDown = (event: KeyboardEvent): void => {
@@ -1847,6 +1926,8 @@ export class DeepViewController {
     this.offlineError = false;
     this.loadingDetail = !cached;
     this.restoreFocusTo = options.restoreFocusTo ?? null;
+    this.renderedClaimId = null;
+    this.renderedFilterKey = '';
 
     const initialClaims = this.getFilteredClaims();
     this.selectedClaimId = initialClaims[0]?.id ?? null;
@@ -1927,8 +2008,9 @@ export class DeepViewController {
       target.focus({ preventScroll: true });
     }
 
+    this.unlockScroll();
+
     if (!this.backdrop) {
-      this.unlockScroll();
       return;
     }
 
@@ -1942,7 +2024,6 @@ export class DeepViewController {
       if (this.backdrop) {
         this.backdrop.style.display = 'none';
       }
-      this.unlockScroll();
     };
 
     if (this.prefersReducedMotion()) {
@@ -1969,7 +2050,7 @@ export class DeepViewController {
   private focusSearchInput(): void {
     window.requestAnimationFrame(() => {
       const input = this.shadow?.querySelector<HTMLInputElement>('.oc-sb-search-input');
-      input?.focus();
+      input?.focus({ preventScroll: true });
     });
   }
 
@@ -2020,9 +2101,15 @@ export class DeepViewController {
     }
     const activeClaim = filteredClaims.find((c) => c.id === this.selectedClaimId) ?? null;
 
-    // Rebuilding removes the focused element. Remember which control had focus so it can be given
-    // back to its replacement instead of falling through to the page behind the dialog.
+    // Rebuilding removes the focused element and resets scroll containers. Remember which control
+    // had focus and where the sidebar list and reading canvas were scrolled so clicking a claim or
+    // toggling checks never jumps back to the top.
     const focusKey = this.focusedKey();
+    const prevListScrollTop = this.windowEl.querySelector<HTMLElement>('.oc-claim-list')?.scrollTop ?? 0;
+    const prevCanvasScrollTop = this.windowEl.querySelector<HTMLElement>('.oc-canvas-body')?.scrollTop ?? 0;
+    const nextFilterKey = `${subject.slug}\0${this.selectedCategory ?? ''}\0${this.searchQuery.trim().toLowerCase()}`;
+    const sameFilter = nextFilterKey === this.renderedFilterKey;
+    const sameClaim = sameFilter && this.selectedClaimId === this.renderedClaimId;
 
     this.windowEl.setAttribute('aria-label', `${subject.name} opencred record`);
     this.windowEl.replaceChildren();
@@ -2229,6 +2316,18 @@ export class DeepViewController {
     this.windowEl.appendChild(sidebar);
     this.windowEl.appendChild(canvas);
 
+    if (sameFilter && prevListScrollTop > 0) {
+      listEl.scrollTop = prevListScrollTop;
+    }
+    if (sameClaim && prevCanvasScrollTop > 0) {
+      const canvasBody = canvas.querySelector<HTMLElement>('.oc-canvas-body');
+      if (canvasBody) {
+        canvasBody.scrollTop = prevCanvasScrollTop;
+      }
+    }
+    this.renderedClaimId = this.selectedClaimId;
+    this.renderedFilterKey = nextFilterKey;
+
     this.restoreFocus(focusKey);
   }
 
@@ -2245,9 +2344,12 @@ export class DeepViewController {
     const activeClaim = filteredClaims.find((c) => c.id === this.selectedClaimId) ?? null;
 
     listEl.replaceChildren();
+    listEl.scrollTop = 0;
     this.populateClaimList(listEl, filteredClaims);
     canvasEl.replaceChildren();
     this.populateCanvas(canvasEl, this.subject, activeClaim, filteredClaims);
+    this.renderedClaimId = this.selectedClaimId;
+    this.renderedFilterKey = `${this.subject.slug}\0${this.selectedCategory ?? ''}\0${this.searchQuery.trim().toLowerCase()}`;
   }
 
   private populateClaimList(listEl: HTMLDivElement, claims: Claim[]): void {
