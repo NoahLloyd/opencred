@@ -143,8 +143,16 @@ const DETAILS = {
       claim('disagreed', { judges_disagree: true, disagreement_note: 'One judge resolved false.' }),
     ],
   },
-  // A scored record, with the claims the bundled copy carries.
-  'elon-musk': { ...bundledBySlug['elon-musk'] },
+  // A scored record, with enough claims to exercise sidebar list scrolling.
+  'elon-musk': {
+    ...bundledBySlug['elon-musk'],
+    claims: Array.from({ length: 24 }, (_, i) =>
+      claim(`elon-claim-${i + 1}`, {
+        quote: `Fixture Elon claim ${i + 1} with enough words to fill a sidebar row.`,
+        proposition: `Fixture Elon proposition ${i + 1}.`,
+      }),
+    ),
+  },
 };
 
 async function mockApi(worker, { list = null } = {}) {
@@ -511,6 +519,82 @@ check(
 );
 await page.keyboard.press('Escape');
 
+// 5b. Opening Deep View on a scrolled React Native Web page (X / Bluesky html,body height:100%)
+// never jumps the page back to the top, blocks wheel/key scroll while open, and keeps sidebar list scroll.
+for (const layout of [
+  {
+    name: 'X layout (html+body height:100%, html overflow-y:scroll)',
+    url: 'https://x.com/home',
+    css: `${FIXTURE_CSS} html, body { height: 100%; margin: 0; } html { overflow-y: scroll; } .spacer { height: 2200px; }`,
+    html: `<main><div class="spacer"></div><article id="lower-post" data-testid="tweet"><div data-testid="User-Name"><div class="row"><a href="/elonmusk"><div dir="ltr"><span><span>Elon Musk</span></span></div></a></div><div class="row"><a href="/elonmusk" tabindex="-1"><div dir="ltr"><span>@elonmusk</span></div></a><span>·</span><a href="/elonmusk/status/2120000000000000099"><time datetime="2026-11-20T10:00:00.000Z">Nov 20</time></a></div></div><div data-testid="tweetText"><span>A post lower in the list.</span></div></article><div class="spacer"></div></main>`,
+  },
+  {
+    name: 'Bluesky layout (html+body height:100%, body overflow-y:scroll)',
+    url: 'https://bsky.app/profile/garymarcus.bsky.social',
+    css: `${FIXTURE_CSS} html, body { height: 100%; margin: 0; } html { overflow: visible; } body { overflow-x: auto; overflow-y: scroll; } .spacer { height: 2200px; }`,
+    html: `<main><div class="spacer"></div><div role="link" data-testid="feedItem-by-garymarcus.bsky.social"><div class="row"><a href="/profile/garymarcus.bsky.social" dir="auto" aria-label="View profile">Gary Marcus</a><a href="/profile/garymarcus.bsky.social" dir="auto" aria-label="View profile">&nbsp;@garymarcus.bsky.social</a></div><div dir="auto" data-testid="postText">A post lower in the feed.</div></div><div class="spacer"></div></main>`,
+  },
+]) {
+  await open(layout);
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  await sleep(100);
+  const yBefore = await page.evaluate(() => window.scrollY);
+  await page.click('span[data-opencred-mark="1"]');
+  await sleep(500);
+  const yOnOpen = await page.evaluate(() => window.scrollY);
+  // Wheel over the backdrop (outside the dialog) must not scroll the page behind.
+  await page.mouse.move(10, 10);
+  await page.mouse.wheel(0, 600);
+  await sleep(120);
+  const yAfterWheel = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('PageDown');
+  await sleep(80);
+  const yAfterKey = await page.evaluate(() => window.scrollY);
+
+  let sidebarScrollKept = true;
+  if (layout.url.includes('x.com')) {
+    const sb = await inContentScript(
+      page,
+      `(() => {
+        const list = deep()?.querySelector('.oc-claim-list');
+        if (!list || list.scrollHeight <= list.clientHeight) return { ok: false, reason: 'list not scrollable' };
+        list.scrollTop = 200;
+        const before = list.scrollTop;
+        const target = list.querySelector('[data-oc-claim-id="elon-claim-18"]');
+        target?.click();
+        const after = deep()?.querySelector('.oc-claim-list')?.scrollTop ?? -1;
+        return { ok: before > 100 && Math.abs(after - before) <= 2, before, after };
+      })()`,
+    );
+    sidebarScrollKept = Boolean(sb?.ok);
+    check(
+      'clicking a claim lower in the Deep View sidebar keeps the sidebar scroll position',
+      sidebarScrollKept,
+      JSON.stringify(sb),
+    );
+  }
+
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  const yAfterClose = await page.evaluate(() => window.scrollY);
+  // Wheel after closing must scroll the page again.
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 300);
+  await sleep(150);
+  const yAfterUnlockWheel = await page.evaluate(() => window.scrollY);
+
+  check(
+    `scroll position is preserved across Deep View open/wheel/key/close on ${layout.name}`,
+    yBefore === 2000 &&
+      yOnOpen === 2000 &&
+      yAfterWheel === 2000 &&
+      yAfterKey === 2000 &&
+      yAfterClose === 2000 &&
+      yAfterUnlockWheel > 2000,
+    `before=${yBefore}, open=${yOnOpen}, wheel=${yAfterWheel}, key=${yAfterKey}, close=${yAfterClose}, afterUnlockWheel=${yAfterUnlockWheel}`,
+  );
+}
+
 // 6. A removed post takes its mark with it: nothing in the extension keeps the mark alive.
 await open(profile);
 const released = await (async () => {
@@ -674,8 +758,8 @@ check(
   workerRequests.join(', '),
 );
 check(
-  'the only request a page made for the extension was the avatar on opencred.ai, sent without a referrer',
-  pageUrls.length === 1 && unexpectedPage.length === 0 && pageRequests.every((request) => request.referer === null),
+  'the only requests a page made for the extension were avatars on opencred.ai, sent without a referrer',
+  pageUrls.length > 0 && unexpectedPage.length === 0 && pageRequests.every((request) => request.referer === null),
   pageUrls.join(', ') || 'no requests',
 );
 check('no errors were logged by the pages', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
@@ -731,6 +815,33 @@ if (LIVE) {
     bskyStatus === 200 && bskyInfo.header && bskyMarks.length > 1 && bskyMarks.every((m) => m.slug === 'gary-marcus'),
     `HTTP ${bskyStatus}; ${bskyMarks.length} marks; ${bskyInfo.posts} posts loaded, ${bskyInfo.ownPosts} by the subject; marks on "Reposted by" lines of other people's posts: ${bskyInfo.repostLines}`,
   );
+
+  // Live scroll preservation check on bsky.app.
+  await live.evaluate(() => window.scrollTo(0, 1800));
+  await sleep(800);
+  const liveScrollBefore = await live.evaluate(() => {
+    const marks = [...document.querySelectorAll('span[data-opencred-mark="1"]')];
+    const visible = marks.find((m) => {
+      const r = m.getBoundingClientRect();
+      return r.top > 50 && r.bottom < window.innerHeight - 50 && r.width > 0;
+    });
+    if (visible) visible.setAttribute('data-oc-live-scroll-target', '1');
+    return { scrollY: window.scrollY, found: Boolean(visible) };
+  });
+  if (liveScrollBefore.found && liveScrollBefore.scrollY >= 1000) {
+    await live.click('span[data-oc-live-scroll-target="1"]');
+    await sleep(600);
+    const liveScrollOpen = await live.evaluate(() => window.scrollY);
+    await live.keyboard.press('Escape');
+    await sleep(350);
+    const liveScrollClose = await live.evaluate(() => window.scrollY);
+    check(
+      'live bsky.app: opening and closing Deep View preserves feed scroll position',
+      Math.abs(liveScrollOpen - liveScrollBefore.scrollY) <= 2 &&
+        Math.abs(liveScrollClose - liveScrollBefore.scrollY) <= 2,
+      `before=${liveScrollBefore.scrollY}, open=${liveScrollOpen}, close=${liveScrollClose}`,
+    );
+  }
 
   const otherStatus = await visit('https://bsky.app/profile/bsky.app');
   const otherMarks = await marksOn(live);
