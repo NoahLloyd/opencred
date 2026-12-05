@@ -2,7 +2,11 @@
 
 Shows a person's opencred public track record beside their name on X, Bluesky and LinkedIn: a score mark, a hover panel, and Deep View with the claims behind the score. Built with WXT, React and TypeScript (Manifest V3).
 
-## Install before it is in the Chrome Web Store
+## Install
+
+Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/opencred/aedhmhkegpigiecllmdnknamlkglpiic).
+
+### Load an unpacked build
 
 1. Get the build: download the `-chrome.zip` from the latest [extension release](https://github.com/opencred-ai/opencred/releases) and unzip it, or build it yourself with `bun install && bun run --cwd extension build` (the folder is then `extension/.output/chrome-mv3/`).
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).

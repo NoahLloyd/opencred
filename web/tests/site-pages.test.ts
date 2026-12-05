@@ -5,7 +5,7 @@ import sitemap from "../src/app/sitemap";
 import { startVisiblePoll, type PollEnvironment } from "../src/components/visible-poll";
 import { directoryScoreLabel, medianScore, scoredValues, toDirectorySubject, wallOrder } from "../src/lib/directory";
 import { EXTENSION_INSTALL_URL, SITE_PAGES } from "../src/lib/links";
-import { CANONICAL_URL, REPO_URL } from "../src/lib/site";
+import { CANONICAL_URL } from "../src/lib/site";
 import {
   RESERVED_SLUGS,
   cleanSubjectParam,
@@ -181,8 +181,10 @@ describe("links in headers, footers and pages", () => {
   });
 
   it("keep the Add to Chrome address in one constant", () => {
-    expect(EXTENSION_INSTALL_URL).toBe(`${REPO_URL}/tree/main/extension`);
-    const strays = [...sourceFiles(COMPONENTS), ...sourceFiles(APP)].filter((file) => /tree\/main\/extension[`"']/.test(readFileSync(file, "utf8")));
+    expect(EXTENSION_INSTALL_URL).toBe("https://chromewebstore.google.com/detail/opencred/aedhmhkegpigiecllmdnknamlkglpiic");
+    const strays = [...sourceFiles(COMPONENTS), ...sourceFiles(APP)].filter((file) =>
+      /tree\/main\/extension[`"']|chromewebstore\.google\.com/.test(readFileSync(file, "utf8")),
+    );
     expect(strays).toEqual([]);
   });
 });
