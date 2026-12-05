@@ -188,7 +188,7 @@ Promotional tiles:
 
 Demo video (for YouTube URL field in the dashboard):
 
-- `opencred-store-demo-1080p.mp4`: 1920×1080 60fps H.264 walkthrough.
+- `opencred-store-demo-1080p.mp4`: 30s 1920×1080 60fps H.264 + AAC stereo launch film rendered from live extension components.
 
 Store icon: `extension/public/icon/128.png` (128×128). Its artwork fills about 116 of the 128 pixels; the store's guidance suggests 96 with a transparent margin, and accepts either.
 
@@ -196,7 +196,7 @@ They are generated from real verified posts (`web/src/app/featured-posts.ts`), p
 
 ```bash
 TMPDIR=/tmp NODE_PATH=/path/to/node_modules node extension/scripts/render-store-assets.mjs
-TMPDIR=/tmp NODE_PATH=/path/to/node_modules node extension/scripts/render-store-video.mjs
+TMPDIR=/tmp NODE_PATH=/path/to/node_modules node extension/scripts/render-demo-video.mjs
 ```
 
 ---
